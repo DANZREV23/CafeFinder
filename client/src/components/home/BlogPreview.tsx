@@ -17,11 +17,21 @@ export const BlogPreview: React.FC = () => {
     const fetchPosts = async () => {
       try {
         const response = await blogService.getAll({ limit: 3 });
-        if (response.success) {
-          setPosts(response.data.posts);
+        if (response?.success) {
+          const fetched = Array.isArray(response?.data?.posts)
+            ? response.data.posts
+            : Array.isArray(response?.data)
+            ? response.data
+            : Array.isArray((response as any)?.posts)
+            ? (response as any).posts
+            : [];
+          setPosts(fetched);
+        } else {
+          setPosts([]);
         }
       } catch (err) {
         setError('Unable to load blog posts.');
+        setPosts([]);
       } finally {
         setLoading(false);
       }
@@ -44,7 +54,9 @@ export const BlogPreview: React.FC = () => {
     );
   }
 
-  if (error || posts.length === 0) return null;
+  const safePosts = Array.isArray(posts) ? posts : [];
+
+  if (error || safePosts.length === 0) return null;
 
   return (
     <section className="py-24 px-4 bg-brand-background">

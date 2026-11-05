@@ -39,6 +39,7 @@ import loyaltyRoutes from './routes/loyalty.routes.js';
 import eventRoutes from './routes/event.routes.js';
 import specialRoutes from './routes/special.routes.js';
 import inquiryRoutes from './routes/inquiry.routes.js';
+import favoriteRoutes from './routes/favorite.routes.js';
 
 const getCurrentDir = () => {
   if (typeof __dirname !== 'undefined') {
@@ -185,6 +186,7 @@ export async function createApp() {
   app.use('/api/events', eventRoutes);
   app.use('/api/specials', specialRoutes);
   app.use('/api/inquiries', inquiryRoutes);
+  app.use('/api/favorites', favoriteRoutes);
 
   // SEO Routes (Robots and Sitemap)
   app.use('/', seoRoutes);
@@ -244,7 +246,12 @@ export async function createApp() {
         }
         let template = fs.readFileSync(sourceHtml, 'utf-8');
         template = await vite.transformIndexHtml(url, template);
-        res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
+        res.status(200).set({
+          'Content-Type': 'text/html',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Pragma': 'no-cache',
+          'Expires': '0'
+        }).end(template);
       } catch (e) {
         console.error(`[Vite]: Error transforming HTML for ${url}:`, e);
         vite.ssrFixStacktrace(e as Error);

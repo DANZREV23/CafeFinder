@@ -20,11 +20,15 @@ export const RecommendedForYou: React.FC = () => {
     setError(null);
     try {
       const response = await recommendationService.getPersonalized(4);
-      if (response.success && response.data) {
-        setCafes(response.data);
-      }
+      const fetched = Array.isArray(response?.data) 
+        ? response.data 
+        : Array.isArray((response as any)?.data?.cafes)
+        ? (response as any).data.cafes
+        : [];
+      setCafes(fetched);
     } catch (err) {
       setError('Unable to load recommendations.');
+      setCafes([]);
     } finally {
       setLoading(false);
     }
@@ -54,7 +58,9 @@ export const RecommendedForYou: React.FC = () => {
     );
   }
 
-  if (error || cafes.length === 0) return null;
+  const safeCafes = Array.isArray(cafes) ? cafes : [];
+
+  if (error || safeCafes.length === 0) return null;
 
   return (
     <section className="py-16 px-4 bg-amber-500/[0.03] border-b border-brand-border/50">

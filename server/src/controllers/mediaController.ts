@@ -4,10 +4,39 @@ import { MediaService } from '../services/mediaService.js';
 export class MediaController {
   private mediaService = new MediaService();
 
+  upload = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const file = req.file || (req.files as any)?.file?.[0] || (req.files as any)?.image?.[0];
+      if (!file) {
+        return res.status(400).json({ success: false, error: { message: 'No image file uploaded' } });
+      }
+
+      const relativeUrl = `/uploads/media/${file.filename}`;
+      const asset = await this.mediaService.registerAsset({
+        filename: file.filename,
+        originalName: file.originalname,
+        mimeType: file.mimetype,
+        size: file.size,
+        url: relativeUrl,
+        thumbnailUrl: relativeUrl,
+        uploadedById: (req as any).user?.id,
+        altText: (req.body.altText as string) || undefined,
+        caption: (req.body.caption as string) || undefined,
+      });
+
+      res.status(201).json({
+        success: true,
+        data: asset,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   list = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const page = parseInt(req.query.page as string) || 1;
-      const limit = parseInt(req.query.limit as string) || 20;
+      const limit = parseInt(req.query.limit as string) || 24;
       const mimeType = req.query.mimeType as string | undefined;
       const uploadedById = req.query.uploadedById as string | undefined;
       const search = req.query.search as string | undefined;
@@ -20,7 +49,11 @@ export class MediaController {
         search,
       });
 
-      res.json({ success: true, ...result });
+      res.json({
+        success: true,
+        data: result,
+        ...result,
+      });
     } catch (error) {
       next(error);
     }

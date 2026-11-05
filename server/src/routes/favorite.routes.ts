@@ -11,6 +11,9 @@ router.get('/me', requireAuth, favoriteController.getMyFavorites);
 // GET /api/favorites/status/:cafeId
 router.get('/status/:cafeId', optionalAuth, favoriteController.getStatus);
 
+// POST /api/favorites/toggle
+router.post('/toggle', requireAuth, favoriteController.toggle);
+
 // POST /api/favorites/:cafeId
 router.post('/:cafeId', requireAuth, favoriteController.toggle);
 

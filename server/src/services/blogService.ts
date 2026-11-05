@@ -102,6 +102,7 @@ export class BlogPostService {
       content: sanitizedContent,
       coverImage: data.coverImage,
       coverImageAlt: data.coverImageAlt,
+      coverImageAsset: data.coverImageId ? { connect: { id: data.coverImageId } } : undefined,
       category: data.category,
       metaTitle: data.metaTitle,
       metaDescription: data.metaDescription,
@@ -146,7 +147,7 @@ export class BlogPostService {
       status: status !== undefined ? status : undefined,
       scheduledAt: scheduledAt !== undefined ? scheduledAt : undefined,
       updatedAt: new Date(),
-      coverImageAsset: data.coverImageId ? { connect: { id: data.coverImageId } } : undefined
+      coverImageAsset: data.coverImageId ? { connect: { id: data.coverImageId } } : (data.coverImageId === null ? { disconnect: true } : undefined)
     };
 
     if (status === PostStatus.PUBLISHED && !post.publishedAt) {

@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/Input";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Label } from "@/components/ui/Label";
 import { cn } from "@/lib/utils";
+import { toast } from "react-hot-toast";
 
 export default function OwnerCafeHoursPage() {
   const { id } = useParams<{ id: string }>();
@@ -67,8 +68,11 @@ export default function OwnerCafeHoursPage() {
     try {
       await ownerCafeService.updateHours(id, hours);
       setMessage("Business hours updated successfully.");
+      toast.success("Business hours updated successfully.");
     } catch (e: any) {
-      setMessage(e.message || "Failed to update hours");
+      const msg = e.message || "Failed to update hours";
+      setMessage(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }

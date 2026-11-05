@@ -116,11 +116,24 @@ export class CafeController {
     try {
       const { id, eventType } = req.params;
       
+      const rawType = (eventType || '').toUpperCase();
+      const normalizedType: CafeAnalyticsEventType = 
+        (rawType === 'VIEW' || rawType === 'PROFILE_VIEW') ? 'PROFILE_VIEW' : rawType as CafeAnalyticsEventType;
+
       const allowedEvents: CafeAnalyticsEventType[] = [
-        'DIRECTIONS_CLICK', 'WEBSITE_CLICK', 'PHONE_CLICK', 'INSTAGRAM_CLICK', 'FACEBOOK_CLICK'
+        'PROFILE_VIEW',
+        'DIRECTIONS_CLICK',
+        'WEBSITE_CLICK',
+        'PHONE_CLICK',
+        'INSTAGRAM_CLICK',
+        'FACEBOOK_CLICK',
+        'FAVORITE_ADDED',
+        'FAVORITE_REMOVED',
+        'INQUIRY_SUBMITTED',
+        'LOYALTY_ENROLLED'
       ];
 
-      if (!allowedEvents.includes(eventType as CafeAnalyticsEventType)) {
+      if (!allowedEvents.includes(normalizedType)) {
         return res.status(400).json({
           success: false,
           error: { message: 'Invalid interaction type' }
@@ -130,7 +143,7 @@ export class CafeController {
       await this.analyticsService.trackEvent({
         cafeId: id,
         userId: req.user?.id,
-        eventType: eventType as CafeAnalyticsEventType,
+        eventType: normalizedType,
         ipAddress: req.ip,
         userAgent: req.get('User-Agent')
       });

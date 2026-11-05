@@ -1,11 +1,24 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Coffee, Instagram, Twitter, Facebook, Mail } from "lucide-react";
 import { PageContainer } from "./PageContainer";
 import { useI18n } from "@/i18n";
+import { toast } from "react-hot-toast";
 
 export function Footer() {
   const { t } = useI18n();
   const currentYear = new Date().getFullYear();
+  const [newsletterEmail, setNewsletterEmail] = useState("");
+
+  const handleSubscribe = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newsletterEmail.trim()) {
+      toast.error("Please enter a valid email address");
+      return;
+    }
+    toast.success("Thank you for subscribing to coffee updates!");
+    setNewsletterEmail("");
+  };
 
   return (
     <footer className="bg-brand-cream border-t border-brand-border pt-16 pb-24 lg:pb-16" aria-labelledby="footer-heading">
@@ -65,12 +78,14 @@ export function Footer() {
           <div>
             <h4 className="font-serif font-bold text-brand-charcoal mb-6">Stay Updated</h4>
             <p className="text-sm text-brand-muted mb-4">Get the latest coffee spot recommendations delivered to your inbox.</p>
-            <form className="flex gap-2" onSubmit={(e) => e.preventDefault()}>
+            <form className="flex gap-2" onSubmit={handleSubscribe}>
               <div className="flex-grow">
                 <label htmlFor="newsletter-email" className="sr-only">Email address</label>
                 <input 
                   id="newsletter-email"
                   type="email" 
+                  value={newsletterEmail}
+                  onChange={(e) => setNewsletterEmail(e.target.value)}
                   placeholder="Email address" 
                   className="bg-white border border-brand-border rounded-md px-3 py-2 text-sm w-full focus:outline-hidden focus:ring-2 focus:ring-brand-coffee/20"
                   required

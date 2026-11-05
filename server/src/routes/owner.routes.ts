@@ -4,6 +4,7 @@ import { OwnerController } from '../controllers/ownerController.js';
 import { OwnerAnalyticsController } from '../controllers/ownerAnalyticsController.js';
 import { InquiryController } from '../controllers/inquiryController.js';
 import { LoyaltyController } from '../controllers/loyaltyController.js';
+import { ClaimController } from '../controllers/claimController.js';
 import { uploadOwnerPhoto } from '../middleware/uploadMiddleware.js';
 import { submissionRateLimit, ownerActionRateLimit } from '../config/security.js';
 
@@ -12,9 +13,14 @@ const controller = new OwnerController();
 const analyticsController = new OwnerAnalyticsController();
 const inquiryController = new InquiryController();
 const loyaltyController = new LoyaltyController();
+const claimController = new ClaimController();
 
 router.use(requireAuth, requireRole('OWNER', 'ADMIN'));
 router.get('/dashboard', controller.getDashboard);
+
+// Owner Claims management
+router.get('/claims', claimController.getMyClaims);
+router.get('/claims/:id', claimController.getClaim);
 
 // Customer Inquiries management
 router.get('/inquiries', inquiryController.getOwnerInquiries);

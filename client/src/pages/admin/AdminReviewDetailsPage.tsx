@@ -18,6 +18,7 @@ import { adminService } from '../../services/adminService';
 import { CafeReview } from '../../types';
 import { AdminStatusBadge } from '../../components/admin/AdminStatusBadge';
 import { format } from 'date-fns';
+import { toast } from 'react-hot-toast';
 import { clsx } from 'clsx';
 
 export const AdminReviewDetailsPage: React.FC = () => {
@@ -64,10 +65,10 @@ export const AdminReviewDetailsPage: React.FC = () => {
 
       if (res.success) {
         setReview(prev => prev ? { ...prev, status: res.data.status } : null);
-        alert(`Review ${action === 'approve' ? 'approved' : action} successfully.`);
+        toast.success(`Review ${action === 'approve' ? 'approved' : action} successfully.`);
       }
     } catch (err: any) {
-      alert(err.message || 'Action failed');
+      toast.error(err.message || 'Action failed');
     } finally {
       setSubmitting(false);
     }
@@ -84,9 +85,10 @@ export const AdminReviewDetailsPage: React.FC = () => {
           ...prev,
           photos: prev.photos?.filter(p => p.id !== photoId)
         } : null);
+        toast.success('Photo deleted successfully');
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to delete photo');
+      toast.error(err.message || 'Failed to delete photo');
     } finally {
       setSubmitting(false);
     }

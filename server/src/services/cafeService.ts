@@ -122,8 +122,10 @@ export class CafeService {
       };
     }
 
-    const cafe = await prisma.cafe.findUnique({
-      where: { slug },
+    const cafe = await prisma.cafe.findFirst({
+      where: {
+        OR: [{ slug }, { id: slug }],
+      },
       include,
     });
 

@@ -21,6 +21,7 @@ import { Amenity } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { SEO } from '@/components/common/SEO';
+import { toast } from 'react-hot-toast';
 
 const STEPS = [
   { id: 'basic', title: 'Basic Info', icon: Coffee },
@@ -109,6 +110,7 @@ export default function SubmitCafePage() {
     const validationError = validateStep();
     if (validationError) {
       setError(validationError);
+      toast.error(validationError);
       return;
     }
 
@@ -134,10 +136,13 @@ export default function SubmitCafePage() {
     try {
       const response = await cafeSubmissionService.createSubmission(formData);
       setSubmissionId(response.data.id);
+      toast.success('Cafe submitted successfully! Your submission is now pending review.');
       // Move to success step or just navigate
       navigate('/my-submissions', { state: { success: true, message: 'Cafe submitted successfully! It is now pending review.' } });
     } catch (err: any) {
-      setError(err.message || 'Failed to submit cafe');
+      const msg = err.message || 'Failed to submit cafe';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -151,8 +156,11 @@ export default function SubmitCafePage() {
       const file = e.target.files[0];
       const response = await cafeSubmissionService.uploadPhoto(submissionId, file);
       setPhotos(prev => [...prev, response.data]);
+      toast.success('Photo uploaded successfully');
     } catch (err: any) {
-      setError(err.message || 'Failed to upload photo');
+      const msg = err.message || 'Failed to upload photo';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

@@ -5,6 +5,7 @@ import { MainLayout } from '../components/layout/MainLayout';
 import { PageContainer } from '../components/layout/PageContainer';
 import { ownerService } from '../services/ownerService';
 import { ownerCafeService } from '../services/ownerCafeService';
+import { toast } from 'react-hot-toast';
 
 export default function OwnerCafePhotosPage() {
   const { id } = useParams<{ id: string }>();
@@ -38,9 +39,12 @@ export default function OwnerCafePhotosPage() {
     try {
       await ownerCafeService.uploadPhoto(id, e.target.files[0]);
       setMessage('Photo uploaded successfully.');
+      toast.success('Photo uploaded successfully.');
       load();
     } catch (err: any) {
-      setMessage(err.message || 'Upload failed');
+      const msg = err.message || 'Upload failed';
+      setMessage(msg);
+      toast.error(msg);
     } finally {
       setUploading(false);
     }
@@ -51,9 +55,12 @@ export default function OwnerCafePhotosPage() {
     try {
       await ownerCafeService.deletePhoto(id, photoId);
       setMessage('Photo deleted.');
+      toast.success('Photo deleted.');
       load();
     } catch (err: any) {
-      setMessage(err.message);
+      const msg = err.message || 'Failed to delete photo';
+      setMessage(msg);
+      toast.error(msg);
     }
   };
 
@@ -62,9 +69,12 @@ export default function OwnerCafePhotosPage() {
     try {
       await ownerCafeService.setCover(id, photoId);
       setMessage('Cover photo updated.');
+      toast.success('Cover photo updated.');
       load();
     } catch (err: any) {
-      setMessage(err.message);
+      const msg = err.message || 'Failed to set cover photo';
+      setMessage(msg);
+      toast.error(msg);
     }
   };
 

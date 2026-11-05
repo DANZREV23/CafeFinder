@@ -1,10 +1,19 @@
 export * from './system.js';
 
 export type Role = 'USER' | 'OWNER' | 'ADMIN';
-export type UserStatus = 'ACTIVE' | 'SUSPENDED' | 'BANNED';
+export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'BANNED';
 export type CafeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type ReviewStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'HIDDEN';
 export type CafeSubmissionStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface UserPreference {
+  id?: string;
+  preferredCity?: string | null;
+  preferredPriceRange?: number | null;
+  preferredAmenities?: string[];
+  preferredCoffeeTypes?: string[];
+  preferredVibes?: string[];
+}
 
 export interface User {
   id: string;
@@ -17,6 +26,52 @@ export interface User {
   isProfilePublic?: boolean;
   createdAt?: string;
   updatedAt?: string;
+  preference?: UserPreference | null;
+  _count?: {
+    ownedCafes?: number;
+    reviews?: number;
+    favorites?: number;
+    claims?: number;
+    cafeSubmissions?: number;
+    collections?: number;
+    inquiries?: number;
+  };
+  ownedCafes?: {
+    id: string;
+    name: string;
+    slug: string;
+    city: string;
+    status: CafeStatus;
+  }[];
+}
+
+export interface UpdateUserInput {
+  name?: string;
+  email?: string;
+  role?: Role;
+  status?: UserStatus;
+  bio?: string | null;
+  avatarUrl?: string | null;
+  isProfilePublic?: boolean;
+  password?: string;
+  preference?: {
+    preferredCity?: string | null;
+    preferredPriceRange?: number | null;
+    preferredAmenities?: string[];
+    preferredCoffeeTypes?: string[];
+    preferredVibes?: string[];
+  };
+}
+
+export interface CreateUserInput {
+  name: string;
+  email: string;
+  password?: string;
+  role?: Role;
+  status?: UserStatus;
+  bio?: string;
+  avatarUrl?: string;
+  isProfilePublic?: boolean;
 }
 
 export interface ApiResponse<T = any> {

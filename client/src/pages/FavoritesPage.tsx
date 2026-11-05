@@ -6,6 +6,7 @@ import { PageContainer } from '../components/layout/PageContainer';
 import { SEO } from '../components/common/SEO';
 import favoriteService, { Favorite } from '../services/favoriteService';
 import { Button } from '../components/ui/Button';
+import { toast } from 'react-hot-toast';
 
 export default function FavoritesPage() {
   const [favorites, setFavorites] = useState<Favorite[]>([]);
@@ -39,7 +40,9 @@ export default function FavoritesPage() {
     try {
       await favoriteService.removeFavorite(cafeId);
       setFavorites((prev) => prev.filter((f) => f.cafe?.id !== cafeId));
-    } catch (err) {
+      toast.success('Removed from saved cafes');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to remove favorite');
       console.error('Failed to remove favorite', err);
     }
   };

@@ -20,6 +20,7 @@ import { CafeReview, PaginatedResponse } from '../../types';
 import { AdminStatusBadge } from '../../components/admin/AdminStatusBadge';
 import { format } from 'date-fns';
 import { clsx } from 'clsx';
+import { toast } from 'react-hot-toast';
 
 export const AdminReviewsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -76,9 +77,10 @@ export const AdminReviewsPage: React.FC = () => {
       const res = await adminService.approveReview(id);
       if (res.success) {
         setReviews(prev => prev.map(r => r.id === id ? { ...r, status: 'APPROVED' } : r));
+        toast.success('Review approved successfully');
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to approve review');
+      toast.error(err.message || 'Failed to approve review');
     }
   };
 
@@ -88,9 +90,10 @@ export const AdminReviewsPage: React.FC = () => {
       const res = await adminService.rejectReview(id);
       if (res.success) {
         setReviews(prev => prev.map(r => r.id === id ? { ...r, status: 'REJECTED' } : r));
+        toast.success('Review rejected successfully');
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to reject review');
+      toast.error(err.message || 'Failed to reject review');
     }
   };
 
@@ -99,9 +102,10 @@ export const AdminReviewsPage: React.FC = () => {
       const res = await adminService.hideReview(id);
       if (res.success) {
         setReviews(prev => prev.map(r => r.id === id ? { ...r, status: 'HIDDEN' } : r));
+        toast.success('Review hidden successfully');
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to hide review');
+      toast.error(err.message || 'Failed to hide review');
     }
   };
 
@@ -303,3 +307,5 @@ export const AdminReviewsPage: React.FC = () => {
     </div>
   );
 };
+
+export default AdminReviewsPage;

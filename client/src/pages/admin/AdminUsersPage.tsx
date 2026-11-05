@@ -7,19 +7,23 @@ import {
   Mail, 
   Shield, 
   Clock,
-  MoreVertical,
-  ShieldAlert,
+  Pencil,
+  UserPlus,
   Ban,
   CheckCircle2,
   Filter,
-  AlertCircle
+  AlertCircle,
+  ExternalLink
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { adminService } from '../../services/adminService';
 import { User as UserType, PaginatedResponse, UserStatus } from '../../types';
 import { AdminStatusBadge } from '../../components/admin/AdminStatusBadge';
+import { UserEditModal } from '../../components/admin/UserEditModal';
+import { UserCreateModal } from '../../components/admin/UserCreateModal';
 import { format } from 'date-fns';
 import { clsx } from 'clsx';
+import { toast } from 'react-hot-toast';
 
 export const AdminUsersPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -27,6 +31,11 @@ export const AdminUsersPage: React.FC = () => {
   const [pagination, setPagination] = useState<PaginatedResponse<UserType>['pagination'] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Modals state
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   const role = searchParams.get('role') || '';
   const status = searchParams.get('status') || '';
@@ -72,10 +81,25 @@ export const AdminUsersPage: React.FC = () => {
       const res = await adminService.updateUserStatus(id, newStatus);
       if (res.success) {
         setUsers(prev => prev.map(u => u.id === id ? { ...u, status: newStatus } : u));
+        toast.success(`User ${newStatus.toLowerCase()} successfully`);
       }
     } catch (err: any) {
-      alert(err.message || 'Action failed');
+      toast.error(err.message || 'Action failed');
     }
+  };
+
+  const handleEditUser = (id: string) => {
+    setEditingUserId(id);
+    setIsEditModalOpen(true);
+  };
+
+  const handleUserUpdated = (updatedUser: UserType) => {
+    setUsers(prev => prev.map(u => u.id === updatedUser.id ? { ...u, ...updatedUser } : u));
+  };
+
+  const handleUserCreated = (newUser: UserType) => {
+    setUsers(prev => [newUser, ...prev]);
+    fetchUsers();
   };
 
   const handlePageChange = (newPage: number) => {
@@ -84,10 +108,21 @@ export const AdminUsersPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-stone-900 tracking-tight">User Management</h1>
-          <p className="text-stone-500 text-sm">Manage user accounts, roles, and security status.</p>
+          <p className="text-stone-500 text-sm">Manage user accounts, roles, security status, and personal details.</p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setIsCreateModalOpen(true)}
+            className="px-4 py-2.5 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-xl shadow-sm transition-all flex items-center gap-2"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>New User</span>
+          </button>
         </div>
       </div>
 
@@ -102,7 +137,7 @@ export const AdminUsersPage: React.FC = () => {
               className="w-full bg-stone-50 border border-stone-200 rounded-lg text-sm p-2 focus:ring-2 focus:ring-amber-500/20"
             >
               <option value="">All Roles</option>
-              <option value="USER">User</option>
+              <option value="USER">User (Customer)</option>
               <option value="OWNER">Owner</option>
               <option value="ADMIN">Admin</option>
             </select>
@@ -138,7 +173,7 @@ export const AdminUsersPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Content */}
+      {/* Content Table */}
       <div className="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
         {loading ? (
           <div className="divide-y divide-stone-100">
@@ -171,17 +206,40 @@ export const AdminUsersPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {users.map((user) => (
-                  <tr key={user.id} className="hover:bg-stone-50 transition-colors">
+                  <tr 
+                    key={user.id} 
+                    className="hover:bg-amber-50/30 transition-colors group"
+                  >
                     <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
+                      <div 
+                        onClick={() => handleEditUser(user.id)}
+                        className="flex items-center gap-3 cursor-pointer"
+                        title="Click to edit user profile"
+                      >
                         {user.avatarUrl ? (
-                          <img src={user.avatarUrl} alt="" className="w-9 h-9 rounded-full object-cover border border-stone-200" />
+                          <img 
+                            src={user.avatarUrl} 
+                            alt="" 
+                            className="w-9 h-9 rounded-full object-cover border border-stone-200 group-hover:border-amber-400 transition-all" 
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).style.display = 'none';
+                            }}
+                          />
                         ) : (
-                          <div className="w-9 h-9 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 border border-stone-200">
+                          <div className="w-9 h-9 rounded-full bg-stone-100 group-hover:bg-amber-100 flex items-center justify-center text-stone-400 group-hover:text-amber-800 border border-stone-200 transition-all">
                             <User className="w-5 h-5" />
                           </div>
                         )}
-                        <p className="font-bold text-stone-900 text-sm truncate max-w-[150px]">{user.name}</p>
+                        <div>
+                          <p className="font-bold text-stone-900 text-sm group-hover:text-amber-800 transition-colors truncate max-w-[170px]">
+                            {user.name}
+                          </p>
+                          {user.bio && (
+                            <p className="text-[11px] text-stone-400 truncate max-w-[170px]">
+                              {user.bio}
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </td>
                     <td className="px-6 py-4">
@@ -194,16 +252,27 @@ export const AdminUsersPage: React.FC = () => {
                        <AdminStatusBadge type="role" status={user.role} size="sm" />
                     </td>
                     <td className="px-6 py-4 text-center">
-                      <AdminStatusBadge type="user" status={user.status} size="sm" />
+                      <AdminStatusBadge type="user" status={user.status || 'ACTIVE'} size="sm" />
                     </td>
                     <td className="px-6 py-4 text-sm text-stone-600 whitespace-nowrap">
                        <div className="flex items-center gap-2">
                           <Clock className="w-4 h-4 text-stone-300" />
-                          {format(new Date(user.createdAt), 'MMM d, yyyy')}
+                          {user.createdAt ? format(new Date(user.createdAt), 'MMM d, yyyy') : 'N/A'}
                        </div>
                     </td>
                     <td className="px-6 py-4 text-right">
                        <div className="flex items-center justify-end gap-2">
+                          {/* Manual Edit Button */}
+                          <button
+                            onClick={() => handleEditUser(user.id)}
+                            className="px-2.5 py-1.5 text-xs font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 rounded-lg transition-all flex items-center gap-1.5 shadow-2xs"
+                            title="Edit all user information manually"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-amber-700" />
+                            <span>Edit</span>
+                          </button>
+
+                          {/* Quick Suspend / Activate toggle */}
                           {user.status === 'ACTIVE' ? (
                             <button 
                               onClick={() => handleStatusUpdate(user.id, 'SUSPENDED')}
@@ -221,9 +290,6 @@ export const AdminUsersPage: React.FC = () => {
                               <CheckCircle2 className="w-4 h-4" />
                             </button>
                           )}
-                          <button className="p-1.5 text-stone-400 hover:bg-stone-100 rounded-lg transition-all">
-                             <MoreVertical className="w-4 h-4" />
-                          </button>
                        </div>
                     </td>
                   </tr>
@@ -258,6 +324,25 @@ export const AdminUsersPage: React.FC = () => {
           </button>
         </div>
       )}
+
+      {/* Modals */}
+      <UserEditModal
+        userId={editingUserId}
+        isOpen={isEditModalOpen}
+        onClose={() => {
+          setIsEditModalOpen(false);
+          setEditingUserId(null);
+        }}
+        onUserUpdated={handleUserUpdated}
+      />
+
+      <UserCreateModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onUserCreated={handleUserCreated}
+      />
     </div>
   );
 };
+
+export default AdminUsersPage;

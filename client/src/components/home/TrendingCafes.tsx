@@ -18,9 +18,17 @@ export const TrendingCafes: React.FC = () => {
     setError(null);
     try {
       const response = await cafeService.getTrending(4);
-      setCafes(response.data);
+      const list = Array.isArray(response?.data)
+        ? response.data
+        : Array.isArray((response as any)?.data?.data)
+        ? (response as any).data.data
+        : Array.isArray((response as any)?.cafes)
+        ? (response as any).cafes
+        : [];
+      setCafes(list);
     } catch (err) {
       setError('Unable to load trending cafes.');
+      setCafes([]);
     } finally {
       setLoading(false);
     }
@@ -63,7 +71,9 @@ export const TrendingCafes: React.FC = () => {
     );
   }
 
-  if (cafes.length === 0) return null;
+  const safeCafes = Array.isArray(cafes) ? cafes : [];
+
+  if (safeCafes.length === 0) return null;
 
   return (
     <section className="py-20 px-4 bg-brand-background">
@@ -84,7 +94,7 @@ export const TrendingCafes: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {cafes.map((cafe, index) => (
+          {safeCafes.map((cafe, index) => (
             <motion.div
               key={cafe.id}
               initial={{ opacity: 0, y: 20 }}

@@ -59,3 +59,93 @@
     @apply font-serif italic font-medium;
   }
 }
+
+/* WYSIWYG Editor Canvas Styling */
+.wysiwyg-content:empty:before {
+  content: attr(data-placeholder);
+  color: #a8a29e;
+  pointer-events: none;
+  font-style: italic;
+}
+
+.wysiwyg-content h1 {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 700;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  color: #1c1917;
+}
+
+.wysiwyg-content h2 {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  color: #292524;
+}
+
+.wysiwyg-content h3 {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+  color: #44403c;
+}
+
+.wysiwyg-content p {
+  margin-bottom: 1rem;
+  line-height: 1.75;
+}
+
+.wysiwyg-content ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.wysiwyg-content ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.wysiwyg-content li {
+  margin-bottom: 0.35rem;
+}
+
+.wysiwyg-content blockquote {
+  border-left: 4px solid #d97706;
+  margin: 1.25rem 0;
+  font-style: italic;
+  color: #57534e;
+  background-color: #fffbeb;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+}
+
+.wysiwyg-content pre {
+  background-color: #1c1917;
+  color: #f5f5f4;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  font-family: monospace;
+  font-size: 0.875rem;
+  margin: 1rem 0;
+  overflow-x: auto;
+}
+
+.wysiwyg-content a {
+  color: #b45309;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.wysiwyg-content hr {
+  border: 0;
+  border-top: 1px solid #e7e5e4;
+  margin: 2rem 0;
+}
+

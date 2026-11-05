@@ -38,7 +38,7 @@ export class FavoriteController {
 
   toggle = async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
-      const cafeId = req.params.cafeId || req.params.id;
+      const cafeId = req.params.cafeId || req.params.id || req.body?.cafeId;
       const result = await this.service.toggleFavorite(req.user!.id, cafeId);
       res.json({ success: true, data: result, ...result });
     } catch (error) {
@@ -48,7 +48,7 @@ export class FavoriteController {
 
   remove = async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
-      const cafeId = req.params.cafeId || req.params.id;
+      const cafeId = req.params.cafeId || req.params.id || req.body?.cafeId;
       const result = await this.service.removeFavorite(req.user!.id, cafeId);
       res.json({ success: true, data: result, ...result });
     } catch (error) {

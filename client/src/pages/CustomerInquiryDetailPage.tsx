@@ -20,6 +20,7 @@ import {
   CustomerInquiryItem,
   INQUIRY_CATEGORIES,
 } from '../services/inquiryService';
+import { toast } from 'react-hot-toast';
 
 export default function CustomerInquiryDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -61,9 +62,12 @@ export default function CustomerInquiryDetailPage() {
       if (res.success) {
         setInquiry(res.data);
         setReplyText('');
+        toast.success('Reply sent successfully');
       }
     } catch (err: any) {
-      setActionError(err.message || 'Failed to send reply');
+      const msg = err.message || 'Failed to send reply';
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -77,9 +81,12 @@ export default function CustomerInquiryDetailPage() {
       const res = await inquiryService.reopenMyInquiry(id);
       if (res.success) {
         setInquiry(res.data);
+        toast.success('Inquiry reopened successfully');
       }
     } catch (err: any) {
-      setActionError(err.message || 'Failed to reopen inquiry');
+      const msg = err.message || 'Failed to reopen inquiry';
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }

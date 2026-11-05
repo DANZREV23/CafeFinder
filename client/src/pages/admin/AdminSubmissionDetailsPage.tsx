@@ -25,6 +25,7 @@ import { AdminStatusBadge } from '../../components/admin/AdminStatusBadge';
 import { format } from 'date-fns';
 import { motion, AnimatePresence } from 'motion/react';
 import { clsx } from 'clsx';
+import { toast } from 'react-hot-toast';
 
 export const AdminSubmissionDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -64,11 +65,11 @@ export const AdminSubmissionDetailsPage: React.FC = () => {
       setSubmitting(true);
       const res = await adminService.approveSubmission(id);
       if (res.success) {
-        alert('Cafe approved and published successfully!');
+        toast.success('Cafe approved and published successfully!');
         navigate('/admin/submissions');
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to approve submission');
+      toast.error(err.message || 'Failed to approve submission');
     } finally {
       setSubmitting(false);
     }
@@ -77,7 +78,7 @@ export const AdminSubmissionDetailsPage: React.FC = () => {
   const handleReject = async () => {
     if (!id || !rejectionReason.trim()) return;
     if (rejectionReason.length < 5) {
-      alert('Please provide a detailed rejection reason (min 5 characters)');
+      toast.error('Please provide a detailed rejection reason (min 5 characters)');
       return;
     }
 
@@ -85,12 +86,12 @@ export const AdminSubmissionDetailsPage: React.FC = () => {
       setSubmitting(true);
       const res = await adminService.rejectSubmission(id, rejectionReason);
       if (res.success) {
-        alert('Submission rejected.');
+        toast.success('Submission rejected.');
         setIsRejecting(false);
         navigate('/admin/submissions');
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to reject submission');
+      toast.error(err.message || 'Failed to reject submission');
     } finally {
       setSubmitting(false);
     }
@@ -104,11 +105,11 @@ export const AdminSubmissionDetailsPage: React.FC = () => {
       setSubmitting(true);
       const res = await adminService.reopenSubmission(id);
       if (res.success) {
-        alert('Submission reopened.');
+        toast.success('Submission reopened.');
         window.location.reload();
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to reopen submission');
+      toast.error(err.message || 'Failed to reopen submission');
     } finally {
       setSubmitting(false);
     }

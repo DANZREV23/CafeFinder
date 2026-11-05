@@ -27,6 +27,7 @@ const blogPostSchema = z.object({
   content: z.string().min(10, 'Content must be at least 10 characters'),
   coverImage: z.preprocess(emptyToUndefined, z.string().optional()),
   coverImageAlt: z.preprocess(emptyToUndefined, z.string().optional()),
+  coverImageId: z.preprocess(emptyToUndefined, z.string().nullable().optional()),
   category: z.preprocess(emptyToUndefined, z.string().max(100).optional()),
   metaTitle: z.preprocess(emptyToUndefined, z.string().max(70).optional()),
   metaDescription: z.preprocess(emptyToUndefined, z.string().max(160).optional()),

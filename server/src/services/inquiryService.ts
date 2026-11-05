@@ -179,6 +179,16 @@ export class InquiryService {
       if (sp) validSpecialId = sp.id;
     }
 
+    let category: InquiryCategory = InquiryCategory.GENERAL;
+    if (input.category) {
+      const rawCat = String(input.category).toUpperCase();
+      if (rawCat === 'AMENITY') {
+        category = InquiryCategory.AMENITIES;
+      } else if (Object.values(InquiryCategory).includes(rawCat as InquiryCategory)) {
+        category = rawCat as InquiryCategory;
+      }
+    }
+
     const inquiry = await prisma.cafeInquiry.create({
       data: {
         cafeId: cafe.id,
@@ -187,7 +197,7 @@ export class InquiryService {
         guestEmail: input.userId ? null : guestEmail,
         subject,
         message,
-        category: input.category,
+        category,
         status: InquiryStatus.NEW,
         priority: InquiryPriority.NORMAL,
         source: input.source || InquirySource.CAFE_PROFILE,

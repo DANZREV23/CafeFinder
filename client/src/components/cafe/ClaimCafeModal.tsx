@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { claimService } from "@/services/claimService";
 import { useI18n } from "@/i18n";
+import { toast } from "react-hot-toast";
 import {
   Dialog,
   DialogContent,
@@ -47,11 +48,16 @@ export function ClaimCafeModal({ isOpen, onClose, cafeId, cafeName }: ClaimCafeM
 
       if (response.success) {
         setSuccess(true);
+        toast.success('Ownership claim submitted for review!');
       } else {
-        setError(response.error?.message || t("common.error"));
+        const msg = response.error?.message || t("common.error");
+        setError(msg);
+        toast.error(msg);
       }
-    } catch (err) {
-      setError(t("common.error"));
+    } catch (err: any) {
+      const msg = err.message || t("common.error");
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

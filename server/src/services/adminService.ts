@@ -1,4 +1,5 @@
 import { prisma } from '../config/database.js';
+import bcrypt from 'bcryptjs';
 import { 
   CafeSubmissionStatus, 
   ReviewStatus, 
@@ -775,5 +776,296 @@ export class AdminService {
     });
 
     return user;
+  }
+
+  async getUserById(userId: string) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        avatarUrl: true,
+        bio: true,
+        isProfilePublic: true,
+        createdAt: true,
+        updatedAt: true,
+        preference: {
+          select: {
+            preferredCity: true,
+            preferredPriceRange: true,
+            preferredAmenities: true,
+            preferredCoffeeTypes: true,
+            preferredVibes: true,
+          }
+        },
+        ownedCafes: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            city: true,
+            status: true,
+          }
+        },
+        _count: {
+          select: {
+            ownedCafes: true,
+            reviews: true,
+            favorites: true,
+            claims: true,
+            cafeSubmissions: true,
+            collections: true,
+            inquiries: true,
+          }
+        }
+      }
+    });
+
+    if (!user) {
+      throw new Error('User not found');
+    }
+
+    return user;
+  }
+
+  async updateUser(userId: string, adminId: string, data: {
+    name?: string;
+    email?: string;
+    role?: Role;
+    status?: UserStatus;
+    bio?: string | null;
+    avatarUrl?: string | null;
+    isProfilePublic?: boolean;
+    password?: string;
+    preference?: {
+      preferredCity?: string | null;
+      preferredPriceRange?: number | null;
+      preferredAmenities?: string[];
+      preferredCoffeeTypes?: string[];
+      preferredVibes?: string[];
+    };
+  }) {
+    const existing = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { preference: true }
+    });
+
+    if (!existing) {
+      throw new Error('User not found');
+    }
+
+    // Safety: prevent admin from demoting themselves if they are the only active ADMIN
+    if (userId === adminId && data.role && data.role !== Role.ADMIN) {
+      const adminCount = await prisma.user.count({
+        where: { role: Role.ADMIN, status: UserStatus.ACTIVE }
+      });
+      if (adminCount <= 1) {
+        throw new Error('Cannot change your own role: you are the only active administrator');
+      }
+    }
+
+    // Safety: prevent admin from suspending themselves
+    if (userId === adminId && data.status && data.status !== UserStatus.ACTIVE) {
+      throw new Error('Cannot suspend or deactivate your own admin account');
+    }
+
+    const updatePayload: Prisma.UserUpdateInput = {};
+
+    if (data.name !== undefined) {
+      const trimmedName = data.name.trim();
+      if (!trimmedName) throw new Error('Name cannot be empty');
+      updatePayload.name = sanitizePlain(trimmedName);
+    }
+
+    if (data.email !== undefined) {
+      const normalizedEmail = data.email.trim().toLowerCase();
+      if (!normalizedEmail || !normalizedEmail.includes('@')) {
+        throw new Error('Please provide a valid email address');
+      }
+      if (normalizedEmail !== existing.email) {
+        const emailTaken = await prisma.user.findFirst({
+          where: { email: normalizedEmail, NOT: { id: userId } }
+        });
+        if (emailTaken) {
+          throw new Error('An account with this email already exists');
+        }
+        updatePayload.email = normalizedEmail;
+      }
+    }
+
+    if (data.role !== undefined) {
+      updatePayload.role = data.role;
+    }
+
+    if (data.status !== undefined) {
+      updatePayload.status = data.status;
+    }
+
+    if (data.bio !== undefined) {
+      updatePayload.bio = data.bio ? sanitizePlain(data.bio.trim()) : null;
+    }
+
+    if (data.avatarUrl !== undefined) {
+      updatePayload.avatarUrl = data.avatarUrl ? data.avatarUrl.trim() : null;
+    }
+
+    if (data.isProfilePublic !== undefined) {
+      updatePayload.isProfilePublic = Boolean(data.isProfilePublic);
+    }
+
+    if (data.password && data.password.trim().length > 0) {
+      if (data.password.trim().length < 6) {
+        throw new Error('Password must be at least 6 characters long');
+      }
+      updatePayload.passwordHash = await bcrypt.hash(data.password.trim(), 12);
+    }
+
+    // Preferences update if provided
+    if (data.preference) {
+      await prisma.userPreference.upsert({
+        where: { userId },
+        update: {
+          preferredCity: data.preference.preferredCity !== undefined ? data.preference.preferredCity : undefined,
+          preferredPriceRange: data.preference.preferredPriceRange !== undefined ? data.preference.preferredPriceRange : undefined,
+          preferredAmenities: data.preference.preferredAmenities || undefined,
+          preferredCoffeeTypes: data.preference.preferredCoffeeTypes || undefined,
+          preferredVibes: data.preference.preferredVibes || undefined,
+        },
+        create: {
+          userId,
+          preferredCity: data.preference.preferredCity || null,
+          preferredPriceRange: data.preference.preferredPriceRange || null,
+          preferredAmenities: data.preference.preferredAmenities || [],
+          preferredCoffeeTypes: data.preference.preferredCoffeeTypes || [],
+          preferredVibes: data.preference.preferredVibes || [],
+        }
+      });
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id: userId },
+      data: updatePayload,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        avatarUrl: true,
+        bio: true,
+        isProfilePublic: true,
+        createdAt: true,
+        updatedAt: true,
+        preference: {
+          select: {
+            preferredCity: true,
+            preferredPriceRange: true,
+            preferredAmenities: true,
+            preferredCoffeeTypes: true,
+            preferredVibes: true,
+          }
+        },
+        ownedCafes: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            city: true,
+            status: true,
+          }
+        },
+        _count: {
+          select: {
+            ownedCafes: true,
+            reviews: true,
+            favorites: true,
+            claims: true,
+            cafeSubmissions: true,
+            collections: true,
+            inquiries: true,
+          }
+        }
+      }
+    });
+
+    await this.activityLogService.logAction({
+      userId: adminId,
+      action: 'ADMIN_UPDATED_USER',
+      entityType: 'User',
+      entityId: userId,
+      description: `Manually updated details for user ${updatedUser.email} (${updatedUser.name})`
+    });
+
+    return updatedUser;
+  }
+
+  async createUser(adminId: string, data: {
+    name: string;
+    email: string;
+    password?: string;
+    role?: Role;
+    status?: UserStatus;
+    bio?: string;
+    avatarUrl?: string;
+    isProfilePublic?: boolean;
+  }) {
+    const trimmedName = data.name?.trim();
+    if (!trimmedName) throw new Error('Name is required');
+
+    const normalizedEmail = data.email?.trim().toLowerCase();
+    if (!normalizedEmail || !normalizedEmail.includes('@')) {
+      throw new Error('Valid email is required');
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { email: normalizedEmail }
+    });
+    if (existing) {
+      throw new Error('A user with this email already exists');
+    }
+
+    const rawPassword = data.password?.trim() || 'password123';
+    if (rawPassword.length < 6) {
+      throw new Error('Password must be at least 6 characters long');
+    }
+    const passwordHash = await bcrypt.hash(rawPassword, 12);
+
+    const newUser = await prisma.user.create({
+      data: {
+        name: sanitizePlain(trimmedName),
+        email: normalizedEmail,
+        passwordHash,
+        role: data.role || Role.USER,
+        status: data.status || UserStatus.ACTIVE,
+        bio: data.bio ? sanitizePlain(data.bio.trim()) : null,
+        avatarUrl: data.avatarUrl ? data.avatarUrl.trim() : null,
+        isProfilePublic: data.isProfilePublic !== undefined ? Boolean(data.isProfilePublic) : true,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        avatarUrl: true,
+        bio: true,
+        isProfilePublic: true,
+        createdAt: true,
+        updatedAt: true,
+      }
+    });
+
+    await this.activityLogService.logAction({
+      userId: adminId,
+      action: 'ADMIN_CREATED_USER',
+      entityType: 'User',
+      entityId: newUser.id,
+      description: `Admin created new user ${newUser.email} with role ${newUser.role}`
+    });
+
+    return newUser;
   }
 }

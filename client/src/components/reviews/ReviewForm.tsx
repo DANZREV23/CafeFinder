@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Loader2, X, Upload, AlertCircle, Info, Sparkles } from 'lucide-react';
 import { Review } from '@/services/reviewService';
 import { useI18n } from '@/i18n';
+import { toast } from 'react-hot-toast';
 
 interface ReviewFormProps {
   initialData?: Review;
@@ -33,14 +34,18 @@ export const ReviewForm: React.FC<ReviewFormProps> = ({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length + selectedFiles.length > 5) {
-      setError('You can upload up to 5 photos per review.');
+      const msg = 'You can upload up to 5 photos per review.';
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
     const validFiles = files.filter(file => {
       const f = file as File;
       if (f.size > 10 * 1024 * 1024) {
-        setError(`File ${f.name} is too large. Maximum size is 10MB.`);
+        const msg = `File ${f.name} is too large. Maximum size is 10MB.`;
+        setError(msg);
+        toast.error(msg);
         return false;
       }
       return true;
@@ -62,11 +67,15 @@ export const ReviewForm: React.FC<ReviewFormProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!overallRating) {
-      setError('Please provide an overall experience rating.');
+      const msg = 'Please provide an overall experience rating.';
+      setError(msg);
+      toast.error(msg);
       return;
     }
     if (comment.trim().length < 10) {
-      setError('Please write at least 10 characters describing your experience.');
+      const msg = 'Please write at least 10 characters describing your experience.';
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -79,7 +88,9 @@ export const ReviewForm: React.FC<ReviewFormProps> = ({
         comment: comment.trim(),
       }, selectedFiles);
     } catch (err: any) {
-      setError(err.response?.data?.error?.message || err.message || t("review.submitError"));
+      const msg = err.response?.data?.error?.message || err.message || t("review.submitError");
+      setError(msg);
+      toast.error(msg);
     }
   };
 

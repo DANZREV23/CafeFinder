@@ -29,6 +29,7 @@ router.get('/', async (req, res) => {
     const isHealthy = status.database.status === 'connected';
     
     res.status(isHealthy ? (isMaintenance ? 503 : 200) : 503).json({
+      status: isHealthy ? (isMaintenance ? 'maintenance' : 'ok') : 'degraded',
       success: isHealthy && !isMaintenance,
       data: {
         status: isHealthy ? (isMaintenance ? 'maintenance' : 'ok') : 'degraded',

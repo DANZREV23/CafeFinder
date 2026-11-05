@@ -4,6 +4,7 @@ import { HelmetProvider } from 'react-helmet-async';
 import { AuthProvider } from './contexts/AuthContext';
 import { MapProvider } from './components/map/MapProvider';
 import { Toaster } from 'react-hot-toast';
+import { Toaster as SonnerToaster } from 'sonner';
 import { MainLayout } from './components/layout/MainLayout';
 import { I18nProvider } from './i18n';
 import ProtectedRoute from './components/auth/ProtectedRoute';
@@ -66,7 +67,7 @@ const AdminLayout = lazy(() => import('./components/admin/AdminLayout').then(m =
 const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage').then(m => ({ default: m.AdminDashboardPage })));
 const AdminSubmissionsPage = lazy(() => import('./pages/admin/AdminSubmissionsPage').then(m => ({ default: m.AdminSubmissionsPage })));
 const AdminSubmissionDetailsPage = lazy(() => import('./pages/admin/AdminSubmissionDetailsPage').then(m => ({ default: m.AdminSubmissionDetailsPage })));
-const AdminReviewsPage = lazy(() => import('./pages/admin/AdminReviewsPage').then(m => ({ default: m.AdminReviewsPage })));
+const AdminReviewsPage = lazy(() => import('./pages/admin/AdminReviewsPage'));
 const AdminReviewDetailsPage = lazy(() => import('./pages/admin/AdminReviewDetailsPage').then(m => ({ default: m.AdminReviewDetailsPage })));
 const AdminCafesPage = lazy(() => import('./pages/admin/AdminCafesPage').then(m => ({ default: m.AdminCafesPage })));
 const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage').then(m => ({ default: m.AdminUsersPage })));
@@ -108,7 +109,8 @@ export default function App() {
         <BrowserRouter>
           <AuthProvider>
             <MapProvider>
-              <Toaster position="top-center" />
+              <Toaster position="top-center" toastOptions={{ duration: 4000, style: { background: '#2B2118', color: '#FFF8F0', borderRadius: '12px' } }} />
+              <SonnerToaster richColors position="top-center" closeButton />
               <Suspense fallback={<PageLoading />}>
                 <Routes>
                 <Route path="/" element={<HomePage />} />
@@ -278,11 +280,13 @@ export default function App() {
                   {/* Blog Management */}
                   <Route path="blog" element={<AdminBlogPage />} />
                   <Route path="blog/new" element={<AdminBlogPostEditPage />} />
+                  <Route path="blog/:id" element={<AdminBlogPostEditPage />} />
                   <Route path="blog/:id/edit" element={<AdminBlogPostEditPage />} />
                   
                   {/* List Management */}
                   <Route path="lists" element={<AdminListsPage />} />
                   <Route path="lists/new" element={<AdminListEditPage />} />
+                  <Route path="lists/:id" element={<AdminListEditPage />} />
                   <Route path="lists/:id/edit" element={<AdminListEditPage />} />
 
                   {/* New Content Management */}

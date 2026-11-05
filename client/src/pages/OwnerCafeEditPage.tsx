@@ -5,6 +5,7 @@ import { MainLayout } from '../components/layout/MainLayout';
 import { PageContainer } from '../components/layout/PageContainer';
 import { ownerService } from '../services/ownerService';
 import { ownerCafeService } from '../services/ownerCafeService';
+import { toast } from 'react-hot-toast';
 
 export default function OwnerCafeEditPage() {
   const { id } = useParams<{ id: string }>();
@@ -72,8 +73,11 @@ export default function OwnerCafeEditPage() {
       });
       setName(form.name.trim());
       setStatusMessage({ text: 'Cafe information updated successfully!' });
+      toast.success('Cafe information updated successfully!');
     } catch (error: any) {
-      setStatusMessage({ text: error.message || 'Failed to update cafe information', isError: true });
+      const msg = error.message || 'Failed to update cafe information';
+      setStatusMessage({ text: msg, isError: true });
+      toast.error(msg);
     } finally {
       setSaving(false);
     }

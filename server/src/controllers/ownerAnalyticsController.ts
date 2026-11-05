@@ -3,11 +3,11 @@ import { AnalyticsService } from '../services/analyticsService.js';
 import { CafeService } from '../services/cafeService.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
 import { z } from 'zod';
-import { startOfDay, endOfDay, parseISO, isValid, differenceInDays } from 'date-fns';
+import { startOfDay, endOfDay, parseISO, isValid, differenceInDays, subDays } from 'date-fns';
 
 const analyticsQuerySchema = z.object({
-  from: z.string().refine(val => isValid(parseISO(val)), { message: "Invalid from date" }),
-  to: z.string().refine(val => isValid(parseISO(val)), { message: "Invalid to date" }),
+  from: z.string().optional().refine(val => !val || isValid(parseISO(val)), { message: "Invalid from date" }),
+  to: z.string().optional().refine(val => !val || isValid(parseISO(val)), { message: "Invalid to date" }),
   interval: z.enum(['day', 'week', 'month']).default('day')
 });
 
@@ -21,10 +21,14 @@ export class OwnerAnalyticsController {
       const userId = req.user!.id;
       const isAdmin = req.user!.role === 'ADMIN';
 
-      // 1. Validate query
+      // 1. Validate query with safe defaults
       const validatedQuery = analyticsQuerySchema.parse(req.query);
-      const fromDate = startOfDay(parseISO(validatedQuery.from));
-      const toDate = endOfDay(parseISO(validatedQuery.to));
+      const fromDate = validatedQuery.from 
+        ? startOfDay(parseISO(validatedQuery.from)) 
+        : startOfDay(subDays(new Date(), 30));
+      const toDate = validatedQuery.to 
+        ? endOfDay(parseISO(validatedQuery.to)) 
+        : endOfDay(new Date());
 
       // 2. Security Check: Verify ownership
       const cafe = await this.cafeService.getCafeById(cafeId);

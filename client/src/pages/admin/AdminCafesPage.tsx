@@ -26,6 +26,7 @@ import { adminService } from '../../services/adminService';
 import { Cafe, PaginatedResponse } from '../../types';
 import { AdminStatusBadge } from '../../components/admin/AdminStatusBadge';
 import { clsx } from 'clsx';
+import { toast } from 'react-hot-toast';
 
 export const AdminCafesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -106,9 +107,10 @@ export const AdminCafesPage: React.FC = () => {
         setOwnerModal({ isOpen: false, cafe: null });
         setUserSearch('');
         setSearchResults([]);
+        toast.success(ownerId ? 'Cafe owner assigned successfully' : 'Cafe owner removed');
       }
     } catch (err: any) {
-      alert(err.message || 'Update failed');
+      toast.error(err.message || 'Update failed');
     }
   };
 
@@ -129,9 +131,10 @@ export const AdminCafesPage: React.FC = () => {
       const res = await adminService.toggleCafeFlag(id, flag, !currentValue);
       if (res.success) {
         setCafes(prev => prev.map(c => c.id === id ? { ...c, [flag]: !currentValue } : c));
+        toast.success(`Cafe ${flag} updated`);
       }
     } catch (err: any) {
-      alert(err.message || 'Action failed');
+      toast.error(err.message || 'Action failed');
     }
   };
 

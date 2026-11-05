@@ -161,6 +161,24 @@ export const adminService = {
     return fetchApi<PaginatedResponse<User>>(`/admin/users?${query.toString()}`);
   },
 
+  async getUserById(id: string): Promise<ApiResponse<User>> {
+    return fetchApi<ApiResponse<User>>(`/admin/users/${id}`);
+  },
+
+  async updateUser(id: string, data: any): Promise<ApiResponse<User>> {
+    return fetchApi<ApiResponse<User>>(`/admin/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async createUser(data: any): Promise<ApiResponse<User>> {
+    return fetchApi<ApiResponse<User>>('/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
   async updateUserStatus(id: string, status: UserStatus): Promise<ApiResponse<User>> {
     return fetchApi<ApiResponse<User>>(`/admin/users/${id}/status`, {
       method: 'PATCH',

@@ -9,6 +9,7 @@ import {
   X, 
   Utensils
 } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 interface MenuManagementProps {
   cafeId: string;
@@ -45,9 +46,10 @@ export default function MenuManagement({ cafeId }: MenuManagementProps) {
       await menuService.createMenu(cafeId, menuForm);
       setMenuForm({ name: '', description: '', isActive: true });
       setShowAddMenu(false);
+      toast.success('Menu created successfully');
       loadMenus();
-    } catch (err) {
-      alert('Failed to create menu');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to create menu');
     }
   };
 
@@ -55,9 +57,10 @@ export default function MenuManagement({ cafeId }: MenuManagementProps) {
     try {
       await menuService.createCategory(cafeId, menuId, categoryForm);
       setCategoryForm({ name: '', description: '' });
+      toast.success('Category added successfully');
       loadMenus();
-    } catch (err) {
-      alert('Failed to add category');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to add category');
     }
   };
 
@@ -65,9 +68,10 @@ export default function MenuManagement({ cafeId }: MenuManagementProps) {
     try {
       await menuService.createMenuItem(cafeId, categoryId, itemForm);
       setItemForm({ name: '', description: '', price: 0, tags: [] });
+      toast.success('Menu item added successfully');
       loadMenus();
-    } catch (err) {
-      alert('Failed to add item');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to add item');
     }
   };
 
@@ -75,9 +79,10 @@ export default function MenuManagement({ cafeId }: MenuManagementProps) {
     if (!window.confirm('Are you sure you want to delete this item?')) return;
     try {
       await menuService.deleteMenuItem(cafeId, itemId);
+      toast.success('Item deleted successfully');
       loadMenus();
-    } catch (err) {
-      alert('Failed to delete item');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete item');
     }
   };
 
@@ -85,9 +90,10 @@ export default function MenuManagement({ cafeId }: MenuManagementProps) {
     if (!window.confirm('Are you sure you want to delete this category and all its items?')) return;
     try {
       await menuService.deleteCategory(cafeId, categoryId);
+      toast.success('Category deleted successfully');
       loadMenus();
-    } catch (err) {
-      alert('Failed to delete category');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete category');
     }
   };
 

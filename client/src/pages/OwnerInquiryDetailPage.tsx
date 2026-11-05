@@ -24,6 +24,7 @@ import {
   InquiryPriority,
   INQUIRY_CATEGORIES,
 } from '../services/inquiryService';
+import { toast } from 'react-hot-toast';
 
 export default function OwnerInquiryDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -63,9 +64,12 @@ export default function OwnerInquiryDetailPage() {
       const res = await inquiryService.updateOwnerInquiry(id, { status });
       if (res.success) {
         setInquiry(res.data);
+        toast.success(`Inquiry status updated to ${status.toLowerCase()}`);
       }
     } catch (err: any) {
-      setActionError(err.message || 'Failed to update status');
+      const msg = err.message || 'Failed to update status';
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -80,9 +84,12 @@ export default function OwnerInquiryDetailPage() {
       const res = await inquiryService.updateOwnerInquiry(id, { priority: nextPriority });
       if (res.success) {
         setInquiry(res.data);
+        toast.success(`Inquiry marked as ${nextPriority.toLowerCase()} priority`);
       }
     } catch (err: any) {
-      setActionError(err.message || 'Failed to update priority');
+      const msg = err.message || 'Failed to update priority';
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -98,9 +105,12 @@ export default function OwnerInquiryDetailPage() {
       if (res.success) {
         setInquiry(res.data);
         setResponseMessage('');
+        toast.success('Response sent to customer successfully');
       }
     } catch (err: any) {
-      setActionError(err.message || 'Failed to send response');
+      const msg = err.message || 'Failed to send response';
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }

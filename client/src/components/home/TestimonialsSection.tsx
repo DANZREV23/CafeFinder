@@ -15,9 +15,15 @@ export const TestimonialsSection: React.FC = () => {
     const fetchTestimonials = async () => {
       try {
         const response = await testimonialService.getAll(3);
-        setTestimonials(response.data);
+        const fetched = Array.isArray(response?.data)
+          ? response.data
+          : Array.isArray((response as any)?.testimonials)
+          ? (response as any).testimonials
+          : [];
+        setTestimonials(fetched);
       } catch (err) {
         setError('Unable to load testimonials.');
+        setTestimonials([]);
       } finally {
         setLoading(false);
       }
@@ -40,7 +46,9 @@ export const TestimonialsSection: React.FC = () => {
     );
   }
 
-  if (error || testimonials.length === 0) return null;
+  const safeTestimonials = Array.isArray(testimonials) ? testimonials : [];
+
+  if (error || safeTestimonials.length === 0) return null;
 
   return (
     <section className="py-24 px-4 bg-white overflow-hidden">

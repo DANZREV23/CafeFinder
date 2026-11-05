@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { cafeSubmissionService, CafeSubmission, CafeSubmissionStatus } from '../services/cafeSubmissionService';
 import { MainLayout } from '../components/layout/MainLayout';
+import { toast } from 'react-hot-toast';
 
 export default function SubmissionDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -47,9 +48,12 @@ export default function SubmissionDetailsPage() {
     setCancelling(true);
     try {
       await cafeSubmissionService.cancelSubmission(id);
+      toast.success('Submission cancelled successfully');
       navigate('/my-submissions', { state: { message: 'Submission cancelled successfully.' } });
     } catch (err: any) {
-      setError(err.message || 'Failed to cancel submission');
+      const msg = err.message || 'Failed to cancel submission';
+      setError(msg);
+      toast.error(msg);
       setCancelling(false);
     }
   };

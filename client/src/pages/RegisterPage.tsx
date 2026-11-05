@@ -10,8 +10,8 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { PrivateOfflineState } from '../components/pwa/PrivateOfflineState';
 
 import { MainLayout } from '../components/layout/MainLayout';
-
 import { useI18n } from "@/i18n";
+import { toast } from 'react-hot-toast';
 
 const RegisterPage: React.FC = () => {
   const { t } = useI18n();
@@ -48,22 +48,30 @@ const RegisterPage: React.FC = () => {
     setError(null);
 
     if (!name || !email || !password || !confirmPassword) {
-      setError('Please fill in all fields');
+      const msg = 'Please fill in all fields';
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
     if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+      const msg = 'Password must be at least 8 characters';
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      const msg = 'Passwords do not match';
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
     if (!agreeTerms) {
-      setError('Please agree to the terms and conditions');
+      const msg = 'Please agree to the terms and conditions';
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -71,9 +79,12 @@ const RegisterPage: React.FC = () => {
 
     try {
       await register({ name, email, password });
+      toast.success('Account created successfully! Welcome to CafeFinder.');
       navigate('/');
     } catch (err: any) {
-      setError(err.message || 'An error occurred during registration');
+      const msg = err.message || 'An error occurred during registration';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }

@@ -3,6 +3,7 @@ import { CafeController } from '../controllers/cafeController.js';
 import { FavoriteController } from '../controllers/favoriteController.js';
 import { FollowController } from '../controllers/followController.js';
 import { InquiryController } from '../controllers/inquiryController.js';
+import { ReviewController } from '../controllers/reviewController.js';
 import { optionalAuth, requireAuth } from '../middleware/authMiddleware.js';
 import { inquiryRateLimit } from '../config/security.js';
 import { prisma } from '../config/database.js';
@@ -12,8 +13,19 @@ const controller = new CafeController();
 const favoriteController = new FavoriteController();
 const followController = new FollowController();
 const inquiryController = new InquiryController();
+const reviewController = new ReviewController();
 
 router.get('/', optionalAuth, controller.getAll);
+
+// Cafe Reviews Subroutes
+router.get('/:id/reviews', optionalAuth, (req, res, next) => {
+  req.params.cafeId = req.params.id;
+  reviewController.getCafeReviews(req, res, next);
+});
+router.post('/:id/reviews', requireAuth, (req, res, next) => {
+  req.params.cafeId = req.params.id;
+  reviewController.create(req, res, next);
+});
 
 // Cafe Inquiries Subroutes
 router.post('/:cafeId/inquiries', optionalAuth, inquiryRateLimit, inquiryController.createInquiry);

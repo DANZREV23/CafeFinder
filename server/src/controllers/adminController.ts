@@ -469,6 +469,33 @@ export class AdminController {
     }
   };
 
+  getUserById = async (req: AuthRequest, res: Response) => {
+    try {
+      const user = await this.adminService.getUserById(req.params.id);
+      res.json({ success: true, data: user });
+    } catch (error: any) {
+      res.status(404).json({ success: false, error: { message: error.message } });
+    }
+  };
+
+  updateUser = async (req: AuthRequest, res: Response) => {
+    try {
+      const updatedUser = await this.adminService.updateUser(req.params.id, req.user!.id, req.body);
+      res.json({ success: true, data: updatedUser, message: 'User updated successfully' });
+    } catch (error: any) {
+      res.status(400).json({ success: false, error: { message: error.message } });
+    }
+  };
+
+  createUser = async (req: AuthRequest, res: Response) => {
+    try {
+      const newUser = await this.adminService.createUser(req.user!.id, req.body);
+      res.status(201).json({ success: true, data: newUser, message: 'User created successfully' });
+    } catch (error: any) {
+      res.status(400).json({ success: false, error: { message: error.message } });
+    }
+  };
+
   updateUserStatus = async (req: AuthRequest, res: Response) => {
     try {
       const { status } = req.body;

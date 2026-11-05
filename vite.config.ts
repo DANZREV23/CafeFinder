@@ -179,9 +179,23 @@ export default defineConfig(async ({ mode, command }) => {
     root: 'client',
     plugins,
     resolve: {
+      dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],
       alias: {
         '@': path.resolve(process.cwd(), './client/src'),
       },
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react-router',
+        'react-router-dom',
+        'lucide-react',
+        'clsx',
+        'tailwind-merge',
+        'react-hot-toast',
+      ],
     },
     build: {
       outDir: '../dist',

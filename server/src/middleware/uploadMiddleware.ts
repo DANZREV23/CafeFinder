@@ -6,6 +6,7 @@ import {
   OWNER_UPLOAD_DIR,
   REVIEW_UPLOAD_DIR,
   SUBMISSION_UPLOAD_DIR,
+  MEDIA_UPLOAD_DIR,
   MAX_FILE_SIZE,
   ALLOWED_MIME_TYPES,
 } from '../config/upload.js';
@@ -51,6 +52,12 @@ export const uploadReviewPhoto = multer({
 
 export const uploadSubmissionPhoto = multer({
   storage: createStorage(SUBMISSION_UPLOAD_DIR),
+  limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter,
+});
+
+export const uploadMedia = multer({
+  storage: createStorage(MEDIA_UPLOAD_DIR),
   limits: { fileSize: MAX_FILE_SIZE },
   fileFilter,
 });

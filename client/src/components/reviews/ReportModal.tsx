@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Button } from '@/components/ui/Button';
 import { AlertCircle, Loader2, Flag } from 'lucide-react';
 import reviewService from '@/services/reviewService';
+import { toast } from 'react-hot-toast';
 
 interface ReportModalProps {
   isOpen: boolean;
@@ -45,6 +46,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     try {
       await reviewService.reportReview(reviewId, reason, description);
       setSuccess(true);
+      toast.success('Report submitted. Our moderation team will review this review.');
       setTimeout(() => {
         setSuccess(false);
         setDescription('');
@@ -53,7 +55,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({
         onClose();
       }, 1500);
     } catch (err: any) {
-      setError(err.response?.data?.error?.message || err.message || 'Failed to submit report. Please try again.');
+      const msg = err.response?.data?.error?.message || err.message || 'Failed to submit report. Please try again.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

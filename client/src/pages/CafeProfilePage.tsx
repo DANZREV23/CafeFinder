@@ -227,16 +227,18 @@ export default function CafeProfilePage() {
 
   const handleHelpfulToggle = async (reviewId: string) => {
     if (!isAuthenticated) {
-      window.location.href = '/login';
+      toast.error('Please log in to vote on reviews');
+      navigate(`/login?redirect=${encodeURIComponent(window.location.pathname)}`);
       return;
     }
     try {
       const res = await reviewService.toggleHelpful(reviewId);
       if (res.success) {
         setReviews(prev => prev.map(r => r.id === reviewId ? { ...r, isHelpful: res.data.isHelpful, helpfulCount: res.data.helpfulCount } : r));
+        toast.success(res.data.isHelpful ? 'Marked review as helpful!' : 'Removed helpful vote');
       }
-    } catch (err) {
-      console.error("Failed to toggle helpful", err);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to update vote');
     }
   };
 
@@ -244,9 +246,10 @@ export default function CafeProfilePage() {
     if (!window.confirm("Are you sure you want to remove your owner response?")) return;
     try {
       await reviewService.deleteResponse(responseId);
+      toast.success('Owner response removed');
       fetchReviews(reviewPage, false);
-    } catch (err) {
-      console.error("Failed to delete response", err);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete response');
     }
   };
 
@@ -346,7 +349,9 @@ export default function CafeProfilePage() {
       fetchReviewStats();
       fetchMyReview();
       fetchCafe(); // Update cafe average rating
-    } catch (err) {
+      toast.success(editingReview ? 'Review updated successfully!' : 'Thank you! Your review has been submitted.');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to submit review');
       throw err;
     }
   };
@@ -355,11 +360,13 @@ export default function CafeProfilePage() {
     if (!window.confirm("Are you sure you want to delete your review?")) return;
     try {
       await reviewService.deleteReview(reviewId);
+      toast.success('Review deleted successfully');
       fetchReviews();
       fetchReviewStats();
       fetchMyReview();
       fetchCafe();
-    } catch (err) {
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete review');
       console.error("Failed to delete review", err);
     }
   };

@@ -10,6 +10,7 @@ import { EditorialController } from '../controllers/editorialController.js';
 import { RedirectController } from '../controllers/redirectController.js';
 import { TestimonialController } from '../controllers/testimonialController.js';
 import { InquiryController } from '../controllers/inquiryController.js';
+import { uploadMedia } from '../middleware/uploadMiddleware.js';
 
 const router = Router();
 const adminController = new AdminController();
@@ -44,13 +45,19 @@ router.post('/change-requests/:id/reject', changeRequestController.reject);
 
 // Dashboard
 router.get('/dashboard', adminController.getDashboardStats);
+router.get('/overview', adminController.getDashboardStats);
 
 // Cafe Submissions
 router.get('/cafe-submissions', adminController.getSubmissions);
+router.get('/submissions', adminController.getSubmissions);
 router.get('/cafe-submissions/:id', adminController.getSubmissionById);
+router.get('/submissions/:id', adminController.getSubmissionById);
 router.post('/cafe-submissions/:id/approve', adminController.approveSubmission);
+router.post('/submissions/:id/approve', adminController.approveSubmission);
 router.post('/cafe-submissions/:id/reject', adminController.rejectSubmission);
+router.post('/submissions/:id/reject', adminController.rejectSubmission);
 router.post('/cafe-submissions/:id/reopen', adminController.reopenSubmission);
+router.post('/submissions/:id/reopen', adminController.reopenSubmission);
 
 // Reviews
 router.get('/reviews', adminController.getReviews);
@@ -87,6 +94,10 @@ router.patch('/cafes/:id/owner', adminController.updateCafeOwner);
 
 // Users
 router.get('/users', adminController.getUsers);
+router.post('/users', adminController.createUser);
+router.get('/users/:id', adminController.getUserById);
+router.patch('/users/:id', adminController.updateUser);
+router.put('/users/:id', adminController.updateUser);
 router.patch('/users/:id/status', adminController.updateUserStatus);
 
 // Collections
@@ -147,6 +158,8 @@ router.patch('/testimonials/:id', testimonialController.update);
 router.delete('/testimonials/:id', testimonialController.delete);
 
 // Media Management
+router.post('/media/upload', uploadMedia.fields([{ name: 'file', maxCount: 1 }, { name: 'image', maxCount: 1 }]), mediaController.upload);
+router.post('/media', uploadMedia.fields([{ name: 'file', maxCount: 1 }, { name: 'image', maxCount: 1 }]), mediaController.upload);
 router.get('/media', mediaController.list);
 router.get('/media/orphans', mediaController.listOrphans);
 router.get('/media/:id', mediaController.getById);
@@ -155,6 +168,7 @@ router.delete('/media/:id', mediaController.delete);
 
 // Editorial & Quality
 router.get('/editorial/quality', editorialController.runQualityChecks);
+router.get('/quality', editorialController.runQualityChecks);
 router.post('/editorial/publish-scheduled', editorialController.triggerScheduledPublishing);
 router.get('/editorial/revisions/:entityType/:entityId', editorialController.getRevisions);
 router.post('/editorial/revisions/:revisionId/restore', editorialController.restoreRevision);
@@ -174,6 +188,7 @@ router.delete('/lists/:id/cafes/:cafeId', listController.removeCafe);
 import { LoyaltyController } from '../controllers/loyaltyController.js';
 const loyaltyController = new LoyaltyController();
 router.get('/loyalty', loyaltyController.getAdminLoyaltyOverview);
+router.get('/loyalty/audit', loyaltyController.getAdminLoyaltyOverview);
 router.patch('/loyalty/programs/:programId/status', loyaltyController.adminUpdateProgramStatus);
 router.patch('/loyalty/accounts/:accountId/status', loyaltyController.adminUpdateAccountStatus);
 router.post('/loyalty/reconcile', loyaltyController.adminReconcileLedgers);

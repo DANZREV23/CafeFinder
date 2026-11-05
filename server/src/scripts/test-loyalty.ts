@@ -83,6 +83,21 @@ async function runLoyaltyTests() {
     const duplicateEnrollment = await LoyaltyService.enrollCustomerInProgram(testCustomer.id, testCafe.id);
     assert(duplicateEnrollment.alreadyEnrolled === true, 'Duplicate enrollment is idempotent and safe');
 
+    // Clean up previous test run data for test customer account so tests are idempotent
+    await prisma.cafeRewardRedemption.deleteMany({
+      where: { accountId: enrollment.account.id },
+    });
+    await prisma.cafeVisitCheckIn.deleteMany({
+      where: { accountId: enrollment.account.id },
+    });
+    await prisma.cafeLoyaltyTransaction.deleteMany({
+      where: { accountId: enrollment.account.id },
+    });
+    await prisma.cafeLoyaltyAccount.update({
+      where: { id: enrollment.account.id },
+      data: { pointsBalance: 0, lifetimePointsEarned: 0, lifetimePointsRedeemed: 0 },
+    });
+
     // 4. Reward creation
     const reward = await LoyaltyService.createOwnerReward(testOwner.id, testCafe.id, {
       name: 'Free Cold Brew',

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { fetchApi } from '@/services/api';
 import toast from 'react-hot-toast';
+import { Link } from 'react-router-dom';
 
 interface QualityIssue {
   severity: 'INFO' | 'WARNING' | 'ERROR';
@@ -199,20 +200,37 @@ export const AdminContentQualityPage: React.FC = () => {
                       href={`/cafes/${issue.entityId}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-stone-700 bg-stone-50 border border-stone-200 rounded-lg hover:bg-stone-100 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-stone-700 bg-stone-50 border border-stone-200 rounded-lg hover:bg-stone-100 transition-colors"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       View Cafe
                     </a>
                   )}
                   {issue.entityType === 'BlogPost' && (
-                    <a
-                      href={`/admin/blog`}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-stone-700 bg-stone-50 border border-stone-200 rounded-lg hover:bg-stone-100 transition-colors"
+                    <Link
+                      to={`/admin/blog/${issue.entityId}/edit`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-900 bg-amber-50/80 border border-amber-200/80 rounded-lg hover:bg-amber-100 hover:text-amber-950 transition-colors shadow-xs"
                     >
-                      <FileText className="w-3.5 h-3.5" />
+                      <FileText className="w-3.5 h-3.5 text-amber-700" />
                       Edit Post
-                    </a>
+                    </Link>
+                  )}
+                  {issue.entityType === 'CuratedList' && (
+                    <Link
+                      to={`/admin/lists/${issue.entityId}/edit`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-stone-700 bg-stone-50 border border-stone-200 rounded-lg hover:bg-stone-100 transition-colors"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-stone-600" />
+                      Edit Collection
+                    </Link>
+                  )}
+                  {issue.entityType === 'MediaAsset' && (
+                    <Link
+                      to="/admin/media"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-stone-700 bg-stone-50 border border-stone-200 rounded-lg hover:bg-stone-100 transition-colors"
+                    >
+                      Manage Media
+                    </Link>
                   )}
                 </div>
               </div>

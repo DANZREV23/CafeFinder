@@ -11,7 +11,9 @@ import {
   RefreshCw,
   Image as ImageIcon,
   FileIcon,
-  AlertCircle
+  AlertCircle,
+  Upload,
+  Loader2
 } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { Card } from '@/components/ui/Card';
@@ -49,6 +51,47 @@ export const AdminMediaLibraryPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [selectedAsset, setSelectedAsset] = useState<MediaAsset | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please upload an image file (JPEG, PNG, WebP)');
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('File exceeds maximum size of 10MB');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('altText', file.name.replace(/\.[^/.]+$/, ''));
+
+    setUploading(true);
+    try {
+      const res = await fetchApi<any>('/admin/media/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (res.success && res.data) {
+        toast.success('Image uploaded to media library!');
+        fetchAssets();
+      } else {
+        toast.error(res.error?.message || 'Failed to upload image');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Error uploading image');
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
   const fetchAssets = async () => {
     setLoading(true);
@@ -120,6 +163,28 @@ export const AdminMediaLibraryPage: React.FC = () => {
           </Button>
           <Button variant="primary" size="sm" onClick={() => fetchAssets()}>
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
+          </Button>
+
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileUpload}
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+          />
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="flex items-center gap-1.5 bg-amber-700 hover:bg-amber-800 text-white"
+          >
+            {uploading ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <Upload size={16} />
+            )}
+            <span>{uploading ? 'Uploading...' : 'Upload Media'}</span>
           </Button>
         </div>
       </div>

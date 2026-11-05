@@ -20,6 +20,7 @@ import { Link, Navigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import { toast } from "react-hot-toast";
 
 export default function AdminClaimsPage() {
   const { user, isAuthenticated } = useAuth();
@@ -58,11 +59,13 @@ export default function AdminClaimsPage() {
       const response = await claimService.reviewClaim(claimId, status);
       if (response.success) {
         setClaims(prev => prev.filter(c => c.id !== claimId));
+        toast.success(`Claim ${status === 'APPROVED' ? 'approved' : 'rejected'} successfully`);
       } else {
-        alert(response.error?.message || "Failed to process claim");
+        const msg = response.error?.message || "Failed to process claim";
+        toast.error(msg);
       }
-    } catch (err) {
-      alert("An unexpected error occurred");
+    } catch (err: any) {
+      toast.error(err.message || "An unexpected error occurred");
     } finally {
       setProcessingId(null);
     }

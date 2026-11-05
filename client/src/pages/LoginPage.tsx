@@ -10,6 +10,7 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { PrivateOfflineState } from '../components/pwa/PrivateOfflineState';
 import { MainLayout } from '../components/layout/MainLayout';
 import { useI18n } from '@/i18n';
+import { toast } from 'react-hot-toast';
 
 export default function LoginPage() {
   const { t } = useI18n();
@@ -46,16 +47,21 @@ export default function LoginPage() {
     setError(null);
 
     if (!email || !password) {
-      setError('Please fill in both email and password');
+      const msg = 'Please fill in both email and password';
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
     try {
       setIsSubmitting(true);
       await login({ email, password });
+      toast.success('Welcome back!');
       navigate(from, { replace: true });
     } catch (err: any) {
-      setError(err.message || 'Invalid email or password');
+      const msg = err.message || 'Invalid email or password';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
