@@ -6,3 +6,11 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Database & Runtime
+*pgdata*
+prisma/*pgdata*
+pgdata/
+*.pid
+backups/
+uploads/

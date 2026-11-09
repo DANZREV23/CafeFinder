@@ -17,6 +17,11 @@ export enum EmailTemplate {
   LOYALTY_POINTS_AWARDED = 'LOYALTY_POINTS_AWARDED',
   LOYALTY_REDEMPTION_REQUESTED = 'LOYALTY_REDEMPTION_REQUESTED',
   LOYALTY_REDEMPTION_UPDATED = 'LOYALTY_REDEMPTION_UPDATED',
+  GIFT_CARD_PURCHASED = 'GIFT_CARD_PURCHASED',
+  GIFT_CARD_ISSUED = 'GIFT_CARD_ISSUED',
+  GIFT_CARD_RECEIVED = 'GIFT_CARD_RECEIVED',
+  GIFT_CARD_REDEEMED = 'GIFT_CARD_REDEEMED',
+  GIFT_CARD_REFUNDED = 'GIFT_CARD_REFUNDED',
 }
 
 export interface EmailOptions {
@@ -147,6 +152,46 @@ export interface EmailPayloads {
     status: string;
     pointsSpent: number;
     reason?: string;
+    dashboardUrl: string;
+  };
+  [EmailTemplate.GIFT_CARD_PURCHASED]: {
+    purchaserName: string;
+    cafeName: string;
+    amount: string;
+    recipientName: string;
+    status: string;
+    paymentInstructions?: string;
+    dashboardUrl: string;
+  };
+  [EmailTemplate.GIFT_CARD_ISSUED]: {
+    purchaserName: string;
+    cafeName: string;
+    amount: string;
+    recipientName: string;
+    recipientEmail: string;
+    dashboardUrl: string;
+  };
+  [EmailTemplate.GIFT_CARD_RECEIVED]: {
+    recipientName: string;
+    senderName: string;
+    cafeName: string;
+    amount: string;
+    personalMessage?: string;
+    claimUrl: string;
+    expiryDate?: string;
+  };
+  [EmailTemplate.GIFT_CARD_REDEEMED]: {
+    recipientName: string;
+    cafeName: string;
+    redeemedAmount: string;
+    remainingBalance: string;
+    dashboardUrl: string;
+  };
+  [EmailTemplate.GIFT_CARD_REFUNDED]: {
+    purchaserName: string;
+    cafeName: string;
+    refundedAmount: string;
+    reason: string;
     dashboardUrl: string;
   };
 }

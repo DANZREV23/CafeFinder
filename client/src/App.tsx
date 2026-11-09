@@ -101,6 +101,11 @@ const RewardsPage = lazy(() => import('./pages/RewardsPage'));
 const CustomerLoyaltyPage = lazy(() => import('./pages/CustomerLoyaltyPage'));
 const OwnerLoyaltyPage = lazy(() => import('./pages/OwnerLoyaltyPage'));
 const AdminLoyaltyPage = lazy(() => import('./pages/admin/AdminLoyaltyPage').then(m => ({ default: m.AdminLoyaltyPage })));
+const GiftCardsPage = lazy(() => import('./pages/GiftCardsPage'));
+const CustomerGiftCardsPage = lazy(() => import('./pages/CustomerGiftCardsPage'));
+const ClaimGiftCardPage = lazy(() => import('./pages/ClaimGiftCardPage'));
+const OwnerGiftCardsPage = lazy(() => import('./pages/OwnerGiftCardsPage'));
+const AdminGiftCardsPage = lazy(() => import('./pages/admin/AdminGiftCardsPage').then(m => ({ default: m.AdminGiftCardsPage })));
 
 export default function App() {
   return (
@@ -132,6 +137,10 @@ export default function App() {
 
                 {/* Loyalty & Rewards Public Catalog */}
                 <Route path="/rewards" element={<RewardsPage />} />
+
+                {/* Gift Cards & Digital Vouchers Public Marketplace (Stage 44) */}
+                <Route path="/gift-cards" element={<GiftCardsPage />} />
+                <Route path="/gift-cards/claim" element={<ClaimGiftCardPage />} />
 
                 {/* Events & Specials Discovery */}
                 <Route path="/events" element={<EventsPage />} />
@@ -209,6 +218,9 @@ export default function App() {
                 <Route path="/dashboard/loyalty/:programId" element={<ProtectedRoute><CustomerLoyaltyPage /></ProtectedRoute>} />
                 <Route path="/dashboard/reward-redemptions" element={<ProtectedRoute><CustomerLoyaltyPage /></ProtectedRoute>} />
                 
+                {/* Customer Gift Cards Wallet (Stage 44) */}
+                <Route path="/dashboard/gift-cards" element={<ProtectedRoute><CustomerGiftCardsPage /></ProtectedRoute>} />
+                
                 <Route path="/owner" element={
                   <RoleRoute allowedRoles={['OWNER', 'ADMIN']}>
                     <OwnerDashboardPage />
@@ -239,6 +251,10 @@ export default function App() {
                 <Route path="/owner/loyalty/redemptions" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerLoyaltyPage /></RoleRoute>} />
                 <Route path="/owner/loyalty/customers" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerLoyaltyPage /></RoleRoute>} />
                 <Route path="/owner/loyalty/checkins" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerLoyaltyPage /></RoleRoute>} />
+                
+                {/* Owner Gift Cards Routes (Stage 44) */}
+                <Route path="/owner/gift-cards" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerGiftCardsPage /></RoleRoute>} />
+                <Route path="/owner/gift-cards/:tab" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerGiftCardsPage /></RoleRoute>} />
                 
                 <Route path="/admin" element={
                   <RoleRoute allowedRoles={['ADMIN']}>
@@ -295,6 +311,7 @@ export default function App() {
                   <Route path="redirects" element={<AdminRedirectsPage />} />
                   <Route path="testimonials" element={<AdminTestimonialsPage />} />
                   <Route path="loyalty" element={<AdminLoyaltyPage />} />
+                  <Route path="gift-cards" element={<AdminGiftCardsPage />} />
                 </Route>
                 
                 {/* Fallback */}

@@ -1,5 +1,6 @@
 import { Role, UserStatus, CafeStatus, ReviewStatus, PostStatus, TestimonialStatus } from '@prisma/client';
 import { fileURLToPath } from 'url';
+import path from 'path';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import { prisma, connectWithRetry } from '../src/config/database.js';
@@ -15,24 +16,101 @@ export async function seedDatabase(skipConnect = false) {
   }
 
   try {
-    // 1. Clean existing data
+    // 1. Clean existing data in reverse dependency order
     console.log('🧹 Cleaning database...');
-  await prisma.activityLog.deleteMany();
-  await prisma.notification.deleteMany();
-  await prisma.testimonial.deleteMany();
-  await prisma.curatedListCafe.deleteMany();
-  await prisma.curatedList.deleteMany();
-  await prisma.blogPost.deleteMany();
-  await prisma.cafeFavorite.deleteMany();
-  await prisma.cafeOwnerClaim.deleteMany();
-  await prisma.cafeReviewPhoto.deleteMany();
-  await prisma.cafeReview.deleteMany();
-  await prisma.cafePhoto.deleteMany();
-  await prisma.cafeHours.deleteMany();
-  await prisma.cafeAmenity.deleteMany();
-  await prisma.amenity.deleteMany();
-  await prisma.cafe.deleteMany();
-  await prisma.user.deleteMany();
+    try {
+      await prisma.$executeRawUnsafe(`
+        DO $$ 
+        DECLARE
+          r RECORD;
+        BEGIN
+          FOR r IN (
+            SELECT tablename 
+            FROM pg_tables 
+            WHERE schemaname = 'public' 
+              AND tablename != '_prisma_migrations'
+          ) LOOP
+            EXECUTE 'TRUNCATE TABLE public.' || quote_ident(r.tablename) || ' CASCADE;';
+          END LOOP;
+        END $$;
+      `);
+      console.log('✅ Database truncated successfully.');
+    } catch (truncErr: any) {
+      console.log('Notice: Truncate fallback to sequential deleteMany...');
+      // Stage 44 Gift Cards
+      await prisma.cafeGiftCardPayment.deleteMany().catch(() => {});
+      await prisma.cafeGiftCardTransaction.deleteMany().catch(() => {});
+      await prisma.cafeGiftCard.deleteMany().catch(() => {});
+      await prisma.cafeGiftCardProduct.deleteMany().catch(() => {});
+
+      // Stage 43 Loyalty
+      await prisma.cafeVisitCheckIn.deleteMany().catch(() => {});
+      await prisma.cafeRewardRedemption.deleteMany().catch(() => {});
+      await prisma.cafeReward.deleteMany().catch(() => {});
+      await prisma.cafeLoyaltyTransaction.deleteMany().catch(() => {});
+      await prisma.cafeLoyaltyAccount.deleteMany().catch(() => {});
+      await prisma.cafeLoyaltyProgram.deleteMany().catch(() => {});
+
+      // Inquiries & Follows
+      await prisma.cafeInquiryResponse.deleteMany().catch(() => {});
+      await prisma.cafeInquiry.deleteMany().catch(() => {});
+      await prisma.cafeFollow.deleteMany().catch(() => {});
+
+      // Collections, Events, Specials, Announcements
+      await prisma.userCollectionItem.deleteMany().catch(() => {});
+      await prisma.userCollection.deleteMany().catch(() => {});
+      await prisma.cafeAnnouncement.deleteMany().catch(() => {});
+      await prisma.cafeSpecial.deleteMany().catch(() => {});
+      await prisma.cafeEvent.deleteMany().catch(() => {});
+
+      // Submissions, Change Requests & Claims
+      await prisma.cafeSubmissionPhoto.deleteMany().catch(() => {});
+      await prisma.cafeSubmissionAmenity.deleteMany().catch(() => {});
+      await prisma.cafeSubmission.deleteMany().catch(() => {});
+      await prisma.cafeChangeRequest.deleteMany().catch(() => {});
+      await prisma.cafeOwnerClaim.deleteMany().catch(() => {});
+
+      // Reviews, Reports, Revisions
+      await prisma.cafeReviewReport.deleteMany().catch(() => {});
+      await prisma.cafeReviewHelpful.deleteMany().catch(() => {});
+      await prisma.cafeReviewPhoto.deleteMany().catch(() => {});
+      await prisma.cafeReviewResponse.deleteMany().catch(() => {});
+      await prisma.cafeReviewRevision.deleteMany().catch(() => {});
+      await prisma.cafeReview.deleteMany().catch(() => {});
+
+      // Content & Media
+      await prisma.curatedListCafe.deleteMany().catch(() => {});
+      await prisma.curatedList.deleteMany().catch(() => {});
+      await prisma.blogPost.deleteMany().catch(() => {});
+      await prisma.contentRevision.deleteMany().catch(() => {});
+      await prisma.mediaAsset.deleteMany().catch(() => {});
+
+      // Menus
+      await prisma.menuItemOption.deleteMany().catch(() => {});
+      await prisma.menuItemOptionGroup.deleteMany().catch(() => {});
+      await prisma.menuItemTag.deleteMany().catch(() => {});
+      await prisma.menuItem.deleteMany().catch(() => {});
+      await prisma.menuCategory.deleteMany().catch(() => {});
+      await prisma.menu.deleteMany().catch(() => {});
+
+      // Cafe Details
+      await prisma.cafeFavorite.deleteMany().catch(() => {});
+      await prisma.userCafeView.deleteMany().catch(() => {});
+      await prisma.cafeAnalyticsEvent.deleteMany().catch(() => {});
+      await prisma.cafePhoto.deleteMany().catch(() => {});
+      await prisma.cafeHours.deleteMany().catch(() => {});
+      await prisma.cafeAmenity.deleteMany().catch(() => {});
+      await prisma.amenity.deleteMany().catch(() => {});
+
+      // Base Entities
+      await prisma.cafe.deleteMany().catch(() => {});
+      await prisma.activityLog.deleteMany().catch(() => {});
+      await prisma.notification.deleteMany().catch(() => {});
+      await prisma.testimonial.deleteMany().catch(() => {});
+      await prisma.userPreference.deleteMany().catch(() => {});
+      await prisma.session.deleteMany().catch(() => {});
+      await prisma.user.deleteMany().catch(() => {});
+    }
 
   // 2. Seed Users
   console.log('👤 Seeding users...');
@@ -938,6 +1016,56 @@ export async function seedDatabase(skipConnect = false) {
     },
   });
 
+    // Seed sample Gift Card Products for Davao Cafes (Stage 44)
+    if (createdCafes.length > 0) {
+      console.log('🎁 Seeding gift card products...');
+      const primaryCafe = createdCafes[0];
+      const secondaryCafe = createdCafes[1] || primaryCafe;
+
+      await prisma.cafeGiftCardProduct.createMany({
+        data: [
+          {
+            cafeId: primaryCafe.id,
+            name: `${primaryCafe.name} Coffee Lovers Voucher`,
+            description: `Enjoy handcrafted espresso beverages, pour-overs, and specialty cold brews at ${primaryCafe.name}.`,
+            imageUrl: 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&q=80&w=800',
+            currency: 'PHP',
+            isCustomAmount: false,
+            fixedAmount: 500,
+            status: 'ACTIVE',
+            termsAndConditions: 'Valid for in-store purchases of all beverages and pastries. Non-refundable and cannot be exchanged for cash.',
+            validityDays: 180,
+          },
+          {
+            cafeId: primaryCafe.id,
+            name: `${primaryCafe.name} Brunch & Bakery Gift Card`,
+            description: `Treat a friend to an artisanal breakfast, fresh croissants, and signature drinks.`,
+            imageUrl: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&q=80&w=800',
+            currency: 'PHP',
+            isCustomAmount: true,
+            minimumAmount: 300,
+            maximumAmount: 3000,
+            status: 'ACTIVE',
+            termsAndConditions: 'Usable for any food, drink, and beans at the counter. Valid for 1 year from activation.',
+            validityDays: 365,
+          },
+          {
+            cafeId: secondaryCafe.id,
+            name: `${secondaryCafe.name} Digital Celebration Gift Card`,
+            description: `A thoughtful gift for coworkers, friends, or family to savor cozy cafe vibes.`,
+            imageUrl: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&q=80&w=800',
+            currency: 'PHP',
+            isCustomAmount: false,
+            fixedAmount: 1000,
+            status: 'ACTIVE',
+            termsAndConditions: 'Valid on all menu items during regular business hours.',
+            validityDays: 180,
+          },
+        ],
+        skipDuplicates: true,
+      });
+    }
+
     console.log('✅ Seeding completed successfully!');
   } catch (error) {
     console.error('❌ Seed failed:', error);
@@ -945,15 +1073,33 @@ export async function seedDatabase(skipConnect = false) {
   }
 }
 
-const isDirectRun = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+const isDirectRun = Boolean(
+  process.argv[1] &&
+  (
+    path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url)) ||
+    process.argv[1].replace(/\\/g, '/').endsWith('server/prisma/seed.ts') ||
+    process.argv[1].replace(/\\/g, '/').endsWith('seed.ts')
+  )
+);
 if (isDirectRun) {
   seedDatabase()
     .then(async () => {
-      await prisma.$disconnect();
+      try {
+        await Promise.race([
+          prisma.$disconnect(),
+          new Promise((resolve) => setTimeout(resolve, 1000)),
+        ]);
+      } catch (_) {}
       process.exit(0);
     })
-    .catch(async () => {
-      await prisma.$disconnect();
+    .catch(async (err) => {
+      console.error(err);
+      try {
+        await Promise.race([
+          prisma.$disconnect(),
+          new Promise((resolve) => setTimeout(resolve, 1000)),
+        ]);
+      } catch (_) {}
       process.exit(1);
     });
 }

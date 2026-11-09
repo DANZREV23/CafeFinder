@@ -5,6 +5,7 @@ import { OwnerAnalyticsController } from '../controllers/ownerAnalyticsControlle
 import { InquiryController } from '../controllers/inquiryController.js';
 import { LoyaltyController } from '../controllers/loyaltyController.js';
 import { ClaimController } from '../controllers/claimController.js';
+import { GiftCardController } from '../controllers/giftCardController.js';
 import { uploadOwnerPhoto } from '../middleware/uploadMiddleware.js';
 import { submissionRateLimit, ownerActionRateLimit } from '../config/security.js';
 
@@ -14,6 +15,7 @@ const analyticsController = new OwnerAnalyticsController();
 const inquiryController = new InquiryController();
 const loyaltyController = new LoyaltyController();
 const claimController = new ClaimController();
+const giftCardController = new GiftCardController();
 
 router.use(requireAuth, requireRole('OWNER', 'ADMIN'));
 router.get('/dashboard', controller.getDashboard);
@@ -88,5 +90,17 @@ router.get('/loyalty/cafes/:cafeId/customers', loyaltyController.getOwnerCustome
 router.post('/loyalty/cafes/:cafeId/points', ownerActionRateLimit, loyaltyController.issueOwnerPoints);
 router.post('/loyalty/cafes/:cafeId/check-ins/:checkInId/review', ownerActionRateLimit, loyaltyController.reviewVisitCheckIn);
 router.post('/loyalty/cafes/:cafeId/redemptions/:redemptionId/process', ownerActionRateLimit, loyaltyController.processOwnerRedemption);
+
+// Stage 44 Gift Cards & Digital Vouchers Management
+router.get('/gift-cards/cafes/:cafeId/products', giftCardController.getOwnerProducts);
+router.post('/gift-cards/cafes/:cafeId/products', ownerActionRateLimit, giftCardController.createProduct);
+router.patch('/gift-cards/products/:productId', ownerActionRateLimit, giftCardController.updateProduct);
+router.get('/gift-cards/cafes/:cafeId/cards', giftCardController.getOwnerGiftCards);
+router.post('/gift-cards/cafes/:cafeId/validate', ownerActionRateLimit, giftCardController.validateCode);
+router.post('/gift-cards/cafes/:cafeId/redeem', ownerActionRateLimit, giftCardController.redeemGiftCard);
+router.post('/gift-cards/payments/:paymentId/confirm', ownerActionRateLimit, giftCardController.confirmPaymentAndIssue);
+router.post('/gift-cards/:cardId/suspend', ownerActionRateLimit, giftCardController.suspendCard);
+router.post('/gift-cards/:cardId/reinstate', ownerActionRateLimit, giftCardController.reinstateCard);
+router.get('/gift-cards/cafes/:cafeId/analytics', giftCardController.getOwnerAnalytics);
 
 export default router;

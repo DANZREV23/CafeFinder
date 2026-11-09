@@ -193,4 +193,10 @@ router.patch('/loyalty/programs/:programId/status', loyaltyController.adminUpdat
 router.patch('/loyalty/accounts/:accountId/status', loyaltyController.adminUpdateAccountStatus);
 router.post('/loyalty/reconcile', loyaltyController.adminReconcileLedgers);
 
+// Stage 44 Admin Gift Cards & Monetary Ledger Oversight
+import { giftCardController } from '../controllers/giftCardController.js';
+router.get('/gift-cards/audit', giftCardController.reconcileLedgers);
+router.post('/gift-cards/reconcile', giftCardController.reconcileLedgers);
+router.post('/gift-cards/expire', giftCardController.expireStaleCards);
+
 export default router;

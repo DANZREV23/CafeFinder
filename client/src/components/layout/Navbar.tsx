@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, Coffee, Search, User, LogOut, LayoutDashboard, Settings, Heart, ShieldCheck, ClipboardList, PlusCircle, BarChart3, BookOpen, Info, Award } from "lucide-react";
+import { Menu, X, Coffee, Search, User, LogOut, LayoutDashboard, Settings, Heart, ShieldCheck, ClipboardList, PlusCircle, BarChart3, BookOpen, Info, Award, Gift } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -14,6 +14,7 @@ const navLinks = [
   { labelPath: "nav.explore", href: "/explore" },
   { labelPath: "nav.events", href: "/events" },
   { labelPath: "nav.rewards", href: "/rewards" },
+  { labelPath: "nav.giftCards", href: "/gift-cards" },
   { labelPath: "nav.blog", href: "/blog" },
   { labelPath: "nav.about", href: "/about" },
 ];
@@ -156,11 +157,25 @@ export function Navbar() {
                           Loyalty & Rewards
                         </Link>
                       </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link to="/dashboard/gift-cards" className="flex w-full items-center gap-2">
+                          <Gift size={16} className="text-brand-muted" aria-hidden="true" />
+                          My Gift Cards
+                        </Link>
+                      </DropdownMenuItem>
                       {(user?.role === "OWNER" || user?.role === "ADMIN") && (
                         <DropdownMenuItem asChild>
                           <Link to="/owner/loyalty" className="flex w-full items-center gap-2">
                             <Award size={16} className="text-brand-muted" aria-hidden="true" />
                             Cafe Loyalty Program
+                          </Link>
+                        </DropdownMenuItem>
+                      )}
+                      {(user?.role === "OWNER" || user?.role === "ADMIN") && (
+                        <DropdownMenuItem asChild>
+                          <Link to="/owner/gift-cards" className="flex w-full items-center gap-2">
+                            <Gift size={16} className="text-brand-muted" aria-hidden="true" />
+                            Gift Cards POS
                           </Link>
                         </DropdownMenuItem>
                       )}
@@ -269,6 +284,10 @@ export function Navbar() {
                     <Link to="/dashboard/collections" className="text-lg font-medium text-brand-charcoal flex items-center gap-2">
                       <PlusCircle size={20} className="text-brand-coffee" aria-hidden="true" />
                       My Collections
+                    </Link>
+                    <Link to="/dashboard/gift-cards" className="text-lg font-medium text-brand-charcoal flex items-center gap-2">
+                      <Gift size={20} className="text-brand-coffee" aria-hidden="true" />
+                      My Gift Cards
                     </Link>
                     {user?.role === "ADMIN" && (
                       <Link to="/admin" className="text-lg font-medium text-brand-charcoal flex items-center gap-2">

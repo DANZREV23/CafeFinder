@@ -37,6 +37,7 @@ export const enPH = {
     explore: "Explore",
     events: "Events & Specials",
     rewards: "Rewards",
+    giftCards: "Gift Cards",
     blog: "Blog",
     about: "About",
     lists: "Curated Lists",

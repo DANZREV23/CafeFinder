@@ -782,6 +782,30 @@ export class AdminController {
             };
           });
           break;
+        case 'expire-gift-cards':
+          executionId = await jobRunnerService.runJob('expire-gift-cards', async () => {
+            const { giftCardService } = await import('../services/giftCardService.js');
+            const count = await giftCardService.expireStaleGiftCards();
+            return {
+              processedCount: count,
+              successCount: count,
+              failureCount: 0,
+              message: `Expired ${count} stale gift cards`,
+            };
+          });
+          break;
+        case 'reconcile-gift-card-ledgers':
+          executionId = await jobRunnerService.runJob('reconcile-gift-card-ledgers', async () => {
+            const { giftCardService } = await import('../services/giftCardService.js');
+            const res = await giftCardService.reconcileAllLedgers();
+            return {
+              processedCount: res.auditedCount,
+              successCount: res.auditedCount - res.discrepancyCount,
+              failureCount: res.discrepancyCount,
+              message: `Audited ${res.auditedCount} cards. Found ${res.discrepancyCount} balance discrepancies.`,
+            };
+          });
+          break;
         default:
           return res.status(400).json({ success: false, error: { message: `Invalid job name: ${jobName}` } });
       }

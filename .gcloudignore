@@ -1,0 +1,13 @@
+.git
+.gitignore
+node_modules/
+build/
+dist/
+coverage/
+*.log
+*pgdata*
+prisma/*pgdata*
+pgdata/
+*.pid
+backups/
+uploads/

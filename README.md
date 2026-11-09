@@ -61,6 +61,13 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
 - **Multi-Photo Community Reviews**:
   - Post verified ratings, multi-image galleries, and helpfulness upvotes.
   - Rate specific workspace amenities (Wi-Fi speed, noise level, outlet availability).
+- **Digital Gift Card Wallet & Gifting (`/gift-cards`, `/dashboard/gift-cards`, `/gift-cards/claim`)**:
+  - **Public Gift Marketplace (`/gift-cards`)**: Browse fixed-amount and custom-value digital gift cards created by participating Davao cafes.
+  - **Direct Gifting Flow**: Purchase a gift card for a friend or yourself with personalized greeting messages, recipient email delivery, and clear payment instructions (GCash QR, Bank Transfer, or In-Store Counter payment).
+  - **Tokenized Claim Experience (`/gift-cards/claim?token=...&id=...`)**: Recipients receive an email with a secure claim link to view their digital voucher, personal note, and redeemable balance without requiring pre-registration. One-click linking to customer account wallet.
+  - **In-Store Redemption**: Secure "Show Code / QR" modal reveals the voucher code and scannable visual code directly to the barista at the counter.
+  - **Statement & Ledger History**: Inspect real-time balance deductions, transaction timestamps, and authoritative ledger statements.
+  - **Payment Proof Submission**: Submit GCash or bank transfer transaction reference numbers/screenshots for pending orders awaiting cafe confirmation.
 - **Community Cafe Submissions (`/submit-cafe`)**:
   - Submit newly opened cafes using a pin-drop map picker, operating hours schedule builder, and photo uploader.
 - **Ownership Claims (`/cafes/:slug/claim`)**:
@@ -81,6 +88,13 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
   - Create and manage reward catalog items with point costs, redemption limits, and terms.
   - **In-Store Voucher Verification**: Search customer redemption codes at POS, review details, and mark vouchers as `REDEEMED` to prevent duplicate redemptions.
   - Approve or decline pending reward requests with custom rejection reasons.
+- **Gift Cards & Digital Vouchers Hub (`/owner/gift-cards`)**:
+  - **POS Quick-Redeem Terminal**: Real-time barcode or alphanumeric voucher lookup with rate-limited brute-force protection. Inspects available balance and recipient identity before applying atomic deductions with custom receipt references.
+  - **Product Offerings Manager**: Create fixed denomination (₱250, ₱500, ₱1,000) or flexible custom-amount gift products with minimum and maximum bounds, configurable validity windows, and terms of service.
+  - **Issued Cards & Audit Table**: Live searchable table of all issued vouchers for the cafe. Filter by status (`ACTIVE`, `PARTIALLY_REDEEMED`, `FULLY_REDEEMED`, `PENDING_PAYMENT`, `SUSPENDED`, `EXPIRED`).
+  - **Payment Verification Workflow**: Review customer GCash/bank deposit references or screenshots and activate pending gift cards with automated email dispatch.
+  - **Suspension & Safeguards**: Temporarily suspend or reinstate cards; prevent cross-cafe redemption and over-redemption.
+  - **Financial Liability Analytics**: Monitor gross issued value, total redeemed value, outstanding liability balance, and expired breakage.
 - **Events, Specials & Promos Manager (`/owner/cafes/:id/events`)**:
   - Schedule upcoming cafe happenings (Coffee Cuppings, Latte Art Throwdowns, Brewing Workshops, Live Music, Community Circles).
   - Configure event timing, venue/area, capacity, entry fee or free admission, and instant publishing.
@@ -129,9 +143,45 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
 - **Content Quality Audits & URL Redirects**:
   - Scan directory records for missing photos, incomplete hours, or uncategorized listings (`/admin/content/quality`).
   - Manage 301 and 302 URL redirects (`/admin/redirects`).
+- **Gift Cards Monetary Ledger Audit & Governance (`/admin/gift-cards`)**:
+  - Perform authoritative verification comparing all ledger transactions against card balances.
+  - Execute scheduled background jobs to expire past-due vouchers and record monetary expiration ledger entries (`expire-gift-cards`, `reconcile-gift-card-ledgers`).
 - **System Health & Maintenance**:
   - Inspect server memory, uptime, database latency, and request rates (`/admin/system`).
   - Toggle global maintenance mode to display an informational screen during maintenance while allowing administrators uninterrupted access.
+
+---
+
+### 5. Digital Gift Cards & Monetary Ledger Architecture (Stage 44)
+
+The platform implements an authoritative monetary-value gift card and digital voucher system strictly decoupled from the community loyalty points ledger:
+
+- **Monetary Ledger Discipline**:
+  - Every gift card maintains an append-only transaction ledger (`CafeGiftCardTransaction`) tracking `ISSUANCE`, `REDEMPTION`, `ADJUSTMENT`, `EXPIRATION`, and `REVERSAL`.
+  - Authoritative balance calculation enforces that card balances are never directly mutated without a corresponding ledger entry, preventing balance drift and cross-cafe liability confusion.
+  - Over-redemption prevention ensures card balances cannot become negative.
+- **Provider & Manual Payment Workflow**:
+  - Cards begin in `PENDING_PAYMENT` state with clear instructions (Cash at counter, GCash QR, Bank transfer).
+  - Cards cannot be redeemed or claimed until the cafe owner verifies payment or payment proof is confirmed (`confirmPaymentAndIssue`).
+- **Cryptographic Security Model**:
+  - **Random Alphanumeric Codes**: High-entropy format (`GC-XXXX-XXXX-XXXX`) excluding ambiguous characters (`0`, `O`, `1`, `I`, `L`).
+  - **SHA-256 Code Hashing**: Only the SHA-256 hash (`codeHash`) is indexed for validation lookups.
+  - **AES-256-GCM Symmetric Encryption**: Used for storing encrypted raw codes (`encryptedCode`) so authorized recipients can reveal voucher codes via secure claim tokens.
+  - **Masked Hints (`codeHint`)**: Short non-sensitive hints (`****-XXXX`) stored in `VARCHAR(16)` for POS lists and receipts.
+  - **Anti-Brute-Force Rate Limiting**: Code verification endpoints enforce sliding-window rate limits (10 attempts per minute per IP/account).
+- **Core API Endpoints**:
+  - `GET /api/gift-cards/products`: Public discovery of active gift cards and custom vouchers.
+  - `POST /api/gift-cards/purchase`: Initiate gift purchase (returns payment instructions, masked hint, and claim token).
+  - `POST /api/gift-cards/claim`: Retrieve voucher code by secure claim token.
+  - `GET /api/gift-cards/my-cards`: Customer authenticated wallet showing received and purchased gift cards.
+  - `POST /api/gift-cards/:id/reveal`: Reveal decrypted voucher code for authenticated owners/recipients.
+  - `POST /api/gift-cards/payments/:paymentId/proof`: Submit payment reference or deposit screenshot.
+  - `GET /api/owner/gift-cards/cafes/:cafeId/cards`: Owner listing of all issued cards with status filtering.
+  - `POST /api/owner/gift-cards/cafes/:cafeId/validate`: Barista POS voucher balance check.
+  - `POST /api/owner/gift-cards/cafes/:cafeId/redeem`: Atomic balance deduction with receipt reference.
+  - `POST /api/owner/gift-cards/payments/:paymentId/confirm`: Owner confirmation of payment.
+  - `GET /api/owner/gift-cards/cafes/:cafeId/analytics`: Liability reporting (gross issued, redeemed value, breakage).
+  - `GET /api/admin/gift-cards/audit`: Platform-wide ledger integrity and discrepancy audits.
 
 ---
 
@@ -335,6 +385,8 @@ npm run rollback
 | `npm run db:push` | Synchronizes additive Prisma schema changes with database | ✅ Yes |
 | `npm run db:generate` | Regenerates Prisma TypeScript client types | ✅ Yes |
 | `npx tsx server/src/scripts/seed-events-specials.ts` | Seeds upcoming cuppings, latte art throwdowns, workshops, and active specials | ✅ Yes |
+| `npx tsx server/src/scripts/test-stage44-giftcards.ts` | Runs the full 11-step Stage 44 gift cards and monetary ledger lifecycle test suite | ✅ Yes |
+| `npx tsx server/src/scripts/test-loyalty.ts` | Runs the loyalty rewards and check-in visit test suite | ✅ Yes |
 | `npm run db:seed` | Wipes and populates fresh demonstration records | ⚠️ **Fresh installs only** |
 
 ---

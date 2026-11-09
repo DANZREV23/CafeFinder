@@ -343,6 +343,10 @@ model User {
   issuedLoyaltyTxs       CafeLoyaltyTransaction[] @relation("IssuedLoyaltyTransactions")
   processedRedemptions   CafeRewardRedemption[] @relation("ProcessedRewardRedemptions")
   processedCheckIns      CafeVisitCheckIn[]   @relation("ProcessedVisitCheckIns")
+  purchasedGiftCards             CafeGiftCard[]            @relation("PurchasedGiftCards")
+  receivedGiftCards              CafeGiftCard[]            @relation("ReceivedGiftCards")
+  processedGiftCardTransactions  CafeGiftCardTransaction[] @relation("ProcessedGiftCardTransactions")
+  confirmedGiftCardPayments      CafeGiftCardPayment[]     @relation("ConfirmedGiftCardPayments")
 
   @@map("users")
 }
@@ -415,6 +419,8 @@ model Cafe {
   followerCount   Int                @default(0)
   inquiries       CafeInquiry[]
   loyaltyProgram  CafeLoyaltyProgram?
+  giftCardProducts CafeGiftCardProduct[]
+  giftCards        CafeGiftCard[]
 
   @@index([status])
   @@index([city])
@@ -453,8 +459,8 @@ model CafeSubmission {
   createdAt               DateTime             @default(now())
   updatedAt               DateTime             @updatedAt
 
-  submittedBy User                    @relation("CafeSubmitter", fields: [submittedById], references: [id])
-  cafe        Cafe?                   @relation("CafeCreatedFrom", fields: [cafeId], references: [id])
+  submittedBy User                    @relation("CafeSubmitter", fields: [submittedById], references: [id], onDelete: Cascade)
+  cafe        Cafe?                   @relation("CafeCreatedFrom", fields: [cafeId], references: [id], onDelete: SetNull)
   photos      CafeSubmissionPhoto[]
   amenities   CafeSubmissionAmenity[]
 
@@ -976,6 +982,8 @@ enum CafeAnalyticsEventType {
   INQUIRY_SUBMITTED
   LOYALTY_ENROLLED
   REWARD_REDEEMED
+  GIFT_CARD_PURCHASED
+  GIFT_CARD_REDEEMED
 }
 
 model CafeAnalyticsEvent {
@@ -1559,3 +1567,180 @@ model CafeVisitCheckIn {
   @@index([createdAt])
   @@map("cafe_visit_check_ins")
 }
+
+// ============================================================================
+// STAGE 44: CAFE GIFT CARDS, DIGITAL VOUCHERS & MONETARY LEDGER
+// ============================================================================
+
+enum GiftCardProductStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum GiftCardStatus {
+  PENDING_PAYMENT
+  PENDING_ISSUANCE
+  ACTIVE
+  PARTIALLY_REDEEMED
+  FULLY_REDEEMED
+  EXPIRED
+  CANCELLED
+  REFUNDED
+  SUSPENDED
+}
+
+enum GiftCardTransactionType {
+  ISSUANCE
+  REDEMPTION
+  REFUND
+  ADJUSTMENT
+  REVERSAL
+  EXPIRATION
+}
+
+enum GiftCardPaymentStatus {
+  PENDING
+  PROCESSING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+enum GiftCardPaymentMethod {
+  MANUAL_OVER_THE_COUNTER
+  BANK_TRANSFER_VERIFIED
+  GCASH_QR_MANUAL
+  PROVIDER_CHECKOUT
+}
+
+model CafeGiftCardProduct {
+  id                 String                @id @default(cuid())
+  cafeId             String
+  name               String                @db.VarChar(120)
+  description        String?               @db.Text
+  imageUrl           String?               @db.Text
+  currency           String                @default("PHP") @db.VarChar(3)
+  isCustomAmount     Boolean               @default(false)
+  fixedAmount        Decimal?              @db.Decimal(12, 2)
+  minimumAmount      Decimal?              @db.Decimal(12, 2)
+  maximumAmount      Decimal?              @db.Decimal(12, 2)
+  status             GiftCardProductStatus @default(DRAFT)
+  termsAndConditions String?               @db.Text
+  validityDays       Int?
+  startsAt           DateTime?
+  endsAt             DateTime?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  cafe               Cafe                  @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  giftCards          CafeGiftCard[]
+
+  @@index([cafeId])
+  @@index([status])
+  @@index([startsAt, endsAt])
+  @@map("cafe_gift_card_products")
+}
+
+model CafeGiftCard {
+  id                 String                    @id @default(cuid())
+  productId          String
+  cafeId             String
+  purchaserUserId    String?
+  recipientUserId    String?
+  recipientName      String                    @db.VarChar(100)
+  recipientEmail     String                    @db.VarChar(191)
+  senderName         String                    @db.VarChar(100)
+  personalMessage    String?                   @db.Text
+  currency           String                    @default("PHP") @db.VarChar(3)
+  originalAmount     Decimal                   @db.Decimal(12, 2)
+  currentBalance     Decimal                   @db.Decimal(12, 2)
+  status             GiftCardStatus            @default(PENDING_PAYMENT)
+  codeHash           String                    @unique @db.VarChar(128)
+  codeHint           String                    @db.VarChar(16)
+  encryptedCode      String?                   @db.Text
+  claimTokenHash     String?                   @unique @db.VarChar(128)
+  deliveryMethod     String                    @default("EMAIL") @db.VarChar(20)
+  deliveryStatus     String                    @default("PENDING") @db.VarChar(20)
+  deliveredAt        DateTime?
+  issuedAt           DateTime?
+  activatedAt        DateTime?
+  expiresAt          DateTime?
+  cancelledAt        DateTime?
+  cancelReason       String?                   @db.Text
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+
+  product            CafeGiftCardProduct       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  cafe               Cafe                      @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  purchaser          User?                     @relation("PurchasedGiftCards", fields: [purchaserUserId], references: [id], onDelete: SetNull)
+  recipient          User?                     @relation("ReceivedGiftCards", fields: [recipientUserId], references: [id], onDelete: SetNull)
+  transactions       CafeGiftCardTransaction[]
+  payments           CafeGiftCardPayment[]
+
+  @@index([cafeId])
+  @@index([purchaserUserId])
+  @@index([recipientUserId])
+  @@index([recipientEmail])
+  @@index([status])
+  @@index([expiresAt])
+  @@index([codeHint])
+  @@map("cafe_gift_cards")
+}
+
+model CafeGiftCardTransaction {
+  id                 String                  @id @default(cuid())
+  giftCardId         String
+  type               GiftCardTransactionType
+  amount             Decimal                 @db.Decimal(12, 2)
+  balanceAfter       Decimal                 @db.Decimal(12, 2)
+  currency           String                  @default("PHP") @db.VarChar(3)
+  referenceType      String?                 @db.VarChar(50)
+  referenceId        String?                 @db.VarChar(100)
+  idempotencyKey     String?                 @unique @db.VarChar(128)
+  description        String?                 @db.VarChar(255)
+  notes              String?                 @db.Text
+  createdByUserId    String?
+  createdAt          DateTime                @default(now())
+
+  giftCard           CafeGiftCard            @relation(fields: [giftCardId], references: [id], onDelete: Cascade)
+  createdByUser      User?                   @relation("ProcessedGiftCardTransactions", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([giftCardId])
+  @@index([type])
+  @@index([createdAt])
+  @@index([referenceType, referenceId])
+  @@map("cafe_gift_card_transactions")
+}
+
+model CafeGiftCardPayment {
+  id                 String                @id @default(cuid())
+  giftCardId         String
+  amount             Decimal               @db.Decimal(12, 2)
+  currency           String                @default("PHP") @db.VarChar(3)
+  paymentMethod      GiftCardPaymentMethod @default(MANUAL_OVER_THE_COUNTER)
+  status             GiftCardPaymentStatus @default(PENDING)
+  providerReference  String?               @db.VarChar(100)
+  paymentProofUrl    String?               @db.Text
+  idempotencyKey     String?               @unique @db.VarChar(128)
+  customerNotes      String?               @db.Text
+  confirmedByUserId  String?
+  confirmedAt        DateTime?
+  failureReason      String?               @db.Text
+  refundedAmount     Decimal?              @db.Decimal(12, 2)
+  refundReason       String?               @db.Text
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  giftCard           CafeGiftCard          @relation(fields: [giftCardId], references: [id], onDelete: Cascade)
+  confirmedByUser    User?                 @relation("ConfirmedGiftCardPayments", fields: [confirmedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([giftCardId])
+  @@index([status])
+  @@index([paymentMethod])
+  @@index([providerReference])
+  @@map("cafe_gift_card_payments")
+}
+

@@ -1,10 +1,18 @@
 import net from 'net';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 
 let localServerInstance: net.Server | null = null;
 let pgliteDbInstance: any = null;
 let isStarting = false;
+
+export function getLocalPgDataDir(): string {
+  if (process.env.PGDATA_DIR) {
+    return path.resolve(process.env.PGDATA_DIR);
+  }
+  return path.join(os.tmpdir(), 'cafefinder_pgdata_v10');
+}
 
 export const LOCAL_PG_PORT = 5445;
 export const LOCAL_PG_HOST = '127.0.0.1';
@@ -31,6 +39,18 @@ function parseWireMessage(buffer: Buffer): { name: string; length: number; buffe
   if (buffer.length < 5) {
     return { name: 'InsufficientData', length: 0, buffer: Buffer.alloc(0) };
   }
+
+  // 1. If byte 0 matches a known wire protocol message type ('B', 'P', 'E', 'Q', 'S', etc.), parse as typed message
+  const name = IDENT_TO_MESSAGE_NAME[buffer[0]];
+  if (name) {
+    const length = buffer.readUInt32BE(1) + 1;
+    if (buffer.length < length) {
+      return { name: 'InsufficientData', length: 0, buffer: Buffer.alloc(0) };
+    }
+    return { name, length, buffer: Buffer.from(buffer.subarray(0, length)) };
+  }
+
+  // 2. Only if byte 0 is not a typed message, check for connection handshake packets (StartupMessage, SSLRequest, etc.)
   if (buffer.length >= 8) {
     const b4 = buffer[4];
     const b5 = buffer[5];
@@ -51,18 +71,10 @@ function parseWireMessage(buffer: Buffer): { name: string; length: number; buffe
     }
   }
 
-  const name = IDENT_TO_MESSAGE_NAME[buffer[0]];
-  if (!name) {
-    if (buffer.length < 8) {
-      return { name: 'InsufficientData', length: 0, buffer: Buffer.alloc(0) };
-    }
-    return { name: 'Unknown', length: buffer.length, buffer: Buffer.alloc(0) };
-  }
-  const length = buffer.readUInt32BE(1) + 1;
-  if (buffer.length < length) {
+  if (buffer.length < 8) {
     return { name: 'InsufficientData', length: 0, buffer: Buffer.alloc(0) };
   }
-  return { name, length, buffer: Buffer.from(buffer.subarray(0, length)) };
+  return { name: 'Unknown', length: buffer.length, buffer: Buffer.alloc(0) };
 }
 
 function buildParamStatus(key: string, value: string): Buffer {
@@ -101,16 +113,31 @@ function buildStartupResponse(): Buffer {
   return Buffer.concat([authOk, params, backendKey, ready]);
 }
 
-function buildErrorResponse(message: string): Buffer {
-  const msgBuf = Buffer.from(message, 'utf8');
-  const errLen = 4 + 1 + msgBuf.length + 1 + 1;
-  const errBuf = Buffer.alloc(1 + errLen);
+function buildErrorResponse(message: string, code = 'XX000'): Buffer {
+  const fields = [
+    { type: 'S', value: 'ERROR' },
+    { type: 'V', value: 'ERROR' },
+    { type: 'C', value: code },
+    { type: 'M', value: message },
+  ];
+  let payloadLen = 1; // ending null byte
+  for (const f of fields) {
+    payloadLen += 1 + Buffer.byteLength(f.value, 'utf8') + 1;
+  }
+  const totalMsgLen = 4 + payloadLen;
+  const errBuf = Buffer.alloc(1 + totalMsgLen);
   errBuf.write('E', 0);
-  errBuf.writeUInt32BE(errLen, 1);
-  errBuf.write('M', 5);
-  msgBuf.copy(errBuf, 6);
-  errBuf[6 + msgBuf.length] = 0;
-  errBuf[7 + msgBuf.length] = 0;
+  errBuf.writeUInt32BE(totalMsgLen, 1);
+  let pos = 5;
+  for (const f of fields) {
+    errBuf.write(f.type, pos);
+    pos += 1;
+    const len = errBuf.write(f.value, pos, 'utf8');
+    pos += len;
+    errBuf[pos] = 0;
+    pos += 1;
+  }
+  errBuf[pos] = 0;
 
   const ready = Buffer.alloc(6);
   ready.write('Z', 0);
@@ -189,74 +216,34 @@ function createSerializedPgliteServer(db: any): net.Server {
       clientBuffer = Buffer.from(clientBuffer.subarray(boundaryEnd));
 
       void runExclusive(async () => {
-        let workBuffer = batchBuffer;
-        const outgoingChunks: Buffer[] = [];
-        let shouldEndSocket = false;
+        if (socket.destroyed) return;
 
-        while (workBuffer.length > 0 && !socket.destroyed) {
-          const msg = parseWireMessage(workBuffer);
-          if (msg.name === 'InsufficientData') {
-            break;
-          }
-
-          if (msg.name === 'CancelRequest' || msg.name === 'Terminate' || msg.name === 'Unknown') {
-            workBuffer = Buffer.from(workBuffer.subarray(msg.length));
-            shouldEndSocket = true;
-            break;
-          }
-
-          if (msg.name === 'SSLRequest' || msg.name === 'GSSENCRequest') {
-            workBuffer = Buffer.from(workBuffer.subarray(msg.length));
-            outgoingChunks.push(NO_RESPONSE_BUFFER);
-            continue;
-          }
-
-          if (msg.name === 'StartupMessage') {
-            workBuffer = Buffer.from(workBuffer.subarray(msg.length));
-            outgoingChunks.push(STARTUP_RESPONSE_BUFFER);
-            continue;
-          }
-
-          workBuffer = Buffer.from(workBuffer.subarray(msg.length));
-
-          let responseBuf: Buffer | null = null;
-          let hadEarlyExtendedError = false;
-          try {
-            const res = await db.execProtocol(msg.buffer);
-            if (res?.data?.byteLength > 0) {
-              responseBuf = Buffer.from(res.data);
-              // If an extended-query message before Sync returned ErrorResponse ('E'),
-              // PGlite already appended ReadyForQuery ('Z'). Skip remaining messages up to Sync.
-              if (msg.name !== 'Sync' && msg.name !== 'Query' && responseBuf[0] === 0x45) {
-                hadEarlyExtendedError = true;
-              }
-            }
-          } catch (err: any) {
-            responseBuf = buildErrorResponse(err instanceof Error ? err.message : 'Protocol execution error');
-            if (msg.name !== 'Sync' && msg.name !== 'Query') {
-              hadEarlyExtendedError = true;
-            }
-          }
-
-          if (hadEarlyExtendedError) {
-            while (workBuffer.length > 0) {
-              const skipped = parseWireMessage(workBuffer);
-              if (skipped.name === 'InsufficientData') break;
-              workBuffer = Buffer.from(workBuffer.subarray(skipped.length));
-              if (skipped.name === 'Sync') break;
-            }
-          }
-
-          if (responseBuf) {
-            outgoingChunks.push(responseBuf);
-          }
-        }
-
-        if (outgoingChunks.length > 0 && !socket.destroyed) {
-          socket.write(outgoingChunks.length === 1 ? outgoingChunks[0] : Buffer.concat(outgoingChunks));
-        }
-        if (shouldEndSocket && !socket.destroyed) {
+        const firstMsg = parseWireMessage(batchBuffer);
+        if (firstMsg.name === 'CancelRequest' || firstMsg.name === 'Terminate') {
           socket.end();
+          return;
+        }
+
+        if (firstMsg.name === 'SSLRequest' || firstMsg.name === 'GSSENCRequest') {
+          socket.write(NO_RESPONSE_BUFFER);
+          return;
+        }
+
+        if (firstMsg.name === 'StartupMessage') {
+          socket.write(STARTUP_RESPONSE_BUFFER);
+          return;
+        }
+
+        try {
+          const res = await db.execProtocol(batchBuffer);
+          if (res?.data?.byteLength > 0 && !socket.destroyed) {
+            socket.write(Buffer.from(res.data));
+          }
+        } catch (err: any) {
+          console.error('[LocalPostgres]: Error executing batch protocol:', err);
+          if (!socket.destroyed) {
+            socket.write(buildErrorResponse(err instanceof Error ? err.message : 'Protocol execution error'));
+          }
         }
       }).catch((err) => {
         console.error('[LocalPostgres]: Unhandled buffer error:', err);
@@ -359,7 +346,15 @@ export async function startLocalPostgresServer(): Promise<string> {
     return LOCAL_DATABASE_URL;
   }
 
-  const dataDir = path.resolve(process.cwd(), 'prisma/pgdata_v10');
+  // Purge legacy workspace data directory so directory scanners and deployers never encounter active relation filenodes
+  const legacyWorkspaceDir = path.resolve(process.cwd(), 'prisma/pgdata_v10');
+  if (fs.existsSync(legacyWorkspaceDir)) {
+    try {
+      fs.rmSync(legacyWorkspaceDir, { recursive: true, force: true });
+    } catch (_) {}
+  }
+
+  const dataDir = getLocalPgDataDir();
   const pidFile = path.join(dataDir, 'postmaster.pid');
   if (fs.existsSync(pidFile)) {
     try {
@@ -389,8 +384,6 @@ export async function startLocalPostgresServer(): Promise<string> {
   console.log('[LocalPostgres]: Starting embedded PostgreSQL service...');
   try {
     const { PGlite } = await import('@electric-sql/pglite');
-
-    const dataDir = path.resolve(process.cwd(), 'prisma/pgdata_v10');
     console.log(`[LocalPostgres]: Using data directory: ${dataDir}`);
 
     // If dataDir exists but PG_VERSION is missing, it's a corrupted/incomplete initialization skeleton.
@@ -450,8 +443,9 @@ export async function startLocalPostgresServer(): Promise<string> {
     }
 
     // Ensure Stage 40 & 41 schema tables, columns, and enums exist in local PGlite instance if not loaded
-    if (!hasCafesTable) {
-      try {
+    try {
+      const inqCheck = await pgliteDbInstance.query(`SELECT to_regclass('public.cafe_inquiries') AS reg;`);
+      if (!inqCheck?.rows?.[0]?.reg) {
         await pgliteDbInstance.exec(`
         DO $$ BEGIN
           CREATE TYPE "InquiryCategory" AS ENUM ('GENERAL', 'HOURS', 'MENU', 'RESERVATION', 'EVENT', 'SPECIAL', 'WIFI', 'AMENITIES', 'PRIVATE_EVENT', 'ACCESSIBILITY', 'OTHER');
@@ -750,9 +744,32 @@ export async function startLocalPostgresServer(): Promise<string> {
         CREATE INDEX IF NOT EXISTS "deployment_records_status_idx" ON "deployment_records"("status");
         CREATE INDEX IF NOT EXISTS "deployment_records_startedAt_idx" ON "deployment_records"("startedAt");
       `);
-      } catch (schemaErr: any) {
-        console.warn('[LocalPostgres]: Non-fatal notice during schema sync:', schemaErr.message || schemaErr);
       }
+    } catch (schemaErr: any) {
+      console.warn('[LocalPostgres]: Non-fatal notice during schema sync:', schemaErr.message || schemaErr);
+    }
+
+    // Ensure Stage 44 Gift Cards schema tables, columns, and enums exist in local PGlite instance
+    try {
+      const gcCheck = await pgliteDbInstance.query(`SELECT to_regclass('public.cafe_gift_card_products') AS reg;`);
+      if (!gcCheck?.rows?.[0]?.reg) {
+        console.log('[LocalPostgres]: cafe_gift_card_products not found. Applying Stage 44 Gift Cards migration SQL...');
+        const migrationPath = path.resolve(process.cwd(), 'prisma/migrations/20261104000000_cafe_gift_cards_vouchers/migration.sql');
+        if (fs.existsSync(migrationPath)) {
+          const migrationSql = fs.readFileSync(migrationPath, 'utf8');
+          await pgliteDbInstance.exec(migrationSql);
+          console.log('[LocalPostgres]: Stage 44 Gift Cards migration applied successfully.');
+        } else {
+          console.warn('[LocalPostgres]: Stage 44 migration file not found at:', migrationPath);
+        }
+      } else {
+        // Table exists; ensure codeHint column is at least VARCHAR(16) for ****-XXXX format
+        try {
+          await pgliteDbInstance.exec('ALTER TABLE "cafe_gift_cards" ALTER COLUMN "codeHint" TYPE VARCHAR(16);');
+        } catch (_) {}
+      }
+    } catch (gcErr: any) {
+      console.warn('[LocalPostgres]: Notice during Stage 44 schema sync:', gcErr.message || gcErr);
     }
 
     console.log('[LocalPostgres]: Creating serialized wire-protocol server...');

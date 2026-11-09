@@ -16,6 +16,7 @@ async function runSmokeTest() {
     { path: '/manifest.webmanifest', expectedStatus: 200, name: 'PWA Manifest' },
     { path: '/sw.js', expectedStatus: 200, name: 'Service Worker' },
     { path: '/api/cafes', expectedStatus: 200, name: 'Cafes List API' },
+    { path: '/api/gift-cards/products', expectedStatus: 200, name: 'Gift Cards Marketplace API' },
     { path: '/api/blog', expectedStatus: 200, name: 'Blog API' },
     { path: '/api/lists', expectedStatus: 200, name: 'Lists API' },
     { path: '/robots.txt', expectedStatus: 200, name: 'Robots.txt' },

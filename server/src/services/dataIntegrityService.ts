@@ -36,6 +36,10 @@ export interface IntegrityReport {
     checkedAccounts: number;
     inconsistentBalances: number;
   };
+  giftCards?: {
+    auditedCards: number;
+    discrepancyCount: number;
+  };
 }
 
 export class DataIntegrityService {
@@ -206,6 +210,18 @@ export class DataIntegrityService {
       };
     } catch {
       report.loyalty = { checkedAccounts: 0, inconsistentBalances: 0 };
+    }
+
+    // 6. Gift Card Monetary Ledger Integrity (Stage 44)
+    try {
+      const { giftCardService } = await import('./giftCardService.js');
+      const giftCardCheck = await giftCardService.reconcileAllLedgers();
+      report.giftCards = {
+        auditedCards: giftCardCheck.auditedCount,
+        discrepancyCount: giftCardCheck.discrepancyCount,
+      };
+    } catch {
+      report.giftCards = { auditedCards: 0, discrepancyCount: 0 };
     }
 
     return report;

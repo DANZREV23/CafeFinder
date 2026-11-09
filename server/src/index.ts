@@ -9,7 +9,7 @@ import { createApp } from './app.js';
 console.log('[Server]: Importing scheduler...');
 import { schedulerService } from './services/schedulerService.js';
 
-const PORT: number = process.env.NODE_ENV === 'production' ? (Number(process.env.PORT) || 3000) : 3030;
+const PORT: number = process.env.NODE_ENV === 'production' ? (Number(process.env.PORT) || 3030) : 3030;
 const ENV = process.env.NODE_ENV || 'development';
 
 async function startServer() {
@@ -35,12 +35,72 @@ async function startServer() {
             console.log('[Server]: Empty database detected, seeding initial data in background...');
             const { seedDatabase } = await import('../prisma/seed.js');
             await seedDatabase(true);
-          } else {
             // Ensure curated lists are published
             await prisma.curatedList.updateMany({
               where: { status: 'DRAFT' },
               data: { status: 'PUBLISHED' },
             });
+
+            // Ensure sample gift card products exist
+            try {
+              const productCount = await prisma.cafeGiftCardProduct.count();
+              if (productCount === 0) {
+                console.log('[Server]: No gift card products found, seeding sample gift card products...');
+                const publishedCafes = await prisma.cafe.findMany({
+                  where: { status: 'PUBLISHED' },
+                  take: 3,
+                });
+                if (publishedCafes.length > 0) {
+                  const primaryCafe = publishedCafes[0];
+                  const secondaryCafe = publishedCafes[1] || primaryCafe;
+                  await prisma.cafeGiftCardProduct.createMany({
+                    data: [
+                      {
+                        cafeId: primaryCafe.id,
+                        name: `${primaryCafe.name} Coffee Lovers Voucher`,
+                        description: `Enjoy handcrafted espresso beverages, pour-overs, and specialty cold brews at ${primaryCafe.name}.`,
+                        imageUrl: 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&q=80&w=800',
+                        currency: 'PHP',
+                        isCustomAmount: false,
+                        fixedAmount: 500,
+                        status: 'ACTIVE',
+                        termsAndConditions: 'Valid for in-store purchases of all beverages and pastries. Non-refundable and cannot be exchanged for cash.',
+                        validityDays: 180,
+                      },
+                      {
+                        cafeId: primaryCafe.id,
+                        name: `${primaryCafe.name} Brunch & Bakery Gift Card`,
+                        description: `Treat a friend to an artisanal breakfast, fresh croissants, and signature drinks.`,
+                        imageUrl: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&q=80&w=800',
+                        currency: 'PHP',
+                        isCustomAmount: true,
+                        minimumAmount: 300,
+                        maximumAmount: 3000,
+                        status: 'ACTIVE',
+                        termsAndConditions: 'Usable for any food, drink, and beans at the counter. Valid for 1 year from activation.',
+                        validityDays: 365,
+                      },
+                      {
+                        cafeId: secondaryCafe.id,
+                        name: `${secondaryCafe.name} Digital Celebration Gift Card`,
+                        description: `A thoughtful gift for coworkers, friends, or family to savor cozy cafe vibes.`,
+                        imageUrl: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&q=80&w=800',
+                        currency: 'PHP',
+                        isCustomAmount: false,
+                        fixedAmount: 1000,
+                        status: 'ACTIVE',
+                        termsAndConditions: 'Valid on all menu items during regular business hours.',
+                        validityDays: 180,
+                      },
+                    ],
+                    skipDuplicates: true,
+                  });
+                  console.log('[Server]: Seeded sample gift card products successfully.');
+                }
+              }
+            } catch (gcSeedErr: any) {
+              console.warn('[Server]: Non-fatal notice during gift card product seed check:', gcSeedErr.message || gcSeedErr);
+            }
           }
         } catch (seedErr: any) {
           console.warn('[Server]: Non-fatal notice during initial seed check:', seedErr.message || seedErr);

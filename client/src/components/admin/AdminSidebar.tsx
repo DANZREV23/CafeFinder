@@ -23,6 +23,7 @@ import {
   Settings,
   X,
   ExternalLink,
+  Gift,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -68,6 +69,7 @@ const SIDEBAR_SECTIONS: NavSection[] = [
     items: [
       { to: '/admin/cafes', label: 'Cafes', icon: MapPin },
       { to: '/admin/loyalty', label: 'Loyalty & Rewards', icon: Award },
+      { to: '/admin/gift-cards', label: 'Gift Cards & Ledger', icon: Gift },
     ],
   },
   {

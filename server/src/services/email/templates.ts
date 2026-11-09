@@ -139,6 +139,41 @@ export function renderTemplate<T extends EmailTemplate>(
         text: `Your redemption for "${p.rewardName}" at ${p.cafeName} is ${p.status}.`,
       };
 
+    case EmailTemplate.GIFT_CARD_PURCHASED:
+      return {
+        subject: `Gift card order received for ${p.cafeName} (${p.amount})`,
+        html: `<h2>Gift Card Order Received</h2><p>Hi ${p.purchaserName || 'there'},</p><p>Thank you for purchasing a digital gift card for <strong>${p.cafeName}</strong> in the amount of <strong>${p.amount}</strong> for <strong>${p.recipientName}</strong>.</p><p>Order Status: <strong>${p.status}</strong></p>${p.paymentInstructions ? `<div style="background:#fffbeb;padding:12px;border:1px solid #fde68a;border-radius:8px;margin:12px 0;"><strong>Payment Instructions:</strong><p>${p.paymentInstructions}</p></div>` : ''}<p><a href="${p.dashboardUrl || '#'}">View Gift Card Purchases</a></p>`,
+        text: `Gift card order received for ${p.cafeName} (${p.amount}) for ${p.recipientName}. Status: ${p.status}`,
+      };
+
+    case EmailTemplate.GIFT_CARD_ISSUED:
+      return {
+        subject: `Your gift card for ${p.cafeName} is active! (${p.amount})`,
+        html: `<h2>Gift Card Activated!</h2><p>Hi ${p.purchaserName || 'there'},</p><p>Payment for your <strong>${p.amount}</strong> digital gift card for <strong>${p.cafeName}</strong> has been verified. The voucher has been issued and sent to <strong>${p.recipientName}</strong> (${p.recipientEmail}).</p><p><a href="${p.dashboardUrl || '#'}">View Your Gift Cards</a></p>`,
+        text: `Your ${p.amount} gift card for ${p.cafeName} has been activated and sent to ${p.recipientName}.`,
+      };
+
+    case EmailTemplate.GIFT_CARD_RECEIVED:
+      return {
+        subject: `🎁 You received a ${p.amount} gift card for ${p.cafeName}!`,
+        html: `<h2>You've Received a Coffee Gift Card!</h2><p>Hi ${p.recipientName || 'there'},</p><p><strong>${p.senderName}</strong> has sent you a <strong>${p.amount}</strong> digital gift card for <strong>${p.cafeName}</strong>!</p>${p.personalMessage ? `<blockquote style="border-left: 3px solid #b45309; padding-left: 12px; margin: 16px 0; color: #451a03; font-style: italic;">"${p.personalMessage}"</blockquote>` : ''}<p><a href="${p.claimUrl}" style="display:inline-block;background:#b45309;color:#ffffff;padding:10px 20px;text-decoration:none;border-radius:6px;font-weight:bold;">Claim & View Your Gift Card</a></p>${p.expiryDate ? `<p style="font-size:12px;color:#6b7280;">Valid until: ${p.expiryDate}</p>` : ''}`,
+        text: `You received a ${p.amount} gift card for ${p.cafeName} from ${p.senderName}! Claim it here: ${p.claimUrl}`,
+      };
+
+    case EmailTemplate.GIFT_CARD_REDEEMED:
+      return {
+        subject: `Gift card redemption confirmed: ${p.redeemedAmount} at ${p.cafeName}`,
+        html: `<h2>Redemption Confirmed</h2><p>Hi ${p.recipientName || 'there'},</p><p>You successfully redeemed <strong>${p.redeemedAmount}</strong> of your gift card at <strong>${p.cafeName}</strong>.</p><p>Remaining Balance: <strong>${p.remainingBalance}</strong></p><p><a href="${p.dashboardUrl || '#'}">View Gift Card Wallet</a></p>`,
+        text: `Redeemed ${p.redeemedAmount} at ${p.cafeName}. Remaining balance: ${p.remainingBalance}.`,
+      };
+
+    case EmailTemplate.GIFT_CARD_REFUNDED:
+      return {
+        subject: `Gift card refund processed: ${p.refundedAmount} (${p.cafeName})`,
+        html: `<h2>Gift Card Refund Processed</h2><p>Hi ${p.purchaserName || 'there'},</p><p>A refund of <strong>${p.refundedAmount}</strong> has been processed for your gift card for <strong>${p.cafeName}</strong>.</p><p>Reason: ${p.reason}</p><p><a href="${p.dashboardUrl || '#'}">View Account Details</a></p>`,
+        text: `Gift card refund of ${p.refundedAmount} processed for ${p.cafeName}. Reason: ${p.reason}`,
+      };
+
     default:
       return {
         subject: 'Notification from CafeFinder',

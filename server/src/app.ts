@@ -40,6 +40,7 @@ import eventRoutes from './routes/event.routes.js';
 import specialRoutes from './routes/special.routes.js';
 import inquiryRoutes from './routes/inquiry.routes.js';
 import favoriteRoutes from './routes/favorite.routes.js';
+import giftCardRoutes from './routes/giftCard.routes.js';
 
 const getCurrentDir = () => {
   if (typeof __dirname !== 'undefined') {
@@ -187,6 +188,7 @@ export async function createApp() {
   app.use('/api/specials', specialRoutes);
   app.use('/api/inquiries', inquiryRoutes);
   app.use('/api/favorites', favoriteRoutes);
+  app.use('/api/gift-cards', giftCardRoutes);
 
   // SEO Routes (Robots and Sitemap)
   app.use('/', seoRoutes);
