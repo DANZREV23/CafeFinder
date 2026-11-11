@@ -98,7 +98,9 @@ router.patch('/gift-cards/products/:productId', ownerActionRateLimit, giftCardCo
 router.get('/gift-cards/cafes/:cafeId/cards', giftCardController.getOwnerGiftCards);
 router.post('/gift-cards/cafes/:cafeId/validate', ownerActionRateLimit, giftCardController.validateCode);
 router.post('/gift-cards/cafes/:cafeId/redeem', ownerActionRateLimit, giftCardController.redeemGiftCard);
+router.post('/gift-cards/cafes/:cafeId/issue-otc', ownerActionRateLimit, giftCardController.issueOverTheCounter);
 router.post('/gift-cards/payments/:paymentId/confirm', ownerActionRateLimit, giftCardController.confirmPaymentAndIssue);
+router.post('/gift-cards/:cardId/cancel', ownerActionRateLimit, giftCardController.cancelPendingCard);
 router.post('/gift-cards/:cardId/suspend', ownerActionRateLimit, giftCardController.suspendCard);
 router.post('/gift-cards/:cardId/reinstate', ownerActionRateLimit, giftCardController.reinstateCard);
 router.get('/gift-cards/cafes/:cafeId/analytics', giftCardController.getOwnerAnalytics);

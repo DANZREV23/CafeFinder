@@ -129,14 +129,58 @@ export interface CafeGiftCard {
     name: string;
     imageUrl?: string | null;
   };
+  productName?: string;
+  paymentStatus?: GiftCardPaymentStatus | null;
+  paymentId?: string | null;
+  paymentMethod?: GiftCardPaymentMethod | null;
+  providerReference?: string | null;
+  paymentProofUrl?: string | null;
+  customerNotes?: string | null;
   transactions?: CafeGiftCardTransaction[];
   payments?: CafeGiftCardPayment[];
   latestPayment?: {
     id: string;
     status: GiftCardPaymentStatus;
-    method: GiftCardPaymentMethod;
+    method?: GiftCardPaymentMethod;
+    paymentMethod?: GiftCardPaymentMethod;
     amount: number;
+    providerReference?: string | null;
+    paymentProofUrl?: string | null;
+    customerNotes?: string | null;
   } | null;
+}
+
+export interface IssueOverTheCounterInput {
+  productId?: string;
+  amount: number;
+  recipientName?: string;
+  recipientEmail?: string;
+  senderName?: string;
+  personalMessage?: string;
+  paymentMethod?: GiftCardPaymentMethod;
+  receiptReference?: string;
+  notes?: string;
+  validityDays?: number;
+  activateImmediately?: boolean;
+}
+
+export interface IssueOverTheCounterResult {
+  cardId: string;
+  code: string;
+  codeHint: string;
+  claimToken?: string;
+  amount: number;
+  currency: string;
+  status: GiftCardStatus;
+  recipientName: string;
+  recipientEmail?: string;
+  senderName: string;
+  cafeName: string;
+  expiresAt?: string | null;
+  paymentId: string;
+  paymentStatus: GiftCardPaymentStatus;
+  receiptReference?: string | null;
+  createdAt: string;
 }
 
 export interface PurchaseGiftCardInput {
@@ -167,14 +211,23 @@ export interface GiftCardValidationResult {
 }
 
 export interface OwnerGiftCardAnalytics {
-  activeCount: number;
-  redeemedCount: number;
-  totalCardsCount: number;
-  grossIssuedValue: number;
-  totalRedeemedValue: number;
-  outstandingLiability: number;
-  expiredUnredeemedValue: number;
-  recentTransactions: Array<{
+  activeCount?: number;
+  redeemedCount?: number;
+  totalCardsCount?: number;
+  grossIssuedValue?: number;
+  totalRedeemedValue?: number;
+  outstandingLiability?: number;
+  expiredUnredeemedValue?: number;
+  totalIssuedCount?: number;
+  totalFaceValueIssued?: number;
+  totalOutstandingBalance?: number;
+  totalRedemptionCount?: number;
+  partiallyRedeemedCount?: number;
+  fullyRedeemedCount?: number;
+  expiredCount?: number;
+  cancelledCount?: number;
+  currency?: string;
+  recentTransactions?: Array<{
     id: string;
     type: GiftCardTransactionType;
     amount: number;

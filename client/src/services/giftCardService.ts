@@ -5,7 +5,9 @@ import {
   PurchaseGiftCardInput, 
   GiftCardValidationResult, 
   OwnerGiftCardAnalytics,
-  GiftCardStatus
+  GiftCardStatus,
+  IssueOverTheCounterInput,
+  IssueOverTheCounterResult
 } from '../types/giftCard';
 
 export const giftCardService = {
@@ -148,8 +150,20 @@ export const giftCardService = {
         total: number;
         page: number;
         totalPages: number;
+        pendingCount?: number;
       };
     }>(`/owner/gift-cards/cafes/${cafeId}/cards${query}`);
+  },
+
+  issueOverTheCounter: async (cafeId: string, payload: IssueOverTheCounterInput) => {
+    return fetchApi<{
+      success: boolean;
+      message: string;
+      data: IssueOverTheCounterResult;
+    }>(`/owner/gift-cards/cafes/${cafeId}/issue-otc`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   validateCode: async (cafeId: string, code: string) => {
@@ -196,6 +210,16 @@ export const giftCardService = {
       {
         method: 'POST',
         body: JSON.stringify({ note }),
+      }
+    );
+  },
+
+  cancelPendingCard: async (cardId: string, reason?: string) => {
+    return fetchApi<{ success: boolean; message: string; data: any }>(
+      `/owner/gift-cards/${cardId}/cancel`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
       }
     );
   },

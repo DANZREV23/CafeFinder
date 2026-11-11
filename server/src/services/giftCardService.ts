@@ -989,7 +989,7 @@ export class GiftCardService {
       } : {}),
     };
 
-    const [cards, total] = await Promise.all([
+    const [cards, total, pendingCount] = await Promise.all([
       prisma.cafeGiftCard.findMany({
         where,
         include: {
@@ -1001,26 +1001,63 @@ export class GiftCardService {
         take: limit,
       }),
       prisma.cafeGiftCard.count({ where }),
+      prisma.cafeGiftCard.count({ where: { cafeId, status: GiftCardStatus.PENDING_PAYMENT } }),
     ]);
 
     return {
-      cards: cards.map(c => ({
-        id: c.id,
-        productName: c.product.name,
-        recipientName: c.recipientName,
-        recipientEmail: c.recipientEmail,
-        senderName: c.senderName,
-        currency: c.currency,
-        originalAmount: Number(c.originalAmount),
-        currentBalance: Number(c.currentBalance),
-        status: c.status,
-        codeHint: c.codeHint,
-        issuedAt: c.issuedAt,
-        expiresAt: c.expiresAt,
-        createdAt: c.createdAt,
-        paymentStatus: c.payments[0]?.status || null,
-        paymentId: c.payments[0]?.id || null,
-      })),
+      cards: cards.map((c) => {
+        const latestP = c.payments[0] || null;
+        return {
+          id: c.id,
+          productId: c.productId,
+          productName: c.product.name,
+          recipientName: c.recipientName,
+          recipientEmail: c.recipientEmail,
+          senderName: c.senderName,
+          personalMessage: c.personalMessage,
+          currency: c.currency,
+          originalAmount: Number(c.originalAmount),
+          currentBalance: Number(c.currentBalance),
+          status: c.status,
+          codeHint: c.codeHint,
+          deliveryMethod: c.deliveryMethod,
+          deliveryStatus: c.deliveryStatus,
+          issuedAt: c.issuedAt,
+          expiresAt: c.expiresAt,
+          createdAt: c.createdAt,
+          paymentStatus: latestP?.status || null,
+          paymentId: latestP?.id || null,
+          paymentMethod: latestP?.paymentMethod || null,
+          providerReference: latestP?.providerReference || null,
+          paymentProofUrl: latestP?.paymentProofUrl || null,
+          customerNotes: latestP?.customerNotes || null,
+          payments: c.payments.map((p) => ({
+            id: p.id,
+            giftCardId: p.giftCardId,
+            amount: Number(p.amount),
+            currency: p.currency,
+            paymentMethod: p.paymentMethod,
+            status: p.status,
+            providerReference: p.providerReference,
+            paymentProofUrl: p.paymentProofUrl,
+            customerNotes: p.customerNotes,
+            confirmedAt: p.confirmedAt ? p.confirmedAt.toISOString() : null,
+            createdAt: p.createdAt.toISOString(),
+          })),
+          latestPayment: latestP ? {
+            id: latestP.id,
+            status: latestP.status,
+            method: latestP.paymentMethod,
+            paymentMethod: latestP.paymentMethod,
+            amount: Number(latestP.amount),
+            providerReference: latestP.providerReference,
+            paymentProofUrl: latestP.paymentProofUrl,
+            customerNotes: latestP.customerNotes,
+            createdAt: latestP.createdAt.toISOString(),
+          } : null,
+        };
+      }),
+      pendingCount,
       pagination: {
         page,
         limit,
@@ -1052,7 +1089,9 @@ export class GiftCardService {
     let totalFaceValueIssued = new Decimal(0);
     let totalOutstandingBalance = new Decimal(0);
     let totalRedeemedValue = new Decimal(0);
+    let expiredUnredeemedValue = new Decimal(0);
     let totalRedemptionCount = 0;
+    let activeCount = 0;
     let partiallyRedeemedCount = 0;
     let fullyRedeemedCount = 0;
     let expiredCount = 0;
@@ -1065,9 +1104,16 @@ export class GiftCardService {
         totalOutstandingBalance = totalOutstandingBalance.plus(card.currentBalance.toString());
       }
 
-      if (card.status === GiftCardStatus.PARTIALLY_REDEEMED) partiallyRedeemedCount++;
+      if (card.status === GiftCardStatus.ACTIVE) activeCount++;
+      if (card.status === GiftCardStatus.PARTIALLY_REDEEMED) {
+        activeCount++;
+        partiallyRedeemedCount++;
+      }
       if (card.status === GiftCardStatus.FULLY_REDEEMED) fullyRedeemedCount++;
-      if (card.status === GiftCardStatus.EXPIRED) expiredCount++;
+      if (card.status === GiftCardStatus.EXPIRED) {
+        expiredCount++;
+        expiredUnredeemedValue = expiredUnredeemedValue.plus(card.currentBalance.toString());
+      }
       if (card.status === GiftCardStatus.CANCELLED) cancelledCount++;
 
       for (const tx of card.transactions) {
@@ -1078,17 +1124,53 @@ export class GiftCardService {
       }
     }
 
+    const recentTransactionsRaw = await prisma.cafeGiftCardTransaction.findMany({
+      where: {
+        giftCard: { cafeId },
+      },
+      include: {
+        giftCard: {
+          select: {
+            codeHint: true,
+            recipientName: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+
+    const recentTransactions = recentTransactionsRaw.map((tx) => ({
+      id: tx.id,
+      type: tx.type,
+      amount: Number(tx.amount),
+      balanceAfter: Number(tx.balanceAfter),
+      description: tx.description || 'Gift card transaction',
+      createdAt: tx.createdAt.toISOString(),
+      giftCard: {
+        codeHint: tx.giftCard.codeHint,
+        recipientName: tx.giftCard.recipientName,
+      },
+    }));
+
     return {
       currency: 'PHP',
       totalIssuedCount,
       totalFaceValueIssued: totalFaceValueIssued.toNumber(),
+      grossIssuedValue: totalFaceValueIssued.toNumber(),
       totalOutstandingBalance: totalOutstandingBalance.toNumber(),
+      outstandingLiability: totalOutstandingBalance.toNumber(),
       totalRedeemedValue: totalRedeemedValue.toNumber(),
+      expiredUnredeemedValue: expiredUnredeemedValue.toNumber(),
+      totalCardsCount: cards.length,
+      activeCount,
+      redeemedCount: fullyRedeemedCount,
       totalRedemptionCount,
       partiallyRedeemedCount,
       fullyRedeemedCount,
       expiredCount,
       cancelledCount,
+      recentTransactions,
     };
   }
 
@@ -1147,6 +1229,239 @@ export class GiftCardService {
         cancelReason: null,
       },
     });
+  }
+
+  async issueOverTheCounter(
+    ownerUserId: string,
+    cafeId: string,
+    input: {
+      productId?: string;
+      amount: number;
+      recipientName?: string;
+      recipientEmail?: string;
+      senderName?: string;
+      personalMessage?: string;
+      paymentMethod?: GiftCardPaymentMethod;
+      receiptReference?: string;
+      notes?: string;
+      validityDays?: number;
+      activateImmediately?: boolean;
+    }
+  ) {
+    const cafe = await prisma.cafe.findUnique({ where: { id: cafeId } });
+    if (!cafe) throw new AppError('Cafe not found', 404);
+
+    const user = await prisma.user.findUnique({ where: { id: ownerUserId } });
+    if (!user) throw new AppError('User not found', 404);
+
+    if (cafe.ownerId !== ownerUserId && user.role !== Role.ADMIN) {
+      throw new AppError('Not authorized to issue cards for this cafe', 403);
+    }
+
+    if (!input.amount || input.amount <= 0) {
+      throw new AppError('Card amount must be greater than zero', 400);
+    }
+
+    // Resolve or create product
+    let product = input.productId 
+      ? await prisma.cafeGiftCardProduct.findUnique({ where: { id: input.productId } })
+      : await prisma.cafeGiftCardProduct.findFirst({ where: { cafeId, status: GiftCardProductStatus.ACTIVE } });
+
+    if (!product) {
+      product = await prisma.cafeGiftCardProduct.create({
+        data: {
+          cafeId,
+          name: 'Over-The-Counter Gift Card',
+          description: 'Official in-store coffee voucher issued directly at the counter register.',
+          isCustomAmount: true,
+          minimumAmount: new Prisma.Decimal(50),
+          maximumAmount: new Prisma.Decimal(10000),
+          validityDays: input.validityDays || 365,
+          status: GiftCardProductStatus.ACTIVE,
+        },
+      });
+    }
+
+    const recipientName = sanitizePlain(input.recipientName?.trim() || 'Walk-in Guest');
+    const hasRealEmail = Boolean(input.recipientEmail?.trim() && input.recipientEmail.includes('@'));
+    const recipientEmail = hasRealEmail 
+      ? input.recipientEmail!.trim().toLowerCase() 
+      : `${cafe.slug || 'counter'}-guest-${Date.now()}@cafefinder.local`;
+    const senderName = sanitizePlain(input.senderName?.trim() || `${cafe.name} Counter`);
+    const personalMessage = input.personalMessage ? sanitizePlain(input.personalMessage) : null;
+    const paymentMethod = input.paymentMethod || GiftCardPaymentMethod.MANUAL_OVER_THE_COUNTER;
+    const shouldActivate = input.activateImmediately !== false;
+
+    let recipientUserId: string | null = null;
+    if (hasRealEmail) {
+      const existingUser = await prisma.user.findUnique({ where: { email: recipientEmail } });
+      if (existingUser) recipientUserId = existingUser.id;
+    }
+
+    const validityDays = input.validityDays || product.validityDays || 365;
+    const expiresAt = new Date(Date.now() + validityDays * 24 * 60 * 60 * 1000);
+
+    const rawCode = generateGiftCardCode();
+    const codeHash = hashGiftCardCode(rawCode);
+    const codeHint = getCodeHint(rawCode);
+    const { token: rawClaimToken, hash: claimTokenHash } = generateClaimToken();
+
+    const targetAmount = input.amount;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const card = await tx.cafeGiftCard.create({
+        data: {
+          productId: product!.id,
+          cafeId,
+          purchaserUserId: ownerUserId,
+          recipientUserId,
+          recipientName,
+          recipientEmail,
+          senderName,
+          personalMessage,
+          currency: product!.currency || 'PHP',
+          originalAmount: new Prisma.Decimal(targetAmount),
+          currentBalance: new Prisma.Decimal(targetAmount),
+          status: shouldActivate ? GiftCardStatus.ACTIVE : GiftCardStatus.PENDING_PAYMENT,
+          codeHash,
+          codeHint,
+          encryptedCode: encryptGiftCardCode(rawCode),
+          claimTokenHash,
+          deliveryMethod: 'COUNTER',
+          deliveryStatus: shouldActivate ? 'DELIVERED' : 'PENDING',
+          deliveredAt: shouldActivate ? new Date() : null,
+          issuedAt: shouldActivate ? new Date() : null,
+          activatedAt: shouldActivate ? new Date() : null,
+          expiresAt,
+        },
+      });
+
+      const payment = await tx.cafeGiftCardPayment.create({
+        data: {
+          giftCardId: card.id,
+          amount: new Prisma.Decimal(targetAmount),
+          currency: product!.currency || 'PHP',
+          paymentMethod,
+          status: shouldActivate ? GiftCardPaymentStatus.PAID : GiftCardPaymentStatus.PENDING,
+          providerReference: input.receiptReference ? sanitizePlain(input.receiptReference) : 'OVER_THE_COUNTER',
+          customerNotes: input.notes ? sanitizePlain(input.notes) : 'Over-the-counter register transaction',
+          confirmedByUserId: shouldActivate ? ownerUserId : null,
+          confirmedAt: shouldActivate ? new Date() : null,
+        },
+      });
+
+      if (shouldActivate) {
+        // Record initial ISSUANCE in Monetary Ledger
+        await tx.cafeGiftCardTransaction.create({
+          data: {
+            giftCardId: card.id,
+            type: GiftCardTransactionType.ISSUANCE,
+            amount: card.originalAmount,
+            balanceAfter: card.originalAmount,
+            currency: card.currency,
+            referenceType: 'OTC_REGISTER_SALE',
+            referenceId: payment.id,
+            description: `Over-the-counter card sale (${card.currency} ${Number(card.originalAmount).toFixed(2)}) via ${paymentMethod}`,
+            notes: input.receiptReference ? `POS Ref: ${input.receiptReference}` : undefined,
+            createdByUserId: ownerUserId,
+          },
+        });
+
+        // Record Analytics Event
+        await tx.cafeAnalyticsEvent.create({
+          data: {
+            cafeId,
+            userId: ownerUserId,
+            eventType: 'GIFT_CARD_PURCHASED',
+          },
+        });
+      }
+
+      return { card, payment };
+    });
+
+    if (hasRealEmail && shouldActivate) {
+      const claimUrl = `${this.baseUrl}/gift-cards/claim?token=${result.card.claimTokenHash}&id=${result.card.id}`;
+      void emailService.queueEmail(
+        EmailTemplate.GIFT_CARD_RECEIVED,
+        recipientEmail,
+        {
+          recipientName,
+          senderName,
+          cafeName: cafe.name,
+          amount: `₱${targetAmount.toFixed(2)}`,
+          personalMessage: personalMessage || undefined,
+          claimUrl,
+          expiryDate: expiresAt.toLocaleDateString('en-PH'),
+        },
+        recipientUserId || undefined
+      ).catch(err => console.warn('[GiftCardService]: OTC email queue notice:', err));
+    }
+
+    return {
+      cardId: result.card.id,
+      code: rawCode,
+      codeHint,
+      claimToken: rawClaimToken,
+      amount: targetAmount,
+      currency: result.card.currency,
+      status: result.card.status,
+      recipientName,
+      recipientEmail: hasRealEmail ? recipientEmail : undefined,
+      senderName,
+      cafeName: cafe.name,
+      expiresAt: result.card.expiresAt,
+      paymentId: result.payment.id,
+      paymentStatus: result.payment.status,
+      receiptReference: input.receiptReference || null,
+      createdAt: result.card.createdAt,
+    };
+  }
+
+  async cancelPendingCard(ownerUserId: string, cardId: string, reason?: string) {
+    const card = await prisma.cafeGiftCard.findUnique({
+      where: { id: cardId },
+      include: { cafe: true, payments: true },
+    });
+    if (!card) throw new AppError('Gift card not found', 404);
+
+    const user = await prisma.user.findUnique({ where: { id: ownerUserId } });
+    if (!user) throw new AppError('User not found', 404);
+
+    if (card.cafe.ownerId !== ownerUserId && user.role !== Role.ADMIN) {
+      throw new AppError('Not authorized to cancel cards for this cafe', 403);
+    }
+
+    if (card.status === GiftCardStatus.FULLY_REDEEMED) {
+      throw new AppError('Cannot cancel a fully redeemed gift card', 400);
+    }
+
+    const cancelReason = reason ? sanitizePlain(reason) : 'Payment rejected or cancelled by cafe management';
+
+    await prisma.$transaction(async (tx) => {
+      await tx.cafeGiftCard.update({
+        where: { id: cardId },
+        data: {
+          status: GiftCardStatus.CANCELLED,
+          cancelledAt: new Date(),
+          cancelReason,
+        },
+      });
+
+      for (const p of card.payments) {
+        if (p.status === GiftCardPaymentStatus.PENDING) {
+          await tx.cafeGiftCardPayment.update({
+            where: { id: p.id },
+            data: {
+              status: GiftCardPaymentStatus.CANCELLED,
+              failureReason: cancelReason,
+            },
+          });
+        }
+      }
+    });
+
+    return { success: true, cardId, status: GiftCardStatus.CANCELLED };
   }
 
   // ==========================================================================

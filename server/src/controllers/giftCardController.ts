@@ -320,6 +320,69 @@ export class GiftCardController {
     }
   }
 
+  async issueOverTheCounter(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user?.id) throw new AppError('Authentication required', 401);
+      const { cafeId } = req.params;
+      const { 
+        productId, 
+        amount, 
+        recipientName, 
+        recipientEmail, 
+        senderName, 
+        personalMessage, 
+        paymentMethod, 
+        receiptReference, 
+        notes, 
+        validityDays,
+        activateImmediately 
+      } = req.body;
+
+      if (!amount || Number(amount) <= 0) {
+        throw new AppError('Valid gift card amount is required', 400);
+      }
+
+      const card = await giftCardService.issueOverTheCounter(req.user.id, cafeId, {
+        productId,
+        amount: Number(amount),
+        recipientName,
+        recipientEmail,
+        senderName,
+        personalMessage,
+        paymentMethod,
+        receiptReference,
+        notes,
+        validityDays: validityDays ? Number(validityDays) : undefined,
+        activateImmediately: activateImmediately !== false,
+      });
+
+      res.status(201).json({
+        success: true,
+        message: 'Over-the-counter gift card issued successfully',
+        data: card,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async cancelPendingCard(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user?.id) throw new AppError('Authentication required', 401);
+      const { cardId } = req.params;
+      const { reason } = req.body;
+
+      const result = await giftCardService.cancelPendingCard(req.user.id, cardId, reason);
+      res.status(200).json({
+        success: true,
+        message: 'Gift card has been cancelled',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   // ==========================================================================
   // Platform Administrator Audits & Maintenance
   // ==========================================================================

@@ -308,34 +308,36 @@ export default function OwnerCafeEventsPage() {
             <span className="text-brand-charcoal font-medium">Events & Specials</span>
           </div>
 
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="min-w-0 flex-1">
               <h1 className="text-3xl font-serif font-bold text-brand-charcoal">Events, Specials & Promos</h1>
-              <p className="text-brand-muted mt-1">Manage public happenings, cupping dates, seasonal drinks, and cafe promotions for {cafeName}</p>
+              <p className="text-brand-muted mt-1 text-sm md:text-base">
+                Manage public happenings, cupping dates, seasonal drinks, and cafe promotions for {cafeName}
+              </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" asChild>
-                <Link to={`/owner/cafes/${id}`}>
-                  <ChevronLeft className="h-4 w-4 mr-2" />
-                  Back to Details
+            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 self-start sm:self-center">
+              <Button variant="outline" asChild className="h-10">
+                <Link to={`/owner/cafes/${id}`} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                  <ChevronLeft className="h-4 w-4" />
+                  <span>Back to Details</span>
                 </Link>
               </Button>
               {activeTab === 'events' && (
-                <Button onClick={() => setShowEventModal(true)} className="flex items-center gap-2">
+                <Button onClick={() => setShowEventModal(true)} className="h-10 inline-flex items-center justify-center gap-2 whitespace-nowrap">
                   <Plus className="w-4 h-4" />
-                  New Event
+                  <span>New Event</span>
                 </Button>
               )}
               {activeTab === 'specials' && (
-                <Button onClick={() => setShowSpecialModal(true)} className="flex items-center gap-2">
+                <Button onClick={() => setShowSpecialModal(true)} className="h-10 inline-flex items-center justify-center gap-2 whitespace-nowrap">
                   <Plus className="w-4 h-4" />
-                  New Special
+                  <span>New Special</span>
                 </Button>
               )}
               {activeTab === 'announcements' && (
-                <Button onClick={() => setShowAnnouncementModal(true)} className="flex items-center gap-2">
+                <Button onClick={() => setShowAnnouncementModal(true)} className="h-10 inline-flex items-center justify-center gap-2 whitespace-nowrap">
                   <Plus className="w-4 h-4" />
-                  New Announcement
+                  <span>New Announcement</span>
                 </Button>
               )}
             </div>
@@ -343,10 +345,10 @@ export default function OwnerCafeEventsPage() {
         </div>
 
         {/* Tab Controls */}
-        <div className="flex border-b border-brand-border gap-6 mb-8">
+        <div className="flex border-b border-brand-border gap-6 mb-8 overflow-x-auto">
           <button
             onClick={() => setActiveTab('events')}
-            className={`pb-3 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors ${
+            className={`pb-3 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap ${
               activeTab === 'events'
                 ? 'border-brand-coffee text-brand-coffee font-semibold'
                 : 'border-transparent text-brand-muted hover:text-brand-charcoal'
@@ -357,7 +359,7 @@ export default function OwnerCafeEventsPage() {
           </button>
           <button
             onClick={() => setActiveTab('specials')}
-            className={`pb-3 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors ${
+            className={`pb-3 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap ${
               activeTab === 'specials'
                 ? 'border-brand-coffee text-brand-coffee font-semibold'
                 : 'border-transparent text-brand-muted hover:text-brand-charcoal'
@@ -368,7 +370,7 @@ export default function OwnerCafeEventsPage() {
           </button>
           <button
             onClick={() => setActiveTab('announcements')}
-            className={`pb-3 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors ${
+            className={`pb-3 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap ${
               activeTab === 'announcements'
                 ? 'border-brand-coffee text-brand-coffee font-semibold'
                 : 'border-transparent text-brand-muted hover:text-brand-charcoal'
@@ -450,9 +452,9 @@ export default function OwnerCafeEventsPage() {
               <p className="text-sm text-brand-muted mt-1 mb-4">
                 Host a coffee cupping, brewing workshop, or acoustic evening to attract coffee lovers.
               </p>
-              <Button onClick={() => setShowEventModal(true)}>
-                <Plus className="w-4 h-4 mr-2" />
-                Create First Event
+              <Button onClick={() => setShowEventModal(true)} className="inline-flex items-center justify-center gap-2">
+                <Plus className="w-4 h-4" />
+                <span>Create First Event</span>
               </Button>
             </div>
           )
@@ -521,9 +523,9 @@ export default function OwnerCafeEventsPage() {
               <p className="text-sm text-brand-muted mt-1 mb-4">
                 Attract regulars with seasonal cascara cold brews, pastry combos, or afternoon happy hours.
               </p>
-              <Button onClick={() => setShowSpecialModal(true)}>
-                <Plus className="w-4 h-4 mr-2" />
-                Create First Special
+              <Button onClick={() => setShowSpecialModal(true)} className="inline-flex items-center justify-center gap-2">
+                <Plus className="w-4 h-4" />
+                <span>Create First Special</span>
               </Button>
             </div>
           )
@@ -583,9 +585,9 @@ export default function OwnerCafeEventsPage() {
               <p className="text-sm text-brand-muted mt-1 mb-4">
                 Announcements keep coffee enthusiasts informed about holidays, renovations, and new origin beans.
               </p>
-              <Button onClick={() => setShowAnnouncementModal(true)}>
-                <Plus className="w-4 h-4 mr-2" />
-                Create Announcement
+              <Button onClick={() => setShowAnnouncementModal(true)} className="inline-flex items-center justify-center gap-2">
+                <Plus className="w-4 h-4" />
+                <span>Create Announcement</span>
               </Button>
             </div>
           )
