@@ -1,17 +1,19 @@
 import * as React from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, Coffee, Search, User, LogOut, LayoutDashboard, Settings, Heart, ShieldCheck, ClipboardList, PlusCircle, BarChart3, BookOpen, Info, Award, Gift } from "lucide-react";
+import { Menu, X, Coffee, Search, User, LogOut, LayoutDashboard, Settings, Heart, ShieldCheck, ClipboardList, PlusCircle, BarChart3, BookOpen, Info, Award, Gift, ShoppingBag, Package } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { PageContainer } from "./PageContainer";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCart } from "@/contexts/CartContext";
 import { PWAInstallButton } from "../pwa/PWAInstallButton";
 import { useI18n } from "@/i18n";
 
 const navLinks = [
   { labelPath: "nav.home", href: "/" },
   { labelPath: "nav.explore", href: "/explore" },
+  { labelPath: "nav.shop", href: "/shop" },
   { labelPath: "nav.events", href: "/events" },
   { labelPath: "nav.rewards", href: "/rewards" },
   { labelPath: "nav.giftCards", href: "/gift-cards" },
@@ -30,6 +32,7 @@ import {
 
 export function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
+  const { totalItems } = useCart();
   const { t } = useI18n();
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
   const [isScrolled, setIsScrolled] = React.useState(false);
@@ -92,6 +95,18 @@ export function Navbar() {
 
             {/* Right Actions */}
             <div className="flex items-center gap-2 md:gap-4">
+              <Link
+                to="/cart"
+                className="relative p-2 text-brand-charcoal hover:text-brand-coffee transition-colors"
+                aria-label="Shopping Cart"
+              >
+                <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+                {totalItems > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-coffee text-white text-[10px] font-bold flex items-center justify-center">
+                    {totalItems > 99 ? '99+' : totalItems}
+                  </span>
+                )}
+              </Link>
               <button 
                 className="p-2 text-brand-muted hover:text-brand-coffee transition-colors lg:hidden"
                 aria-label={t("common.search")}
@@ -163,6 +178,12 @@ export function Navbar() {
                           My Gift Cards
                         </Link>
                       </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link to="/dashboard/orders" className="flex w-full items-center gap-2">
+                          <Package size={16} className="text-brand-muted" aria-hidden="true" />
+                          My Store Orders
+                        </Link>
+                      </DropdownMenuItem>
                       {(user?.role === "OWNER" || user?.role === "ADMIN") && (
                         <DropdownMenuItem asChild>
                           <Link to="/owner/loyalty" className="flex w-full items-center gap-2">
@@ -176,6 +197,14 @@ export function Navbar() {
                           <Link to="/owner/gift-cards" className="flex w-full items-center gap-2">
                             <Gift size={16} className="text-brand-muted" aria-hidden="true" />
                             Gift Cards POS
+                          </Link>
+                        </DropdownMenuItem>
+                      )}
+                      {(user?.role === "OWNER" || user?.role === "ADMIN") && (
+                        <DropdownMenuItem asChild>
+                          <Link to="/owner/store" className="flex w-full items-center gap-2">
+                            <ShoppingBag size={16} className="text-brand-muted" aria-hidden="true" />
+                            Cafe Store &amp; Orders
                           </Link>
                         </DropdownMenuItem>
                       )}
@@ -289,6 +318,16 @@ export function Navbar() {
                       <Gift size={20} className="text-brand-coffee" aria-hidden="true" />
                       My Gift Cards
                     </Link>
+                    <Link to="/dashboard/orders" className="text-lg font-medium text-brand-charcoal flex items-center gap-2">
+                      <Package size={20} className="text-brand-coffee" aria-hidden="true" />
+                      My Store Orders
+                    </Link>
+                    {(user?.role === "OWNER" || user?.role === "ADMIN") && (
+                      <Link to="/owner/store" className="text-lg font-medium text-brand-charcoal flex items-center gap-2">
+                        <ShoppingBag size={20} className="text-brand-coffee" aria-hidden="true" />
+                        Cafe Store &amp; Orders
+                      </Link>
+                    )}
                     {user?.role === "ADMIN" && (
                       <Link to="/admin" className="text-lg font-medium text-brand-charcoal flex items-center gap-2">
                         <ShieldCheck size={20} className="text-brand-coffee" aria-hidden="true" />

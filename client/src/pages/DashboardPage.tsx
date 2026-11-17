@@ -8,7 +8,7 @@ import { CafeListSection } from '@/components/dashboard/CafeListSection';
 import { getDashboardData, DashboardData } from '@/services/dashboardService';
 import { useAuth } from '@/contexts/AuthContext';
 import { Navigate, Link } from 'react-router-dom';
-import { Loader2, Settings, User, FolderHeart, ChevronRight } from 'lucide-react';
+import { Loader2, Settings, User, FolderHeart, ChevronRight, Package } from 'lucide-react';
 
 const DashboardPage: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
@@ -57,7 +57,14 @@ const DashboardPage: React.FC = () => {
               <h1 className="text-3xl font-bold text-stone-900 font-serif">Welcome back, {user.name}!</h1>
               <p className="text-stone-500 mt-1">Here's what's happening with your cafe discoveries.</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Link 
+                to="/dashboard/orders" 
+                className="flex items-center gap-2 px-4 py-2 bg-stone-100 text-stone-700 rounded-lg hover:bg-stone-200 transition-colors text-sm font-medium"
+              >
+                <Package className="w-4 h-4 text-brand-coffee" />
+                <span>My Store Orders</span>
+              </Link>
               <Link 
                 to="/profile" 
                 className="flex items-center gap-2 px-4 py-2 bg-stone-100 text-stone-700 rounded-lg hover:bg-stone-200 transition-colors text-sm font-medium"

@@ -141,19 +141,19 @@ export const GiftCardPurchaseModal: React.FC<GiftCardPurchaseModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
       <div 
-        className="relative w-full max-w-xl bg-white dark:bg-stone-900 rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 overflow-hidden my-8"
+        className={`relative w-full ${step === 'FORM' ? 'max-w-4xl' : 'max-w-xl'} bg-white dark:bg-stone-900 rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 overflow-hidden my-4 sm:my-6 transition-all`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="relative px-6 py-5 border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/60 flex items-center justify-between">
+        <div className="relative px-5 sm:px-6 py-4 border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/60 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold shrink-0">
               <Gift className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-stone-900 dark:text-white">
+              <h3 className="text-base font-bold text-stone-900 dark:text-white">
                 {step === 'FORM' ? 'Send a Digital Cafe Gift Card' : 'Order Placed — Payment Instructions'}
               </h3>
               <p className="text-xs text-stone-500 dark:text-stone-400">
@@ -163,298 +163,351 @@ export const GiftCardPurchaseModal: React.FC<GiftCardPurchaseModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+            className="p-1.5 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-6">
+        <div className="p-5 sm:p-6">
           {error && (
-            <div className="mb-4 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 flex items-start gap-3 text-red-700 dark:text-red-300 text-sm">
-              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+            <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 flex items-start gap-2.5 text-red-700 dark:text-red-300 text-xs font-medium">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {step === 'FORM' ? (
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Product Summary Banner */}
-              <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 flex items-center justify-between">
-                <div>
-                  <h4 className="font-semibold text-stone-900 dark:text-white text-sm">
-                    {product.name}
-                  </h4>
-                  <p className="text-xs text-stone-500 dark:text-stone-400 line-clamp-1">
-                    {product.description || 'Valid on all handcrafted beverages and bakery goods.'}
-                  </p>
-                  {product.validityDays && (
-                    <div className="flex items-center gap-1.5 mt-1.5 text-xs text-amber-700 dark:text-amber-400">
-                      <Calendar className="w-3.5 h-3.5" />
-                      <span>Valid for {product.validityDays} days after activation</span>
+            <form onSubmit={handleSubmit}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 lg:gap-6 items-start">
+                {/* LEFT COLUMN: Card Info, Amount & Recipient */}
+                <div className="space-y-4">
+                  {/* Product Summary Banner */}
+                  <div className="p-3.5 rounded-xl bg-amber-500/5 border border-amber-500/20 flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-bold text-stone-900 dark:text-white text-xs truncate">
+                        {product.name}
+                      </h4>
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400 line-clamp-1 mt-0.5">
+                        {product.description || 'Valid on all handcrafted beverages and bakery goods.'}
+                      </p>
+                      {product.validityDays && (
+                        <div className="flex items-center gap-1 mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                          <Calendar className="w-3 h-3" />
+                          <span>Valid for {product.validityDays} days after activation</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-[10px] uppercase font-bold text-stone-500 dark:text-stone-400">Card Value</div>
+                      <div className="text-base font-black text-amber-600 dark:text-amber-400">
+                        ₱{amount.toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Amount Selection (if Custom Amount) */}
+                  {product.isCustomAmount && (
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300">
+                          Card Value (PHP)
+                        </label>
+                        <span className="text-[10px] text-stone-500">
+                          ₱{minAmt.toLocaleString()} – ₱{maxAmt.toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="flex gap-2">
+                        <div className="relative flex-1">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 font-bold text-xs">
+                            ₱
+                          </span>
+                          <input
+                            type="number"
+                            min={minAmt}
+                            max={maxAmt}
+                            step="50"
+                            value={amount}
+                            onChange={(e) => setAmount(Number(e.target.value))}
+                            className="w-full pl-7 pr-3 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white font-bold text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                            required
+                          />
+                        </div>
+                        {/* Quick preset buttons */}
+                        <div className="flex gap-1 shrink-0">
+                          {[250, 500, 1000, 1500].filter(v => v >= minAmt && v <= maxAmt).map((val) => (
+                            <button
+                              key={val}
+                              type="button"
+                              onClick={() => setAmount(val)}
+                              className={`px-2 py-1 text-xs rounded-lg border font-bold transition ${
+                                amount === val
+                                  ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                                  : 'border-stone-200 dark:border-stone-700 hover:border-amber-500 text-stone-700 dark:text-stone-300'
+                              }`}
+                            >
+                              ₱{val}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   )}
-                </div>
-                <div className="text-right">
-                  <div className="text-xs text-stone-500 dark:text-stone-400">Card Value</div>
-                  <div className="text-lg font-bold text-amber-600 dark:text-amber-400">
-                    ₱{amount.toLocaleString()}
-                  </div>
-                </div>
-              </div>
 
-              {/* Amount Selection */}
-              {product.isCustomAmount ? (
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
-                    Custom Card Value (PHP)
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-500 font-bold">
-                      ₱
-                    </span>
+                  {/* Delivery option */}
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
+                      Who is this card for?
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDeliveryType('GIFT')}
+                        className={`p-2 rounded-xl border text-left transition flex items-center gap-2.5 ${
+                          deliveryType === 'GIFT'
+                            ? 'border-amber-500 bg-amber-500/10 text-amber-900 dark:text-amber-200 shadow-xs'
+                            : 'border-stone-200 dark:border-stone-700 hover:border-stone-300 text-stone-700 dark:text-stone-300'
+                        }`}
+                      >
+                        <Gift className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <div>
+                          <div className="text-xs font-bold leading-tight">Gift for someone else</div>
+                          <div className="text-[10px] text-stone-500 dark:text-stone-400">Sent via email</div>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeliveryType('SELF')}
+                        className={`p-2 rounded-xl border text-left transition flex items-center gap-2.5 ${
+                          deliveryType === 'SELF'
+                            ? 'border-amber-500 bg-amber-500/10 text-amber-900 dark:text-amber-200 shadow-xs'
+                            : 'border-stone-200 dark:border-stone-700 hover:border-stone-300 text-stone-700 dark:text-stone-300'
+                        }`}
+                      >
+                        <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <div>
+                          <div className="text-xs font-bold leading-tight">Keep for myself</div>
+                          <div className="text-[10px] text-stone-500 dark:text-stone-400">Added to my wallet</div>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Sender & Recipient Information */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs font-bold text-stone-700 dark:text-stone-300 mb-1">
+                        Your Name (Sender)
+                      </label>
+                      <input
+                        type="text"
+                        value={senderName}
+                        onChange={(e) => setSenderName(e.target.value)}
+                        placeholder="e.g. Maria Santos"
+                        className="w-full px-3 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-stone-700 dark:text-stone-300 mb-1">
+                        Recipient Name
+                      </label>
+                      <input
+                        type="text"
+                        value={recipientName}
+                        onChange={(e) => setRecipientName(e.target.value)}
+                        placeholder="e.g. Juan dela Cruz"
+                        className="w-full px-3 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-stone-700 dark:text-stone-300 mb-1">
+                      Recipient Email (Where to send the digital card)
+                    </label>
                     <input
-                      type="number"
-                      min={minAmt}
-                      max={maxAmt}
-                      step="50"
-                      value={amount}
-                      onChange={(e) => setAmount(Number(e.target.value))}
-                      className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                      type="email"
+                      value={recipientEmail}
+                      onChange={(e) => setRecipientEmail(e.target.value)}
+                      placeholder="recipient@example.com"
+                      className="w-full px-3 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none"
                       required
                     />
                   </div>
-                  <div className="flex justify-between items-center mt-1.5 text-xs text-stone-500">
-                    <span>Min: ₱{minAmt.toLocaleString()}</span>
-                    <span>Max: ₱{maxAmt.toLocaleString()}</span>
-                  </div>
-                  {/* Preset quick buttons */}
-                  <div className="flex gap-2 mt-2">
-                    {[250, 500, 1000, 1500].filter(v => v >= minAmt && v <= maxAmt).map((val) => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setAmount(val)}
-                        className={`px-3 py-1 text-xs rounded-lg border font-medium transition ${
-                          amount === val
-                            ? 'bg-amber-600 text-white border-amber-600'
-                            : 'border-stone-200 dark:border-stone-700 hover:border-amber-500 text-stone-700 dark:text-stone-300'
+
+                  {deliveryType === 'GIFT' && (
+                    <div>
+                      <label className="block text-xs font-bold text-stone-700 dark:text-stone-300 mb-1">
+                        Personal Greeting / Message (Optional)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={personalMessage}
+                        onChange={(e) => setPersonalMessage(e.target.value)}
+                        placeholder="Enjoy your coffee on me! Happy birthday!"
+                        className="w-full px-3 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none resize-none"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* RIGHT COLUMN: Payment Option & Checkout Confirmation */}
+                <div className="space-y-3.5 bg-stone-50/70 dark:bg-stone-800/40 p-4 rounded-xl border border-stone-200 dark:border-stone-800">
+                  {/* Payment Method Selection */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-800 dark:text-stone-200">
+                        Select Payment Option
+                      </label>
+                      <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                        Direct to cafe
+                      </span>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label
+                        className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition ${
+                          paymentMethod === 'GCASH_QR_MANUAL'
+                            ? 'border-amber-500 bg-amber-500/10 shadow-xs'
+                            : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800/60 hover:border-stone-300 dark:hover:border-stone-600'
                         }`}
                       >
-                        ₱{val}
-                      </button>
-                    ))}
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="radio"
+                            name="paymentMethod"
+                            value="GCASH_QR_MANUAL"
+                            checked={paymentMethod === 'GCASH_QR_MANUAL'}
+                            onChange={() => setPaymentMethod('GCASH_QR_MANUAL')}
+                            className="text-amber-600 focus:ring-amber-500"
+                          />
+                          <QrCode className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                          <div>
+                            <div className="text-xs font-bold text-stone-900 dark:text-white leading-tight">
+                              GCash QR / Mobile Wallet
+                            </div>
+                            <div className="text-[10px] text-stone-500 dark:text-stone-400">
+                              Scan or send to cafe's merchant number
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                          Popular
+                        </span>
+                      </label>
+
+                      <label
+                        className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition ${
+                          paymentMethod === 'BANK_TRANSFER_VERIFIED'
+                            ? 'border-amber-500 bg-amber-500/10 shadow-xs'
+                            : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800/60 hover:border-stone-300 dark:hover:border-stone-600'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="radio"
+                            name="paymentMethod"
+                            value="BANK_TRANSFER_VERIFIED"
+                            checked={paymentMethod === 'BANK_TRANSFER_VERIFIED'}
+                            onChange={() => setPaymentMethod('BANK_TRANSFER_VERIFIED')}
+                            className="text-amber-600 focus:ring-amber-500"
+                          />
+                          <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <div>
+                            <div className="text-xs font-bold text-stone-900 dark:text-white leading-tight">
+                              Bank Transfer (BDO / BPI / UB)
+                            </div>
+                            <div className="text-[10px] text-stone-500 dark:text-stone-400">
+                              Online bank deposit with reference
+                            </div>
+                          </div>
+                        </div>
+                      </label>
+
+                      <label
+                        className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition ${
+                          paymentMethod === 'MANUAL_OVER_THE_COUNTER'
+                            ? 'border-amber-500 bg-amber-500/10 shadow-xs'
+                            : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800/60 hover:border-stone-300 dark:hover:border-stone-600'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="radio"
+                            name="paymentMethod"
+                            value="MANUAL_OVER_THE_COUNTER"
+                            checked={paymentMethod === 'MANUAL_OVER_THE_COUNTER'}
+                            onChange={() => setPaymentMethod('MANUAL_OVER_THE_COUNTER')}
+                            className="text-amber-600 focus:ring-amber-500"
+                          />
+                          <CreditCard className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                          <div>
+                            <div className="text-xs font-bold text-stone-900 dark:text-white leading-tight">
+                              In-Store Counter Payment (Cash)
+                            </div>
+                            <div className="text-[10px] text-stone-500 dark:text-stone-400">
+                              Pay at barista register to activate
+                            </div>
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Order Summary Box */}
+                  <div className="p-3 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700/80 space-y-1.5 text-xs">
+                    <div className="flex justify-between items-center text-stone-600 dark:text-stone-400 text-[11px]">
+                      <span>Selected Item:</span>
+                      <span className="font-semibold text-stone-900 dark:text-white truncate max-w-[180px]">
+                        {product.name}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center text-stone-600 dark:text-stone-400 text-[11px]">
+                      <span>Delivery Method:</span>
+                      <span className="font-semibold text-stone-900 dark:text-white">
+                        {deliveryType === 'GIFT' ? 'Email Gift Card' : 'Save to My Wallet'}
+                      </span>
+                    </div>
+                    <div className="pt-2 mt-1 border-t border-stone-100 dark:border-stone-700 flex justify-between items-baseline">
+                      <span className="font-bold text-stone-800 dark:text-stone-200 text-xs">Total Due:</span>
+                      <span className="text-lg font-black text-amber-600 dark:text-amber-400">
+                        ₱{amount.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Security Notice */}
+                  <div className="p-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-[11px] text-stone-600 dark:text-stone-400 flex items-start gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Safe & Audited:</strong> Generated safely in pending state and activated upon verification.
+                    </span>
+                  </div>
+
+                  {/* Submit Button */}
+                  <div className="pt-1">
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-extrabold text-xs shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50"
+                    >
+                      {submitting ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Creating Order...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Proceed to Payment (₱{amount.toLocaleString()})</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
-              ) : null}
-
-              {/* Delivery option */}
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
-                  Who is this card for?
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryType('GIFT')}
-                    className={`p-3 rounded-xl border text-left transition flex items-center gap-3 ${
-                      deliveryType === 'GIFT'
-                        ? 'border-amber-500 bg-amber-500/5 text-amber-900 dark:text-amber-200'
-                        : 'border-stone-200 dark:border-stone-700 hover:border-stone-300 text-stone-700 dark:text-stone-300'
-                    }`}
-                  >
-                    <Gift className="w-5 h-5 text-amber-500 shrink-0" />
-                    <div>
-                      <div className="text-xs font-bold">Gift for someone else</div>
-                      <div className="text-[11px] text-stone-500 dark:text-stone-400">Sent via email</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryType('SELF')}
-                    className={`p-3 rounded-xl border text-left transition flex items-center gap-3 ${
-                      deliveryType === 'SELF'
-                        ? 'border-amber-500 bg-amber-500/5 text-amber-900 dark:text-amber-200'
-                        : 'border-stone-200 dark:border-stone-700 hover:border-stone-300 text-stone-700 dark:text-stone-300'
-                    }`}
-                  >
-                    <Sparkles className="w-5 h-5 text-amber-500 shrink-0" />
-                    <div>
-                      <div className="text-xs font-bold">Keep for myself</div>
-                      <div className="text-[11px] text-stone-500 dark:text-stone-400">Added to my wallet</div>
-                    </div>
-                  </button>
-                </div>
-              </div>
-
-              {/* Sender & Recipient Information */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
-                    Your Name (Sender)
-                  </label>
-                  <input
-                    type="text"
-                    value={senderName}
-                    onChange={(e) => setSenderName(e.target.value)}
-                    placeholder="e.g. Maria Santos"
-                    className="w-full px-3.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
-                    Recipient Name
-                  </label>
-                  <input
-                    type="text"
-                    value={recipientName}
-                    onChange={(e) => setRecipientName(e.target.value)}
-                    placeholder="e.g. Juan dela Cruz"
-                    className="w-full px-3.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
-                  Recipient Email (Where to send the digital card)
-                </label>
-                <input
-                  type="email"
-                  value={recipientEmail}
-                  onChange={(e) => setRecipientEmail(e.target.value)}
-                  placeholder="recipient@example.com"
-                  className="w-full px-3.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
-                  required
-                />
-              </div>
-
-              {deliveryType === 'GIFT' && (
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
-                    Personal Greeting / Message (Optional)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={personalMessage}
-                    onChange={(e) => setPersonalMessage(e.target.value)}
-                    placeholder="Enjoy your coffee on me! Happy birthday!"
-                    className="w-full px-3.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none resize-none"
-                  />
-                </div>
-              )}
-
-              {/* Payment Method Selection */}
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
-                  Select Payment Option
-                </label>
-                <div className="space-y-2">
-                  <label
-                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition ${
-                      paymentMethod === 'GCASH_QR_MANUAL'
-                        ? 'border-amber-500 bg-amber-500/5'
-                        : 'border-stone-200 dark:border-stone-700 hover:border-stone-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="GCASH_QR_MANUAL"
-                        checked={paymentMethod === 'GCASH_QR_MANUAL'}
-                        onChange={() => setPaymentMethod('GCASH_QR_MANUAL')}
-                        className="text-amber-600 focus:ring-amber-500"
-                      />
-                      <QrCode className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                      <div>
-                        <div className="text-xs font-bold text-stone-900 dark:text-white">GCash QR / Mobile Wallet</div>
-                        <div className="text-[11px] text-stone-500 dark:text-stone-400">Scan or send to cafe's merchant number</div>
-                      </div>
-                    </div>
-                    <span className="text-xs font-semibold text-stone-500">Popular</span>
-                  </label>
-
-                  <label
-                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition ${
-                      paymentMethod === 'BANK_TRANSFER_VERIFIED'
-                        ? 'border-amber-500 bg-amber-500/5'
-                        : 'border-stone-200 dark:border-stone-700 hover:border-stone-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="BANK_TRANSFER_VERIFIED"
-                        checked={paymentMethod === 'BANK_TRANSFER_VERIFIED'}
-                        onChange={() => setPaymentMethod('BANK_TRANSFER_VERIFIED')}
-                        className="text-amber-600 focus:ring-amber-500"
-                      />
-                      <Building2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                      <div>
-                        <div className="text-xs font-bold text-stone-900 dark:text-white">Bank Transfer (BDO / BPI / UnionBank)</div>
-                        <div className="text-[11px] text-stone-500 dark:text-stone-400">Online bank deposit with verified reference</div>
-                      </div>
-                    </div>
-                  </label>
-
-                  <label
-                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition ${
-                      paymentMethod === 'MANUAL_OVER_THE_COUNTER'
-                        ? 'border-amber-500 bg-amber-500/5'
-                        : 'border-stone-200 dark:border-stone-700 hover:border-stone-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="MANUAL_OVER_THE_COUNTER"
-                        checked={paymentMethod === 'MANUAL_OVER_THE_COUNTER'}
-                        onChange={() => setPaymentMethod('MANUAL_OVER_THE_COUNTER')}
-                        className="text-amber-600 focus:ring-amber-500"
-                      />
-                      <CreditCard className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                      <div>
-                        <div className="text-xs font-bold text-stone-900 dark:text-white">In-Store Counter Payment (Cash)</div>
-                        <div className="text-[11px] text-stone-500 dark:text-stone-400">Pay directly at the barista counter to activate</div>
-                      </div>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              {/* Security & Verification Notice */}
-              <div className="p-3 rounded-xl bg-stone-100 dark:bg-stone-800/60 text-xs text-stone-600 dark:text-stone-400 flex items-start gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                <span>
-                  <strong>Safe & Audited:</strong> To prevent fraud, gift cards are securely generated in a pending state and activated as soon as cafe management verifies payment receipt.
-                </span>
-              </div>
-
-              {/* Submit Button */}
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Creating Gift Card Order...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Proceed to Payment (₱{amount.toLocaleString()})</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
               </div>
             </form>
           ) : (

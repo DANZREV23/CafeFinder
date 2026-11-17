@@ -28,6 +28,7 @@ export interface CafeSubmission {
   instagram: string | null;
   facebook: string | null;
   priceRange: number | null;
+  acceptedPayments?: string[];
   status: CafeSubmissionStatus;
   rejectionReason: string | null;
   createdAt: string;
@@ -60,6 +61,7 @@ export interface CreateSubmissionData {
   instagram?: string;
   facebook?: string;
   priceRange?: number;
+  acceptedPayments?: string[];
   amenityIds?: string[];
 }
 

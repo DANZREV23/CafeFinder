@@ -14,6 +14,10 @@ export class SchedulerService {
           await this.cleanupService.cleanupExpiredSessions();
           await this.cleanupService.cleanupOldActivityLogs();
           await this.cleanupService.cleanupStaleEmailJobs();
+          try {
+            const { storeService } = await import('./storeService.js');
+            await storeService.expireStalePendingOrders(48);
+          } catch (_) {}
           return { processedCount: 1, successCount: 1, failureCount: 0 };
         });
       } catch (err) {

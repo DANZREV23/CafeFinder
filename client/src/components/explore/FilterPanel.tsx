@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n";
 import { Checkbox } from "../ui/Checkbox";
 import { Label } from "../ui/Label";
 import { Input } from "../ui/Input";
+import { CAFE_PAYMENT_MODES } from "@/utils/paymentModes";
 
 interface FilterPanelProps {
   filters: {
@@ -14,6 +15,7 @@ interface FilterPanelProps {
     trending?: boolean;
     verified?: boolean;
     amenities?: string[];
+    paymentModes?: string[];
   };
   onFilterChange: (key: string, value: any) => void;
   onClearAll: () => void;
@@ -53,6 +55,16 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
       onFilterChange("amenities", current.filter(s => s !== slug));
     } else {
       onFilterChange("amenities", [...current, slug]);
+    }
+  };
+
+  const handlePaymentModeToggle = (modeKey: string) => {
+    const current = filters.paymentModes || [];
+    if (current.includes(modeKey)) {
+      const next = current.filter(m => m !== modeKey);
+      onFilterChange("paymentModes", next.length > 0 ? next : undefined);
+    } else {
+      onFilterChange("paymentModes", [...current, modeKey]);
     }
   };
 
@@ -206,6 +218,40 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
             ))}
           </div>
         )}
+      </div>
+
+      {/* Accepted Payment Modes Filter */}
+      <div className="space-y-3">
+        <Label className="uppercase tracking-wider">
+          Payment Accepted
+        </Label>
+        <div className="space-y-2.5" role="group" aria-label="Payment Mode Filters">
+          {CAFE_PAYMENT_MODES.map((mode) => {
+            const isChecked = (filters.paymentModes || []).includes(mode.key);
+            return (
+              <div
+                key={mode.key}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-all ${
+                  isChecked
+                    ? "bg-brand-coffee/5 border-brand-coffee"
+                    : "bg-white border-brand-border hover:border-brand-coffee/30"
+                }`}
+              >
+                <Checkbox
+                  id={`payment-${mode.key}`}
+                  checked={isChecked}
+                  onCheckedChange={() => handlePaymentModeToggle(mode.key)}
+                />
+                <Label
+                  htmlFor={`payment-${mode.key}`}
+                  className="text-xs font-bold text-brand-charcoal cursor-pointer flex-1"
+                >
+                  {mode.label}
+                </Label>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -559,7 +559,7 @@ export default function OwnerGiftCardsPage() {
             <div>
               <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
                 <Gift className="w-4 h-4" />
-                <span>Stage 44 • Management Portal</span>
+                <span>Management Portal</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-white mt-1">
                 Gift Cards & Digital Vouchers

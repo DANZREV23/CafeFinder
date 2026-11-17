@@ -347,6 +347,12 @@ model User {
   receivedGiftCards              CafeGiftCard[]            @relation("ReceivedGiftCards")
   processedGiftCardTransactions  CafeGiftCardTransaction[] @relation("ProcessedGiftCardTransactions")
   confirmedGiftCardPayments      CafeGiftCardPayment[]     @relation("ConfirmedGiftCardPayments")
+  cart                           CafeCart?                 @relation("UserCart")
+  orders                         CafeOrder[]               @relation("CustomerOrders")
+  processedStoreOrders           CafeOrder[]               @relation("ProcessedStoreOrders")
+  inventoryAdjustments           CafeInventoryTransaction[] @relation("UserInventoryAdjustments")
+  orderStatusChanges             CafeOrderStatusHistory[]  @relation("UserOrderStatusChanges")
+  confirmedOrderPayments         CafeOrderPayment[]        @relation("ConfirmedOrderPayments")
 
   @@map("users")
 }
@@ -388,10 +394,12 @@ model Cafe {
   instagram        String?    @db.Text
   facebook         String?    @db.Text
   priceRange       Int?       @default(1)
+  acceptedPayments String[]   @default(["ALL_EWALLETS", "ALL_CARDS", "OVER_THE_COUNTER"])
   status           CafeStatus @default(DRAFT)
   verified         Boolean    @default(false)
   featured         Boolean    @default(false)
   trending         Boolean    @default(false)
+  isOpen247        Boolean    @default(false)
   ratingAverage    Decimal    @default(0) @db.Decimal(3, 2)
   reviewCount      Int        @default(0)
   ownerId          String?
@@ -421,6 +429,13 @@ model Cafe {
   loyaltyProgram  CafeLoyaltyProgram?
   giftCardProducts CafeGiftCardProduct[]
   giftCards        CafeGiftCard[]
+  products         CafeProduct[]
+  productCategories CafeProductCategory[]
+  orders           CafeOrder[]
+  storeSettings    CafeStoreSettings?
+  inventoryTransactions CafeInventoryTransaction[]
+  sandboxPaymentConfigs CafeSandboxPaymentConfig[]
+  sandboxPayments       CafeSandboxPayment[]
 
   @@index([status])
   @@index([city])
@@ -431,6 +446,7 @@ model Cafe {
   @@index([ownerId])
   @@index([priceRange])
   @@index([verified])
+  @@index([isOpen247])
   @@map("cafes")
 }
 
@@ -454,6 +470,8 @@ model CafeSubmission {
   instagram               String?              @db.Text
   facebook                String?              @db.Text
   priceRange              Int?                 @default(1)
+  acceptedPayments        String[]             @default(["ALL_EWALLETS", "ALL_CARDS", "OVER_THE_COUNTER"])
+  isOpen247               Boolean              @default(false)
   status                  CafeSubmissionStatus @default(PENDING)
   rejectionReason         String?              @db.Text
   createdAt               DateTime             @default(now())
@@ -984,6 +1002,8 @@ enum CafeAnalyticsEventType {
   REWARD_REDEEMED
   GIFT_CARD_PURCHASED
   GIFT_CARD_REDEEMED
+  PRODUCT_VIEW
+  PRODUCT_ORDERED
 }
 
 model CafeAnalyticsEvent {
@@ -1742,5 +1762,443 @@ model CafeGiftCardPayment {
   @@index([paymentMethod])
   @@index([providerReference])
   @@map("cafe_gift_card_payments")
+}
+
+// ============================================================================
+// STAGE 45: CAFE MERCHANDISE, ONLINE STORE, CART & PRODUCT ORDERING
+// ============================================================================
+
+enum ProductStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+  OUT_OF_STOCK
+}
+
+enum InventoryTransactionType {
+  STOCK_RECEIVED
+  ORDER_RESERVED
+  ORDER_RELEASED
+  ORDER_FULFILLED
+  MANUAL_ADJUSTMENT
+  RETURNED
+  DAMAGED
+}
+
+enum CafeOrderStatus {
+  PENDING_PAYMENT
+  PAYMENT_CONFIRMED
+  PROCESSING
+  READY_FOR_PICKUP
+  READY_TO_SHIP
+  SHIPPED
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+  FAILED
+}
+
+enum OrderPaymentStatus {
+  PENDING
+  PROCESSING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+enum OrderPaymentMethod {
+  GCASH_QR_MANUAL
+  BANK_TRANSFER_VERIFIED
+  MANUAL_OVER_THE_COUNTER
+  GIFT_CARD
+  PROVIDER_CHECKOUT
+}
+
+enum FulfillmentMethod {
+  CAFE_PICKUP
+  LOCAL_DELIVERY
+  SHIPPING
+}
+
+model CafeProductCategory {
+  id          String        @id @default(cuid())
+  cafeId      String?
+  name        String        @db.VarChar(100)
+  slug        String        @db.VarChar(100)
+  description String?       @db.Text
+  sortOrder   Int           @default(0)
+  active      Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  cafe        Cafe?         @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  products    CafeProduct[]
+
+  @@unique([cafeId, slug])
+  @@index([cafeId])
+  @@index([active])
+  @@index([sortOrder])
+  @@map("cafe_product_categories")
+}
+
+model CafeProduct {
+  id                 String                     @id @default(cuid())
+  cafeId             String
+  categoryId         String?
+  name               String                     @db.VarChar(150)
+  slug               String                     @db.VarChar(180)
+  shortDescription   String?                    @db.Text
+  description        String?                    @db.Text
+  sku                String?                    @db.VarChar(60)
+  price              Decimal                    @db.Decimal(12, 2)
+  compareAtPrice     Decimal?                   @db.Decimal(12, 2)
+  currency           String                     @default("PHP") @db.VarChar(3)
+  status             ProductStatus              @default(DRAFT)
+  featured           Boolean                    @default(false)
+  weightGrams        Int?
+  dimensions         String?                    @db.VarChar(80)
+  requiresShipping   Boolean                    @default(true)
+  availableForPickup Boolean                    @default(true)
+  trackInventory     Boolean                    @default(true)
+  stockQuantity      Int                        @default(0)
+  reservedQuantity   Int                        @default(0)
+  lowStockThreshold  Int                        @default(5)
+  coverImageUrl      String?                    @db.Text
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+
+  cafe               Cafe                       @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  category           CafeProductCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  variants           CafeProductVariant[]
+  images             CafeProductImage[]
+  inventoryTxs       CafeInventoryTransaction[]
+  cartItems          CafeCartItem[]
+  orderItems         CafeOrderItem[]
+
+  @@unique([cafeId, slug])
+  @@index([cafeId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([featured])
+  @@index([price])
+  @@index([createdAt])
+  @@map("cafe_products")
+}
+
+model CafeProductVariant {
+  id               String                     @id @default(cuid())
+  productId        String
+  name             String                     @db.VarChar(100)
+  sku              String?                    @db.VarChar(60)
+  price            Decimal                    @db.Decimal(12, 2)
+  compareAtPrice   Decimal?                   @db.Decimal(12, 2)
+  stockQuantity    Int                        @default(0)
+  reservedQuantity Int                        @default(0)
+  attributes       Json?
+  active           Boolean                    @default(true)
+  sortOrder        Int                        @default(0)
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  product          CafeProduct                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  inventoryTxs     CafeInventoryTransaction[]
+  cartItems        CafeCartItem[]
+  orderItems       CafeOrderItem[]
+
+  @@index([productId])
+  @@index([active])
+  @@map("cafe_product_variants")
+}
+
+model CafeProductImage {
+  id        String      @id @default(cuid())
+  productId String
+  url       String      @db.Text
+  altText   String?     @db.VarChar(150)
+  isCover   Boolean     @default(false)
+  sortOrder Int         @default(0)
+  createdAt DateTime    @default(now())
+
+  product   CafeProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([sortOrder])
+  @@map("cafe_product_images")
+}
+
+model CafeInventoryTransaction {
+  id              String                   @id @default(cuid())
+  cafeId          String
+  productId       String
+  variantId       String?
+  type            InventoryTransactionType
+  quantity        Int
+  quantityBefore  Int
+  quantityAfter   Int
+  referenceType   String?                  @db.VarChar(50)
+  referenceId     String?                  @db.VarChar(100)
+  reason          String?                  @db.Text
+  createdByUserId String?
+  createdAt       DateTime                 @default(now())
+
+  cafe            Cafe                     @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  product         CafeProduct              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant         CafeProductVariant?      @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  createdByUser   User?                    @relation("UserInventoryAdjustments", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([cafeId])
+  @@index([productId])
+  @@index([variantId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("cafe_inventory_transactions")
+}
+
+model CafeStoreSettings {
+  id                      String    @id @default(cuid())
+  cafeId                  String    @unique
+  storeEnabled            Boolean   @default(true)
+  allowPickup             Boolean   @default(true)
+  pickupInstructions      String?   @db.Text
+  pickupEstimatedTime     String?   @db.VarChar(100)
+  allowShipping           Boolean   @default(false)
+  shippingFee             Decimal   @default(0) @db.Decimal(12, 2)
+  freeShippingThreshold   Decimal?  @db.Decimal(12, 2)
+  shippingEstimatedDays   String?   @db.VarChar(100)
+  allowLocalDelivery      Boolean   @default(false)
+  localDeliveryFee        Decimal   @default(0) @db.Decimal(12, 2)
+  localDeliveryCoverage   String?   @db.Text
+  paymentInstructionsGcash String?  @db.Text
+  paymentInstructionsBank String?   @db.Text
+  gcashNumber             String?   @db.VarChar(50)
+  bankAccountDetails      String?   @db.Text
+  minimumOrderAmount      Decimal?  @db.Decimal(12, 2)
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  cafe                    Cafe      @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+
+  @@map("cafe_store_settings")
+}
+
+model CafeCart {
+  id         String         @id @default(cuid())
+  userId     String?        @unique
+  sessionKey String?        @unique @db.VarChar(100)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  user       User?          @relation("UserCart", fields: [userId], references: [id], onDelete: Cascade)
+  items      CafeCartItem[]
+
+  @@index([userId])
+  @@index([sessionKey])
+  @@map("cafe_carts")
+}
+
+model CafeCartItem {
+  id         String              @id @default(cuid())
+  cartId     String
+  productId  String
+  variantId  String?
+  quantity   Int                 @default(1)
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  cart       CafeCart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product    CafeProduct         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant    CafeProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@unique([cartId, productId, variantId])
+  @@index([cartId])
+  @@index([productId])
+  @@map("cafe_cart_items")
+}
+
+model CafeOrder {
+  id                 String                   @id @default(cuid())
+  orderNumber        String                   @unique @db.VarChar(32)
+  cafeId             String
+  userId             String?
+  status             CafeOrderStatus          @default(PENDING_PAYMENT)
+  paymentStatus      OrderPaymentStatus       @default(PENDING)
+  paymentMethod      OrderPaymentMethod       @default(GCASH_QR_MANUAL)
+  fulfillmentMethod  FulfillmentMethod        @default(CAFE_PICKUP)
+  subtotal           Decimal                  @db.Decimal(12, 2)
+  shippingFee        Decimal                  @default(0) @db.Decimal(12, 2)
+  discountAmount     Decimal                  @default(0) @db.Decimal(12, 2)
+  totalAmount        Decimal                  @db.Decimal(12, 2)
+  currency           String                   @default("PHP") @db.VarChar(3)
+  customerName       String                   @db.VarChar(100)
+  customerEmail      String                   @db.VarChar(191)
+  customerPhone      String?                  @db.VarChar(50)
+  shippingAddress    String?                  @db.Text
+  shippingCity       String?                  @db.VarChar(100)
+  shippingPostalCode String?                  @db.VarChar(20)
+  pickupPreference   String?                  @db.VarChar(100)
+  trackingNumber     String?                  @db.VarChar(100)
+  carrierName        String?                  @db.VarChar(100)
+  customerNote       String?                  @db.Text
+  ownerNotes         String?                  @db.Text
+  cancelReason       String?                  @db.Text
+  idempotencyKey     String?                  @unique @db.VarChar(128)
+  paidAt             DateTime?
+  processedAt        DateTime?
+  readyAt            DateTime?
+  shippedAt          DateTime?
+  completedAt        DateTime?
+  cancelledAt        DateTime?
+  processedByUserId  String?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  cafe               Cafe                     @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  user               User?                    @relation("CustomerOrders", fields: [userId], references: [id], onDelete: SetNull)
+  processedBy        User?                    @relation("ProcessedStoreOrders", fields: [processedByUserId], references: [id], onDelete: SetNull)
+  items              CafeOrderItem[]
+  statusHistory      CafeOrderStatusHistory[]
+  payments           CafeOrderPayment[]
+
+  @@index([cafeId])
+  @@index([userId])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([fulfillmentMethod])
+  @@index([createdAt])
+  @@index([orderNumber])
+  @@map("cafe_orders")
+}
+
+model CafeOrderItem {
+  id           String              @id @default(cuid())
+  orderId      String
+  productId    String
+  variantId    String?
+  productName  String              @db.VarChar(150)
+  productSku   String?             @db.VarChar(60)
+  variantName  String?             @db.VarChar(100)
+  quantity     Int
+  unitPrice    Decimal             @db.Decimal(12, 2)
+  lineTotal    Decimal             @db.Decimal(12, 2)
+  currency     String              @default("PHP") @db.VarChar(3)
+  createdAt    DateTime            @default(now())
+
+  order        CafeOrder           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product      CafeProduct         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant      CafeProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("cafe_order_items")
+}
+
+model CafeOrderStatusHistory {
+  id              String           @id @default(cuid())
+  orderId         String
+  fromStatus      CafeOrderStatus?
+  toStatus        CafeOrderStatus
+  notes           String?          @db.Text
+  changedByUserId String?
+  createdAt       DateTime         @default(now())
+
+  order           CafeOrder        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedByUser   User?            @relation("UserOrderStatusChanges", fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([createdAt])
+  @@map("cafe_order_status_history")
+}
+
+model CafeOrderPayment {
+  id                String             @id @default(cuid())
+  orderId           String
+  amount            Decimal            @db.Decimal(12, 2)
+  currency          String             @default("PHP") @db.VarChar(3)
+  paymentMethod     OrderPaymentMethod @default(GCASH_QR_MANUAL)
+  status            OrderPaymentStatus @default(PENDING)
+  providerReference String?            @db.VarChar(100)
+  paymentProofUrl   String?            @db.Text
+  giftCardId        String?
+  idempotencyKey    String?            @unique @db.VarChar(128)
+  customerNotes     String?            @db.Text
+  confirmedByUserId String?
+  confirmedAt       DateTime?
+  failureReason     String?            @db.Text
+  refundedAmount    Decimal?           @db.Decimal(12, 2)
+  refundReason      String?            @db.Text
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  order             CafeOrder          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  confirmedByUser   User?              @relation("ConfirmedOrderPayments", fields: [confirmedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([status])
+  @@index([paymentMethod])
+  @@index([providerReference])
+  @@map("cafe_order_payments")
+}
+
+model CafeSandboxPaymentConfig {
+  id                      String   @id @default(cuid())
+  cafeId                  String
+  method                  String   @db.VarChar(40)
+  enabled                 Boolean  @default(true)
+  providerName            String   @db.VarChar(120)
+  merchantId              String   @db.VarChar(120)
+  publicKey               String   @db.VarChar(255)
+  secretKey               String   @db.VarChar(255)
+  accountLabel            String   @db.VarChar(150)
+  accountNumber           String   @db.VarChar(150)
+  webhookSecret           String?  @db.VarChar(255)
+  callbackUrl             String?  @db.Text
+  instructions            String?  @db.Text
+  autoApproveTestPayments Boolean  @default(false)
+  updatedByUserId         String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  cafe                    Cafe     @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  sandboxPayments         CafeSandboxPayment[]
+
+  @@unique([cafeId, method])
+  @@index([cafeId])
+  @@index([method])
+  @@map("cafe_sandbox_payment_configs")
+}
+
+model CafeSandboxPayment {
+  id                String                    @id @default(cuid())
+  cafeId            String
+  configId          String?
+  method            String                    @db.VarChar(40)
+  referenceCode     String                    @unique @db.VarChar(64)
+  checkoutToken     String                    @db.VarChar(120)
+  qrOrAuthPayload   String?                   @db.Text
+  amount            Decimal                   @db.Decimal(12, 2)
+  currency          String                    @default("PHP") @db.VarChar(3)
+  status            String                    @default("PENDING") @db.VarChar(20)
+  customerName      String?                   @db.VarChar(120)
+  customerEmail     String?                   @db.VarChar(191)
+  description       String?                   @db.Text
+  failureReason     String?                   @db.Text
+  simulatedByUserId String?
+  paidAt            DateTime?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  cafe              Cafe                      @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  config            CafeSandboxPaymentConfig? @relation(fields: [configId], references: [id], onDelete: SetNull)
+
+  @@index([cafeId])
+  @@index([configId])
+  @@index([method])
+  @@index([status])
+  @@index([createdAt])
+  @@map("cafe_sandbox_payments")
 }
 

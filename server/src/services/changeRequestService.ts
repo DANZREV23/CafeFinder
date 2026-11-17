@@ -2,6 +2,7 @@ import { CafeChangeRequestStatus, CafeChangeRequestType, Prisma } from '@prisma/
 import { prisma } from '../config/database.js';
 import { ActivityLogService } from './activityLogService.js';
 import { emailService } from './email/email.service.js';
+import { normalizeAcceptedPayments } from '../utils/paymentModes.js';
 
 const fail = (message: string, status = 400) => Object.assign(new Error(message), { status });
 
@@ -90,6 +91,12 @@ export class ChangeRequestService {
       const data: Prisma.CafeUpdateInput = {};
       if (request.type === CafeChangeRequestType.BUSINESS_INFO) {
         for (const field of ['shortDescription', 'description', 'phone', 'email', 'website', 'instagram', 'facebook', 'priceRange']) if (payload[field] !== undefined) (data as any)[field] = payload[field];
+        if (payload.isOpen247 !== undefined) {
+          data.isOpen247 = Boolean(payload.isOpen247);
+        }
+        if (payload.acceptedPayments !== undefined) {
+          data.acceptedPayments = normalizeAcceptedPayments(payload.acceptedPayments, false);
+        }
       } else if (request.type === CafeChangeRequestType.LOCATION) {
         for (const field of ['address', 'city', 'state', 'country', 'postalCode', 'latitude', 'longitude']) if (payload[field] !== undefined) (data as any)[field] = payload[field];
       } else throw fail('This change request type is not supported for automatic approval', 422);

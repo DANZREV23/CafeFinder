@@ -60,7 +60,8 @@ export function Footer() {
               <li><Link to="/about" className="text-sm text-brand-muted hover:text-brand-coffee transition-colors">About Us</Link></li>
               <li><Link to="/explore?filter=specialty" className="text-sm text-brand-muted hover:text-brand-coffee transition-colors">Specialty Coffee</Link></li>
               <li><Link to="/lists" className="text-sm text-brand-muted hover:text-brand-coffee transition-colors">Curated Lists</Link></li>
-              <li><Link to="/gift-cards" className="text-sm text-brand-muted hover:text-brand-coffee transition-colors">Gift Cards & Vouchers</Link></li>
+              <li><Link to="/shop" className="text-sm text-brand-muted hover:text-brand-coffee transition-colors">Merch &amp; Beans Store</Link></li>
+              <li><Link to="/gift-cards" className="text-sm text-brand-muted hover:text-brand-coffee transition-colors">Gift Cards &amp; Vouchers</Link></li>
             </ul>
           </nav>
 
@@ -70,8 +71,9 @@ export function Footer() {
             <ul className="space-y-4">
               <li><Link to="/owner" className="text-sm text-brand-muted hover:text-brand-coffee transition-colors">{t("nav.ownerPortal")}</Link></li>
               <li><Link to="/submit-cafe" className="text-sm text-brand-muted hover:text-brand-coffee transition-colors">{t("nav.submitCafe")}</Link></li>
+              <li><Link to="/owner/store" className="text-sm text-brand-muted hover:text-brand-coffee transition-colors">Store &amp; Merch Orders</Link></li>
               <li><Link to="/owner/gift-cards" className="text-sm text-brand-muted hover:text-brand-coffee transition-colors">Gift Cards POS</Link></li>
-              <li><Link to="/owner/dashboard" className="text-sm text-brand-muted hover:text-brand-coffee transition-colors">Owner Dashboard</Link></li>
+              <li><Link to="/owner" className="text-sm text-brand-muted hover:text-brand-coffee transition-colors">Owner Dashboard</Link></li>
             </ul>
           </nav>
 

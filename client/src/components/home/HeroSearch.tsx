@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, MapPin, Coffee, ArrowRight, Wifi, BookOpen, Trees, Dog, Zap, VolumeX, Cookie } from 'lucide-react';
+import { Search, MapPin, Coffee, ArrowRight, Wifi, BookOpen, Trees, Dog, Zap, VolumeX, Cookie, Car } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Button } from '../ui/Button';
 import { SearchInput } from '../ui/SearchInput';
 
-const categories = [
+const categories: Array<{ label: string; icon: React.ComponentType<{ size?: number }>; color: string; path?: string }> = [
   { label: 'Best Coffee', icon: Coffee, color: 'bg-orange-50 text-orange-600' },
   { label: 'Study Cafes', icon: BookOpen, color: 'bg-blue-50 text-blue-600' },
   { label: 'Fast Wi-Fi', icon: Wifi, color: 'bg-emerald-50 text-emerald-600' },
@@ -14,6 +14,7 @@ const categories = [
   { label: 'Power Outlets', icon: Zap, color: 'bg-yellow-50 text-yellow-600' },
   { label: 'Quiet Spots', icon: VolumeX, color: 'bg-indigo-50 text-indigo-600' },
   { label: 'Pastries', icon: Cookie, color: 'bg-pink-50 text-pink-600' },
+  { label: 'Parking', icon: Car, color: 'bg-sky-50 text-sky-600', path: '/explore?amenities=parking' },
 ];
 
 export const HeroSearch: React.FC = () => {
@@ -98,13 +99,14 @@ export const HeroSearch: React.FC = () => {
             {categories.map((cat, index) => (
               <motion.button
                 key={cat.label}
+                type="button"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.4 + index * 0.03 }}
                 whileHover={{ y: -2, scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                onClick={() => navigate(`/explore?search=${cat.label}`)}
-                className="flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-brand-border/50 hover:border-brand-coffee/30 hover:shadow-md transition-all group"
+                onClick={() => navigate(cat.path || `/explore?search=${cat.label}`)}
+                className="flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-brand-border/50 hover:border-brand-coffee/30 hover:shadow-md transition-all group cursor-pointer"
               >
                 <div className={`w-6 h-6 ${cat.color} rounded-full flex items-center justify-center`}>
                   <cat.icon size={12} />

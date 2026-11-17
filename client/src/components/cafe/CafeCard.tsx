@@ -8,6 +8,7 @@ import { CafeRating } from "./CafeRating";
 import { CafeLocation } from "./CafeLocation";
 import { CafePrice } from "./CafePrice";
 import { CafeAmenities } from "./CafeAmenities";
+import { CafePaymentModes } from "./CafePaymentModes";
 import { Cafe } from "@/types";
 import { FavoriteButton } from "./FavoriteButton";
 import { Sparkles, FolderPlus } from "lucide-react";
@@ -129,6 +130,7 @@ export const CafeCard: React.FC<CafeCardProps> = ({ cafe, className, isFeatured 
 
         <div className="mt-auto pt-4 border-t border-brand-border flex flex-col gap-3">
           <CafeAmenities amenities={cafe.amenities?.map(a => a.amenity) || []} max={2} />
+          <CafePaymentModes modes={cafe.acceptedPayments} variant="compact" />
           
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5" aria-live="polite">

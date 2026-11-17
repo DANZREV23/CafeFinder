@@ -19,14 +19,20 @@ import {
   User,
   UserPlus,
   UserMinus,
-  X
+  X,
+  Wallet,
+  CreditCard,
+  Banknote,
+  FlaskConical
 } from 'lucide-react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { adminService } from '../../services/adminService';
 import { Cafe, PaginatedResponse } from '../../types';
 import { AdminStatusBadge } from '../../components/admin/AdminStatusBadge';
+import { AdminCafeSandboxPaymentPanel } from '../../components/admin/AdminCafeSandboxPaymentPanel';
 import { clsx } from 'clsx';
 import { toast } from 'react-hot-toast';
+import { CAFE_PAYMENT_MODES, CafePaymentModeKey, DEFAULT_CAFE_PAYMENT_MODES } from '../../utils/paymentModes';
 
 export const AdminCafesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -35,6 +41,10 @@ export const AdminCafesPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [ownerModal, setOwnerModal] = useState<{ isOpen: boolean; cafe: Cafe | null }>({
+    isOpen: false,
+    cafe: null
+  });
+  const [sandboxModal, setSandboxModal] = useState<{ isOpen: boolean; cafe: Cafe | null }>({
     isOpen: false,
     cafe: null
   });
@@ -135,6 +145,27 @@ export const AdminCafesPage: React.FC = () => {
       }
     } catch (err: any) {
       toast.error(err.message || 'Action failed');
+    }
+  };
+
+  const handleTogglePaymentMode = async (cafe: Cafe, modeKey: CafePaymentModeKey) => {
+    const currentModes = Array.isArray(cafe.acceptedPayments) ? cafe.acceptedPayments : DEFAULT_CAFE_PAYMENT_MODES;
+    const isEnabled = currentModes.includes(modeKey);
+    const nextModes = isEnabled
+      ? currentModes.filter((m) => m !== modeKey)
+      : CAFE_PAYMENT_MODES.map((m) => m.key).filter((k) => k === modeKey || currentModes.includes(k));
+
+    setCafes(prev => prev.map(c => c.id === cafe.id ? { ...c, acceptedPayments: nextModes } : c));
+    try {
+      const res = await adminService.updateCafePaymentModes(cafe.id, nextModes);
+      if (res.success && res.data) {
+        setCafes(prev => prev.map(c => c.id === cafe.id ? { ...c, acceptedPayments: res.data.acceptedPayments } : c));
+      }
+      const modeLabel = CAFE_PAYMENT_MODES.find((m) => m.key === modeKey)?.label || modeKey;
+      toast.success(`${modeLabel} ${isEnabled ? 'disabled' : 'enabled'} for ${cafe.name}`);
+    } catch (err: any) {
+      setCafes(prev => prev.map(c => c.id === cafe.id ? { ...c, acceptedPayments: currentModes } : c));
+      toast.error(err.message || 'Failed to update payment modes');
     }
   };
 
@@ -261,9 +292,39 @@ export const AdminCafesPage: React.FC = () => {
                              </div>
                            )}
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 space-y-1.5">
                           <p className="font-bold text-stone-900 truncate max-w-[180px]">{cafe.name}</p>
                           <p className="text-[10px] font-bold text-stone-400 uppercase tracking-tight">{cafe.slug}</p>
+                          <div className="flex flex-wrap items-center gap-1" aria-label="Toggle accepted payment modes">
+                            {CAFE_PAYMENT_MODES.map((mode) => {
+                              const currentModes = Array.isArray(cafe.acceptedPayments) ? cafe.acceptedPayments : DEFAULT_CAFE_PAYMENT_MODES;
+                              const isEnabled = currentModes.includes(mode.key);
+                              const Icon =
+                                mode.key === 'ALL_EWALLETS'
+                                  ? Wallet
+                                  : mode.key === 'ALL_CARDS'
+                                  ? CreditCard
+                                  : Banknote;
+                              return (
+                                <button
+                                  key={mode.key}
+                                  type="button"
+                                  onClick={() => handleTogglePaymentMode(cafe, mode.key)}
+                                  title={`${isEnabled ? 'Disable' : 'Enable'} ${mode.label}`}
+                                  aria-pressed={isEnabled}
+                                  className={clsx(
+                                    "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-all cursor-pointer",
+                                    isEnabled
+                                      ? "border-brand-border/80 bg-brand-cream/70 text-brand-charcoal hover:border-amber-500"
+                                      : "border-stone-200 bg-stone-50 text-stone-400 line-through hover:border-stone-300 hover:text-stone-600"
+                                  )}
+                                >
+                                  <Icon className={clsx("h-3 w-3 shrink-0", isEnabled ? "text-brand-coffee" : "text-stone-300")} />
+                                  <span>{mode.shortLabel}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
                       </div>
                     </td>
@@ -343,6 +404,14 @@ export const AdminCafesPage: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 text-right">
                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSandboxModal({ isOpen: true, cafe })}
+                            className="p-2 text-amber-700 hover:bg-amber-50 rounded-lg transition-all cursor-pointer"
+                            title="Sandbox Payments"
+                          >
+                            <FlaskConical className="w-4 h-4" />
+                          </button>
                           <Link 
                             to={`/cafes/${cafe.slug}`} 
                             target="_blank"
@@ -506,6 +575,48 @@ export const AdminCafesPage: React.FC = () => {
                   )}
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sandbox Payments Modal */}
+      {sandboxModal.isOpen && sandboxModal.cafe && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="p-5 border-b border-stone-200 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                  <FlaskConical className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-stone-900">
+                    Sandbox Payments — {sandboxModal.cafe.name}
+                  </h3>
+                  <p className="text-xs text-stone-500">
+                    Setup sandbox payment credentials and generate test payments for each enabled method.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSandboxModal({ isOpen: false, cafe: null })}
+                className="p-2 text-stone-400 hover:text-stone-600 hover:bg-stone-100 rounded-lg transition-all cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto">
+              <AdminCafeSandboxPaymentPanel
+                cafeId={sandboxModal.cafe.id}
+                onPaymentModesUpdated={(updatedCafeId, updatedModes) => {
+                  setCafes((prev) =>
+                    prev.map((c) =>
+                      c.id === updatedCafeId ? { ...c, acceptedPayments: updatedModes } : c
+                    )
+                  );
+                }}
+              />
             </div>
           </div>
         </div>

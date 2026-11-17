@@ -3,6 +3,7 @@ import { prisma } from '../config/database.js';
 import { SubmissionRepository } from '../repositories/submissionRepository.js';
 import { CreateSubmissionDto, UpdateSubmissionDto, SubmissionResponseDto } from '../dtos/submissionDto.js';
 import { sanitizePlain } from '../utils/sanitization.js';
+import { DEFAULT_CAFE_PAYMENT_MODES, normalizeAcceptedPayments } from '../utils/paymentModes.js';
 
 export class SubmissionService {
   private repository: SubmissionRepository;
@@ -32,6 +33,8 @@ export class SubmissionService {
       instagram: submission.instagram,
       facebook: submission.facebook,
       priceRange: submission.priceRange,
+      acceptedPayments: Array.isArray(submission.acceptedPayments) ? submission.acceptedPayments : DEFAULT_CAFE_PAYMENT_MODES,
+      isOpen247: Boolean(submission.isOpen247),
       status: submission.status,
       rejectionReason: submission.rejectionReason,
       createdAt: submission.createdAt,
@@ -77,6 +80,10 @@ export class SubmissionService {
       instagram: data.instagram,
       facebook: data.facebook,
       priceRange: data.priceRange as any,
+      acceptedPayments: data.acceptedPayments !== undefined
+        ? normalizeAcceptedPayments(data.acceptedPayments, false)
+        : [...DEFAULT_CAFE_PAYMENT_MODES],
+      isOpen247: Boolean(data.isOpen247),
       status: CafeSubmissionStatus.PENDING,
     };
 
@@ -137,6 +144,8 @@ export class SubmissionService {
     if (data.instagram !== undefined) updateData.instagram = data.instagram;
     if (data.facebook !== undefined) updateData.facebook = data.facebook;
     if (data.priceRange !== undefined) updateData.priceRange = data.priceRange as any;
+    if (data.acceptedPayments !== undefined) updateData.acceptedPayments = normalizeAcceptedPayments(data.acceptedPayments, false);
+    if (data.isOpen247 !== undefined) updateData.isOpen247 = Boolean(data.isOpen247);
 
     const updated = await this.repository.update(id, updateData);
     return this.mapToDto(updated);

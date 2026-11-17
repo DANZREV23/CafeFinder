@@ -47,10 +47,22 @@ export class OwnerController {
     }
   };
 
+  updatePaymentModes = async (req: AuthRequest, res: Response) => {
+    try {
+      const isAdmin = req.user?.role === 'ADMIN';
+      const acceptedPayments = req.body?.acceptedPayments ?? req.body;
+      const updated = await this.ownerService.updatePaymentModes(req.params.id, req.user!.id, isAdmin, acceptedPayments);
+      res.json({ success: true, data: updated });
+    } catch (err: any) {
+      res.status(err.status || 400).json({ success: false, error: { message: err.message } });
+    }
+  };
+
   updateHours = async (req: AuthRequest, res: Response) => {
     try {
       const isAdmin = req.user?.role === 'ADMIN';
-      const updated = await this.ownerService.updateHours(req.params.id, req.user!.id, isAdmin, req.body.hours || req.body);
+      const isOpen247 = typeof req.body?.isOpen247 === 'boolean' ? req.body.isOpen247 : undefined;
+      const updated = await this.ownerService.updateHours(req.params.id, req.user!.id, isAdmin, req.body.hours || req.body, isOpen247);
       res.json({ success: true, data: updated });
     } catch (err: any) {
       res.status(err.status || 400).json({ success: false, error: { message: err.message } });

@@ -142,6 +142,13 @@ export const adminService = {
     });
   },
 
+  async updateCafePaymentModes(id: string, acceptedPayments: string[]): Promise<ApiResponse<Cafe>> {
+    return fetchApi<ApiResponse<Cafe>>(`/admin/cafes/${id}/payment-modes`, {
+      method: 'PATCH',
+      body: JSON.stringify({ acceptedPayments })
+    });
+  },
+
   async updateCafeOwner(id: string, ownerId: string | null): Promise<ApiResponse<Cafe>> {
     return fetchApi<ApiResponse<Cafe>>(`/admin/cafes/${id}/owner`, {
       method: 'PATCH',
@@ -344,5 +351,206 @@ export const adminService = {
       method: 'PATCH',
       body: JSON.stringify({ visibility })
     });
-  }
+  },
+
+  // Sandbox Payments per Enabled Cafe Payment Method
+  async getSandboxOverview(params?: {
+    search?: string;
+    city?: string;
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<ApiResponse<AdminSandboxOverviewData>> {
+    const query = new URLSearchParams();
+    if (params?.search) query.append('search', params.search);
+    if (params?.city) query.append('city', params.city);
+    if (params?.status) query.append('status', params.status);
+    if (params?.page) query.append('page', params.page.toString());
+    if (params?.limit) query.append('limit', params.limit.toString());
+    const qs = query.toString();
+    return fetchApi<ApiResponse<AdminSandboxOverviewData>>(
+      `/admin/sandbox-payments${qs ? `?${qs}` : ''}`
+    );
+  },
+
+  async getCafeSandboxPayments(cafeId: string): Promise<ApiResponse<CafeSandboxOverviewData>> {
+    return fetchApi<ApiResponse<CafeSandboxOverviewData>>(`/admin/cafes/${cafeId}/sandbox-payments`);
+  },
+
+  async saveCafeSandboxConfig(
+    cafeId: string,
+    method: string,
+    payload: Partial<SandboxPaymentConfig>
+  ): Promise<ApiResponse<SandboxPaymentConfig>> {
+    return fetchApi<ApiResponse<SandboxPaymentConfig>>(
+      `/admin/cafes/${cafeId}/sandbox-payments/configs/${encodeURIComponent(method)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async generateCafeSandboxConfigs(
+    cafeId: string,
+    method?: string,
+    overwriteExisting: boolean = true
+  ): Promise<ApiResponse<{ generatedCount: number; methods: string[]; configs: SandboxPaymentConfig[] }>> {
+    return fetchApi<ApiResponse<{ generatedCount: number; methods: string[]; configs: SandboxPaymentConfig[] }>>(
+      `/admin/cafes/${cafeId}/sandbox-payments/configs/generate`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ method, overwriteExisting }),
+      }
+    );
+  },
+
+  async deleteCafeSandboxConfig(
+    cafeId: string,
+    method: string
+  ): Promise<ApiResponse<{ deleted: boolean; method: string }>> {
+    return fetchApi<ApiResponse<{ deleted: boolean; method: string }>>(
+      `/admin/cafes/${cafeId}/sandbox-payments/configs/${encodeURIComponent(method)}`,
+      {
+        method: 'DELETE',
+      }
+    );
+  },
+
+  async generateCafeSandboxPayment(
+    cafeId: string,
+    payload: {
+      method: string;
+      amount: number;
+      currency?: string;
+      customerName?: string;
+      customerEmail?: string;
+      description?: string;
+      simulateStatus?: 'PENDING' | 'PAID' | 'FAILED';
+    }
+  ): Promise<ApiResponse<{ payment: SandboxPaymentRecord; config: SandboxPaymentConfig }>> {
+    return fetchApi<ApiResponse<{ payment: SandboxPaymentRecord; config: SandboxPaymentConfig }>>(
+      `/admin/cafes/${cafeId}/sandbox-payments/generate`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async updateSandboxPaymentStatus(
+    paymentId: string,
+    status: 'PENDING' | 'PAID' | 'FAILED',
+    failureReason?: string
+  ): Promise<ApiResponse<SandboxPaymentRecord>> {
+    return fetchApi<ApiResponse<SandboxPaymentRecord>>(
+      `/admin/sandbox-payments/${encodeURIComponent(paymentId)}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status, failureReason }),
+      }
+    );
+  },
 };
+
+export interface SandboxPaymentConfig {
+  id: string;
+  cafeId: string;
+  method: string;
+  enabled: boolean;
+  providerName: string;
+  merchantId: string;
+  publicKey: string;
+  secretKey: string;
+  accountLabel: string;
+  accountNumber: string;
+  webhookSecret: string;
+  callbackUrl: string;
+  instructions: string;
+  autoApproveTestPayments: boolean;
+  updatedByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SandboxPaymentRecord {
+  id: string;
+  cafeId: string;
+  configId: string | null;
+  method: string;
+  referenceCode: string;
+  checkoutToken: string;
+  qrOrAuthPayload: string;
+  amount: number;
+  currency: string;
+  status: 'PENDING' | 'PAID' | 'FAILED';
+  customerName: string | null;
+  customerEmail: string | null;
+  description: string | null;
+  failureReason: string | null;
+  simulatedByUserId: string | null;
+  paidAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  cafe?: {
+    id: string;
+    name: string;
+    slug: string;
+    city: string;
+  };
+}
+
+export interface CafeSandboxMethodSlot {
+  method: string;
+  label: string;
+  isMethodEnabledOnCafe: boolean;
+  configured: boolean;
+  config: SandboxPaymentConfig | null;
+}
+
+export interface CafeSandboxOverviewData {
+  cafe: {
+    id: string;
+    name: string;
+    slug: string;
+    city: string;
+    status: string;
+    acceptedPayments: string[];
+  };
+  methods: CafeSandboxMethodSlot[];
+  payments: SandboxPaymentRecord[];
+}
+
+export interface AdminSandboxCafeSummary {
+  id: string;
+  name: string;
+  slug: string;
+  city: string;
+  status: string;
+  acceptedPayments: string[];
+  configuredMethodsCount: number;
+  enabledMethodsCount: number;
+  sandboxPaymentsCount: number;
+  configs: Array<{
+    method: string;
+    isMethodEnabledOnCafe: boolean;
+    configured: boolean;
+    enabled: boolean;
+    merchantId: string | null;
+    providerName: string | null;
+    autoApproveTestPayments: boolean;
+    updatedAt: string | null;
+  }>;
+}
+
+export interface AdminSandboxOverviewData {
+  cafes: AdminSandboxCafeSummary[];
+  recentPayments: SandboxPaymentRecord[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+

@@ -24,6 +24,8 @@ import {
   X,
   ExternalLink,
   Gift,
+  ShoppingBag,
+  FlaskConical,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -68,8 +70,10 @@ const SIDEBAR_SECTIONS: NavSection[] = [
     title: 'DIRECTORY',
     items: [
       { to: '/admin/cafes', label: 'Cafes', icon: MapPin },
+      { to: '/admin/sandbox-payments', label: 'Sandbox Payments', icon: FlaskConical },
       { to: '/admin/loyalty', label: 'Loyalty & Rewards', icon: Award },
       { to: '/admin/gift-cards', label: 'Gift Cards & Ledger', icon: Gift },
+      { to: '/admin/store', label: 'Store & Merchandise', icon: ShoppingBag },
     ],
   },
   {

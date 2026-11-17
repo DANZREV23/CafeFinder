@@ -15,6 +15,7 @@ import { PageContainer } from '../components/layout/PageContainer';
 import { ownerService, OwnerCafeSummary } from '../services/ownerService';
 import { cn } from '../lib/utils';
 import { Button } from '../components/ui/Button';
+import { CafePaymentModes } from '../components/cafe/CafePaymentModes';
 
 export default function OwnerCafesPage() {
   const [cafes, setCafes] = useState<OwnerCafeSummary[]>([]);
@@ -124,6 +125,8 @@ export default function OwnerCafesPage() {
                       {cafe.reviewCount} reviews
                     </div>
                   </div>
+
+                  <CafePaymentModes modes={cafe.acceptedPayments} variant="compact" />
 
                   <div className="grid grid-cols-2 gap-3">
                     <Link 

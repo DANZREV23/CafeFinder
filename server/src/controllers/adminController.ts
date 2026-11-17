@@ -388,6 +388,7 @@ export class AdminController {
         verified: req.query.verified as string,
         featured: req.query.featured as string,
         trending: req.query.trending as string,
+        isOpen247: req.query.isOpen247 as string,
         city: req.query.city as string,
         search: req.query.search as string,
         sortBy: req.query.sortBy as string,
@@ -434,6 +435,16 @@ export class AdminController {
     try {
       const { flag, value } = req.body;
       const result = await this.adminService.toggleCafeFlag(req.params.id, req.user!.id, flag, value);
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      res.status(400).json({ success: false, error: { message: error.message } });
+    }
+  };
+
+  updateCafePaymentModes = async (req: AuthRequest, res: Response) => {
+    try {
+      const acceptedPayments = req.body?.acceptedPayments ?? req.body;
+      const result = await this.adminService.updateCafePaymentModes(req.params.id, req.user!.id, acceptedPayments);
       res.json({ success: true, data: result });
     } catch (error: any) {
       res.status(400).json({ success: false, error: { message: error.message } });

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { X } from "lucide-react";
+import { getPaymentModeLabel } from "@/utils/paymentModes";
 
 interface ActiveFiltersProps {
   search?: string;
@@ -9,6 +10,7 @@ interface ActiveFiltersProps {
   trending?: boolean;
   verified?: boolean;
   amenities?: string[];
+  paymentModes?: string[];
   onRemove: (key: string, value?: any) => void;
   onClearAll: () => void;
 }
@@ -21,10 +23,11 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
   trending,
   verified,
   amenities = [],
+  paymentModes = [],
   onRemove,
   onClearAll,
 }) => {
-  const activeCount = [search, city, priceRange, featured, trending, verified].filter(Boolean).length + amenities.length;
+  const activeCount = [search, city, priceRange, featured, trending, verified].filter(Boolean).length + amenities.length + paymentModes.length;
 
   if (activeCount === 0) return null;
 
@@ -65,6 +68,14 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
           key={amenity} 
           label={formatSlug(amenity)} 
           onRemove={() => onRemove("amenities", amenity)} 
+        />
+      ))}
+
+      {paymentModes.map(mode => (
+        <FilterChip
+          key={mode}
+          label={`Payment: ${getPaymentModeLabel(mode)}`}
+          onRemove={() => onRemove("paymentModes", mode)}
         />
       ))}
 

@@ -6,6 +6,8 @@ import { PageContainer } from '../components/layout/PageContainer';
 import { ownerService } from '../services/ownerService';
 import { ownerCafeService } from '../services/ownerCafeService';
 import { toast } from 'react-hot-toast';
+import { CAFE_PAYMENT_MODES, DEFAULT_CAFE_PAYMENT_MODES } from '../utils/paymentModes';
+import { Wallet, CreditCard, Banknote, Check } from 'lucide-react';
 
 export default function OwnerCafeEditPage() {
   const { id } = useParams<{ id: string }>();
@@ -20,6 +22,7 @@ export default function OwnerCafeEditPage() {
     instagram: '',
     facebook: '',
     priceRange: 1,
+    acceptedPayments: [...DEFAULT_CAFE_PAYMENT_MODES] as string[],
   });
   const [statusMessage, setStatusMessage] = useState<{ text: string; isError?: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,6 +45,7 @@ export default function OwnerCafeEditPage() {
             instagram: cafe.instagram || '',
             facebook: cafe.facebook || '',
             priceRange: cafe.priceRange || 1,
+            acceptedPayments: Array.isArray(cafe.acceptedPayments) ? cafe.acceptedPayments : [...DEFAULT_CAFE_PAYMENT_MODES],
           });
         })
         .catch((error: any) => {
@@ -70,6 +74,7 @@ export default function OwnerCafeEditPage() {
         instagram: form.instagram.trim() || null,
         facebook: form.facebook.trim() || null,
         priceRange: Number(form.priceRange) || 1,
+        acceptedPayments: form.acceptedPayments,
       });
       setName(form.name.trim());
       setStatusMessage({ text: 'Cafe information updated successfully!' });
@@ -236,6 +241,66 @@ export default function OwnerCafeEditPage() {
                       className="mt-1.5 w-full rounded-xl border border-brand-border p-3 focus:outline-none focus:ring-2 focus:ring-brand-coffee/30"
                     />
                   </label>
+                </div>
+
+                <div className="pt-2 space-y-2.5">
+                  <div>
+                    <span className="block text-sm font-semibold text-brand-coffee">
+                      Accepted Payment Modes
+                    </span>
+                    <p className="text-xs text-brand-muted mt-0.5">
+                      Select the payment modes customers can use at your cafe on the directory.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {CAFE_PAYMENT_MODES.map((mode) => {
+                      const isChecked = form.acceptedPayments.includes(mode.key);
+                      const Icon =
+                        mode.key === 'ALL_EWALLETS'
+                          ? Wallet
+                          : mode.key === 'ALL_CARDS'
+                          ? CreditCard
+                          : Banknote;
+                      return (
+                        <button
+                          key={mode.key}
+                          type="button"
+                          onClick={() => {
+                            setForm((prev) => ({
+                              ...prev,
+                              acceptedPayments: isChecked
+                                ? prev.acceptedPayments.filter((m) => m !== mode.key)
+                                : [...prev.acceptedPayments, mode.key],
+                            }));
+                          }}
+                          className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
+                            isChecked
+                              ? 'border-brand-coffee bg-brand-cream/40 shadow-xs'
+                              : 'border-brand-border bg-white hover:border-brand-coffee/40'
+                          }`}
+                        >
+                          <div
+                            className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                              isChecked
+                                ? 'bg-brand-coffee border-brand-coffee text-white'
+                                : 'border-brand-border bg-white text-transparent'
+                            }`}
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 font-semibold text-sm text-brand-charcoal">
+                              <Icon className="w-4 h-4 text-brand-coffee shrink-0" />
+                              <span>{mode.label}</span>
+                            </div>
+                            <p className="text-[11px] text-brand-muted mt-1 leading-snug">
+                              {mode.description}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 

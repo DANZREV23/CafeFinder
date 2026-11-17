@@ -225,6 +225,7 @@ export async function seedDatabase(skipConnect = false) {
       verified: true,
       featured: true,
       trending: true,
+      isOpen247: true,
       ratingAverage: 4.5,
       reviewCount: 156,
       ownerId: owner.id,
@@ -369,6 +370,7 @@ export async function seedDatabase(skipConnect = false) {
       verified: true,
       featured: false,
       trending: true,
+      isOpen247: true,
       ratingAverage: 4.5,
       reviewCount: 112,
     },
@@ -636,9 +638,9 @@ export async function seedDatabase(skipConnect = false) {
         data: {
           cafeId: cafe.id,
           dayOfWeek: day,
-          openTime: '08:00',
-          closeTime: '20:00',
-          isClosed: day === 0, // Closed on Sundays for demo
+          openTime: cafe.isOpen247 ? '00:00' : '08:00',
+          closeTime: cafe.isOpen247 ? '23:59' : '20:00',
+          isClosed: cafe.isOpen247 ? false : day === 0, // Closed on Sundays for demo unless 24/7
         },
       });
     }

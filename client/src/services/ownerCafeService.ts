@@ -15,6 +15,12 @@ export const ownerCafeService = {
       body: JSON.stringify(data),
     }),
 
+  updatePaymentModes: (id: string, acceptedPayments: string[]) =>
+    fetchApi<ApiResponse<any>>(`/owner/cafes/${id}/payment-modes`, {
+      method: 'PATCH',
+      body: JSON.stringify({ acceptedPayments }),
+    }),
+
   updateHours: (id: string, hours: OwnerHours[]) =>
     fetchApi<ApiResponse<any>>(`/owner/cafes/${id}/hours`, {
       method: 'PUT',

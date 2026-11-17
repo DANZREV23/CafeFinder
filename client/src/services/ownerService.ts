@@ -24,6 +24,7 @@ export interface OwnerCafeSummary {
   ratingAverage: number;
   reviewCount: number;
   coverImage: string | null;
+  acceptedPayments?: string[];
 }
 
 export const ownerService = {

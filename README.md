@@ -1,6 +1,6 @@
 # CafeFinder Davao
 
-CafeFinder Davao is a production-grade full-stack specialty coffee discovery, community review, editorial magazine, digital loyalty rewards, and cafe operations platform built specifically for Davao City, Philippines. It connects coffee lovers, remote workers, students, and tourists with local coffee shops through high-precision filtering, interactive Google Maps visualization, curated neighborhood guides, and side-by-side cafe comparisons—while providing verified cafe owners and platform administrators with customer loyalty programs, real-time analytics, event scheduling, direct customer inquiries, editorial publishing governance, media management, manual user administration, and automated zero-downtime deployment pipelines.
+CafeFinder Davao is a production-grade full-stack specialty coffee discovery, community review, editorial magazine, digital loyalty rewards, digital gift card, cafe merchandise online store, and cafe operations platform built specifically for Davao City, Philippines. It connects coffee lovers, remote workers, students, and tourists with local coffee shops through high-precision filtering, interactive Google Maps visualization, curated neighborhood guides, online store ordering, and side-by-side cafe comparisons—while providing verified cafe owners and platform administrators with customer loyalty programs, gift card & store order management, accepted payment mode controls, sandbox payment testing, real-time analytics, event scheduling, direct customer inquiries, editorial publishing governance, media management, manual user administration, and automated zero-downtime deployment pipelines.
 
 ---
 
@@ -22,7 +22,8 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
 - **Detailed Cafe Profiles (`/cafes/:slug`)**:
   - Flexible resolution by both URL slug and CUID database identifier (`/api/cafes/:idOrSlug`).
   - Live open/closed indicators with current day operating hours and split shift alerts.
-  - Verified owner badges, photo galleries with accessibility `alt` tags, food & drink menus with pricing, **live events & current specials showcase**, official cafe announcements, social links, community review breakdown, and algorithmic "Similar Cafes" recommendations.
+  - **Accepted Payment Modes Directory Display**: Clearly showcases which payment options each cafe accepts (`All E-Wallets` — GCash, Maya, GrabPay, ShopeePay & QRPh; `All Cards` — Visa, Mastercard, JCB; and `Over the Counter` — cash & direct counter payment).
+  - Verified owner badges, photo galleries with accessibility `alt` tags, food & drink menus with pricing, retail store preview, **live events & current specials showcase**, official cafe announcements, social links, community review breakdown, and algorithmic "Similar Cafes" recommendations.
 - **Interactive Cafe Loyalty Section (`CafeLoyaltySection`)**:
   - Highlights active cafe loyalty programs.
   - **Smart Membership Status Detection**: Automatically displays an **"Active Member"** badge with current points balance, one-click **"Check In for Visit"**, and quick access to **"My Wallet"** if the logged-in customer is already enrolled.
@@ -68,6 +69,11 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
   - **In-Store Redemption**: Secure "Show Code / QR" modal reveals the voucher code and scannable visual code directly to the barista at the counter.
   - **Statement & Ledger History**: Inspect real-time balance deductions, transaction timestamps, and authoritative ledger statements.
   - **Payment Proof Submission**: Submit GCash or bank transfer transaction reference numbers/screenshots for pending orders awaiting cafe confirmation.
+- **Cafe Merchandise & Online Store (`/shop`, `/shop/:slug`, `/cart`, `/checkout`, `/dashboard/orders`)**:
+  - **Curated Retail Catalog (`/shop`)**: Browse and filter cafe-sold retail merchandise—coffee beans, ground coffee, drip bags, bottled coffee, brewing equipment, drinkware, gift sets, and packaged snacks—published by verified cafes.
+  - **Product Details & Variants (`/shop/:slug`)**: Inspect multi-image galleries, product specifications, variant options (size, weight, grind), live stock availability, and cafe pickup/delivery/shipping eligibility.
+  - **Persistent Shopping Cart (`/cart`)**: Add/remove items, adjust quantities or variants, and automatically group multi-cafe items into a clean **one-checkout-per-cafe** workflow with server-recalculated prices and stock validation.
+  - **Secure Transactional Checkout & Order Tracking (`/checkout`, `/dashboard/orders`, `/dashboard/orders/:orderId`)**: Place orders with atomic inventory reservation, idempotency protection, fulfillment choice (`CAFE_PICKUP`, `LOCAL_DELIVERY`, `SHIPPING`), clear payment status tracking, and chronological status history.
 - **Community Cafe Submissions (`/submit-cafe`)**:
   - Submit newly opened cafes using a pin-drop map picker, operating hours schedule builder, and photo uploader.
 - **Ownership Claims (`/cafes/:slug/claim`)**:
@@ -78,8 +84,9 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
 ### 3. Verified Cafe Owner Portal (`OWNER` Role — `/owner/*`)
 - **Owner Analytics Dashboard (`/owner`)**:
   - Track listing impressions, direction requests, phone calls, website clicks, favorites, and review velocity with interactive charts and automatic 30-day default date windows.
-- **Multi-Location Management (`/owner/cafes`)**:
-  - Manage one or multiple cafe branches from a unified workspace.
+- **Multi-Location Management (`/owner/cafes`, `/owner/cafes/:id`)**:
+  - Manage one or multiple cafe branches from a unified workspace with compact payment-mode badges.
+  - **Editable Accepted Payment Modes**: Enable or disable `All E-Wallets`, `All Cards`, and `Over the Counter` directly from the Manage Cafe details page (`PATCH /api/owner/cafes/:id/payment-modes`) with instant synchronization to the public directory.
 - **Governed Change Requests**:
   - Submit proposed updates to hours, menus, geolocation, and amenities. Proposed changes are staged for admin review to safeguard directory integrity.
 - **Digital Loyalty Program Manager (`/owner/loyalty`)**:
@@ -105,6 +112,11 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
   - Centralized messaging inbox for all inquiries submitted by customers and visitors across your managed cafes.
   - Filter by cafe, category (General, Hours, Menu, Reservation, Event, Special, Wifi, Private Event, Amenities), and status (`NEW`, `READ`, `IN_PROGRESS`, `RESPONDED`, `CLOSED`).
   - Direct two-way reply interface with customer notification dispatch.
+- **Online Store, Inventory & Order Fulfillment (`/owner/store`, `/owner/cafes/:id/store`)**:
+  - Create and manage retail products, categories, multi-image galleries, and product variants (`CafeProduct`, `CafeProductCategory`, `CafeProductVariant`).
+  - Manage server-side inventory quantities, low-stock alerts, and auditable stock movement adjustments (`STOCK_RECEIVED`, `ORDER_RESERVED`, `ORDER_RELEASED`, `ORDER_FULFILLED`, `MANUAL_ADJUSTMENT`, `RETURNED`, `DAMAGED`).
+  - Configure cafe-specific fulfillment settings (pickup instructions, local delivery coverage, shipping fees, and preparation times).
+  - Process incoming customer orders, verify manual/provider payments, and advance controlled fulfillment state transitions.
 - **Customer Review Engagement**:
   - Post official owner responses to customer reviews.
 
@@ -143,6 +155,13 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
 - **Content Quality Audits & URL Redirects**:
   - Scan directory records for missing photos, incomplete hours, or uncategorized listings (`/admin/content/quality`).
   - Manage 301 and 302 URL redirects (`/admin/redirects`).
+- **Directory & Payment Governance (`/admin/cafes`, `/admin/sandbox-payments`, `/admin/store`)**:
+  - **Cafe Payment Mode Toggles (`/admin/cafes`)**: Toggle `All E-Wallets`, `All Cards`, and `Over the Counter` acceptance inline for any cafe (`PATCH /api/admin/cafes/:id/payment-modes`).
+  - **Admin Sandbox Payment Setup & Simulation (`/admin/sandbox-payments` & `/admin/cafes` modal)**:
+    - Configure custom sandbox gateway credentials or 1-click **Auto-Generate Setup** for every payment method currently enabled on a cafe (`CafeSandboxPaymentConfig`: provider name, merchant ID, public/secret keys, test wallet/card/terminal numbers, webhook secret, callback URL, checkout instructions, and auto-approve toggle).
+    - Generate simulated sandbox test transactions (`CafeSandboxPayment`) with custom/preset amounts, currency, unique reference codes (`SBX-EW-*`, `SBX-CD-*`, `SBX-OTC-*`), checkout tokens, and QRPh/3DS/OTC payloads.
+    - Simulate payment lifecycle transitions (`PENDING`, `PAID`, `FAILED`) in one click, audited in `ActivityLog`. Disabled payment methods on a cafe are strictly blocked from sandbox generation until enabled.
+  - **Store & Merchandise Catalog Moderation (`/admin/store`)**: Review, publish, reject, or archive retail products across participating cafes (`PATCH /api/admin/store/products/:productId/status`).
 - **Gift Cards Monetary Ledger Audit & Governance (`/admin/gift-cards`)**:
   - Perform authoritative verification comparing all ledger transactions against card balances.
   - Execute scheduled background jobs to expire past-due vouchers and record monetary expiration ledger entries (`expire-gift-cards`, `reconcile-gift-card-ledgers`).
@@ -182,6 +201,29 @@ The platform implements an authoritative monetary-value gift card and digital vo
   - `POST /api/owner/gift-cards/payments/:paymentId/confirm`: Owner confirmation of payment.
   - `GET /api/owner/gift-cards/cafes/:cafeId/analytics`: Liability reporting (gross issued, redeemed value, breakage).
   - `GET /api/admin/gift-cards/audit`: Platform-wide ledger integrity and discrepancy audits.
+
+---
+
+### 6. Online Store, Payment Modes & Admin Sandbox Testing (Stage 45+)
+
+- **Cafe Merchandise & Store Ordering Endpoints**:
+  - `GET /api/shop/products`, `GET /api/shop/products/:slug`, `GET /api/shop/cafes/:slug/products`: Public catalog & cafe retail storefronts.
+  - `GET/POST/PATCH/DELETE /api/cart/*`: Authenticated shopping cart operations with server-side price/stock validation.
+  - `POST /api/orders/checkout`: Idempotent, transactional order creation and stock reservation enforced per cafe.
+  - `GET /api/orders`, `GET /api/orders/:orderId`, `POST /api/orders/:orderId/cancel`: Customer order history and permitted cancellations.
+  - `GET/POST/PATCH /api/owner/store/*`: Owner catalog, variant, inventory ledger, store settings, and order fulfillment workflows.
+  - `GET /api/admin/store/products`, `PATCH /api/admin/store/products/:productId/status`: Admin merchandise moderation.
+- **Accepted Payment Modes Endpoints**:
+  - `PATCH /api/owner/cafes/:id/payment-modes`: Owner endpoint to enable/disable `ALL_EWALLETS`, `ALL_CARDS`, and `OVER_THE_COUNTER`.
+  - `PATCH /api/admin/cafes/:id/payment-modes`: Admin endpoint to enable/disable payment modes on any cafe.
+- **Admin Sandbox Payment Setup & Simulation Endpoints**:
+  - `GET /api/admin/sandbox-payments`: Cross-cafe sandbox readiness matrix and recent simulated transactions.
+  - `GET /api/admin/cafes/:id/sandbox-payments`: Per-cafe method slots, saved credentials, and sandbox payment logs.
+  - `PUT /api/admin/cafes/:id/sandbox-payments/configs/:method`: Save or update sandbox gateway settings for an enabled payment mode.
+  - `POST /api/admin/cafes/:id/sandbox-payments/configs/generate`: Auto-generate sandbox setups for one enabled method or `ALL` enabled methods on a cafe.
+  - `DELETE /api/admin/cafes/:id/sandbox-payments/configs/:method`: Clear a method's sandbox setup.
+  - `POST /api/admin/cafes/:id/sandbox-payments/generate`: Generate a simulated test payment (`PENDING`, `PAID`, or `FAILED`) for an enabled method.
+  - `PATCH /api/admin/sandbox-payments/:paymentId/status`: Simulate status updates (`PENDING`, `PAID`, `FAILED`).
 
 ---
 
@@ -226,22 +268,23 @@ Create your local environment file by copying the template:
 cp .env.example .env
 ```
 
-Ensure the key variables in `.env` are configured:
+Ensure the key variables in `.env` are configured (matching `.env.example`):
 ```env
 PORT=3000
 NODE_ENV=development
-APP_URL=http://localhost:3000
+CLIENT_URL="http://localhost:3000"
+PUBLIC_SITE_URL="http://localhost:3000"
 
-# Database Configuration (Defaults to embedded local PostgreSQL)
-DATABASE_URL="postgresql://postgres:postgres@localhost:5445/cafefinder?schema=public"
+# Database Configuration (Omit or point to 127.0.0.1:5445 for embedded PostgreSQL)
+DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5445/cloud_sql_development_database?sslmode=disable"
+PRISMA_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5445/cloud_sql_development_database?sslmode=disable"
 
-# Authentication Security
-JWT_SECRET=your-secure-random-jwt-secret-string-min-32-chars
-JWT_EXPIRES_IN=7d
-COOKIE_SECRET=your-secure-cookie-signing-secret
+# Security
+SESSION_SECRET="your-secure-random-session-secret-string-min-32-chars"
+JWT_SECRET="your-secure-random-jwt-secret-string-min-32-chars"
 
 # Google Maps API (Optional for local map prototyping)
-VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key_here
+VITE_GOOGLE_MAPS_API_KEY="your_google_maps_api_key_here"
 ```
 
 #### 5. Initialize Database Schema & Generate Prisma Client
@@ -272,47 +315,126 @@ Open your browser at **`http://localhost:3000`**. You can sign in using any of t
 
 ---
 
-### Option B: Existing / Upgrading Installation (Preserving Data)
+### Option B: Updating or Upgrading an Existing Running Application (Zero-Data-Loss Guide)
 
-Follow these steps when pulling recent updates or upgrading an existing CafeFinder installation to ensure zero data loss:
+Follow this step-by-step procedure whenever you are upgrading a live or already-running CafeFinder instance (for example, upgrading from Stages 1–44 to Stage 45 Merchandise Store, Accepted Payment Modes, and Admin Sandbox Payments) **without losing existing cafes, users, orders, gift cards, loyalty ledgers, or uploaded media**.
 
-#### 1. Pull the Latest Code
+> **⚠️ Critical Rule for Running Databases:** Never run `npm run db:seed`, `prisma migrate reset`, or `prisma db push --force-reset` against a live/existing database. Those commands wipe or overwrite existing records.
+
+#### Step 1: Put Live Traffic in Maintenance Mode (Optional for Zero-Surprise Upgrades)
+If users are actively submitting orders or edits:
+1. Sign in as an **Admin** (`/admin/system`) and toggle **Maintenance Mode** ON (admin routes remain accessible to you), **or** plan a brief rolling restart window.
+2. Verify current system health before touching files:
+   ```bash
+   curl -fsS http://localhost:3000/api/health
+   ```
+
+#### Step 2: Create a Full Pre-Upgrade Backup (Database + Uploads)
+Always capture a recoverable snapshot of both PostgreSQL and uploaded images before applying code or schema updates:
 ```bash
+# 1. Run built-in full backup (PostgreSQL dump + uploads archive -> ./backups/)
+npm run backup:all
+
+# Or run separately:
+npm run backup:db
+npm run backup:uploads
+```
+*If using embedded local PostgreSQL (`PGlite`), also note your `PGDATA_DIR` location (defaults to `/tmp/cafefinder_pgdata_v10`) and keep it intact.*
+
+#### Step 3: Pull Updated Code & Review Environment Changes
+```bash
+# Stash any local config tweaks if needed, then pull latest code
+git fetch origin
 git pull origin main
+
+# Check if new environment variables were introduced
+diff -u .env .env.example || true
+```
+Add any newly introduced variables from `.env.example` to your `.env` without overwriting existing secrets (`DATABASE_URL`, `PRISMA_DATABASE_URL`, `SESSION_SECRET`, `JWT_SECRET`, SMTP/Google Maps keys).
+
+#### Step 4: Install Dependencies & Run Migration Safety Checks
+```bash
+# Install updated runtime and build dependencies cleanly
+npm ci || npm install
+
+# Scan SQL migrations for destructive DDL (DROP TABLE, TRUNCATE, etc.)
+npm run migration:check
 ```
 
-#### 2. Install New or Updated Dependencies
-```bash
-npm install
-```
+#### Step 5: Apply Additive Database Migrations Safely
+Choose the path matching your database setup:
 
-#### 3. Synchronize Additive Schema Changes (Non-Destructive)
-Synchronize any new database columns or relations (such as user preferences or inquiry normalizations) without modifying or erasing existing user and cafe records:
-```bash
-# Safely push schema adjustments
-npm run db:push
+- **Path A — Standard / Production PostgreSQL (Managed PostgreSQL / Cloud SQL / Docker Postgres):**
+  ```bash
+  # Inspect migration status (look for pending migrations such as:
+  # - 20261112000000_cafe_store_merchandise
+  # - 20261113000000_cafe_accepted_payments
+  # - 20261117000000_cafe_sandbox_payments)
+  npx prisma migrate status
 
-# Regenerate Prisma Client types
-npm run db:generate
-```
+  # Apply all pending migrations non-destructively
+  npx prisma migrate deploy
 
-#### 4. Run Deployment Preflight & Integrity Verification
-Confirm that your database connection, writable directories, and migration safety checks pass cleanly:
+  # Regenerate the type-safe Prisma Client
+  npm run db:generate
+  ```
+  *Note: If your existing database was originally initialized with `prisma db push` instead of `prisma migrate`, either baseline the earlier migrations with `npx prisma migrate resolve --applied <migration_name>` or run `npm run db:push && npm run db:generate` (ensure `prisma db push` shows additive changes only and never pass `--accept-data-loss`).*
+
+- **Path B — Embedded Local PostgreSQL (`PGlite` on port `5445`):**
+  1. Run `npm run db:generate` so the Prisma client matches the new schema.
+  2. When the server restarts in Step 7, `server/src/config/localDbServer.ts` automatically runs idempotent `IF NOT EXISTS` checks for Stage 40–45 tables, `acceptedPayments` columns on `cafes`/`cafe_submissions`, and `cafe_sandbox_payment_configs` / `cafe_sandbox_payments` tables without modifying existing rows.
+
+#### Step 6: Type-Check, Preflight Test, and Compile Production Bundles
+Verify code integrity before restarting the live process:
 ```bash
-# Runs TypeScript compiler check and preflight validation
+# 1. TypeScript type-check & deployment preflight checks
 npm run test
+
+# 2. Build frontend (dist/client or Vite assets), server bundle (dist/server.cjs), and release manifest
+npm run build
 ```
 
-#### 5. Launch the Server
-- **For Development**:
+#### Step 7: Gracefully Restart the Running Application
+Stop the old process cleanly so port `3000` is released, then start the updated build:
+
+- **Using the Automated Pipeline (Recommended for Production):**
+  ```bash
+  # Runs preflight, backup, migration safety check, migrate deploy, build, and smoke verification
+  npm run deploy
+  ```
+- **Using PM2 (if managed by PM2):**
+  ```bash
+  pm2 reload cafefinder --update-env
+  ```
+- **Using systemd:**
+  ```bash
+  sudo systemctl restart cafefinder
+  ```
+- **Using Docker Compose:**
+  ```bash
+  docker compose build --pull && docker compose up -d
+  ```
+- **Running in Development Mode (`npm run dev`):**
+  Stop the running `tsx` process (`Ctrl+C` or `pkill -f "tsx server/src/index.ts"`) and start fresh:
   ```bash
   npm run dev
   ```
-- **For Production**:
-  ```bash
-  npm run build
-  npm run start
-  ```
+  *(The server binds port `3000` immediately and initializes database/Vite middleware cleanly via `appReadyPromise`.)*
+
+#### Step 8: Post-Upgrade Verification Checklist
+Run live checks immediately after restart:
+```bash
+# 1. Confirm API & database health
+curl -fsS http://localhost:3000/api/health
+
+# 2. Run automated live endpoint smoke suite
+npm run test:smoke
+```
+Then verify in the browser:
+1. Public discovery (`/explore`, `/shop`, `/cafes/:slug`) loads existing cafes with `acceptedPayments` badges intact.
+2. Owner portal (`/owner/cafes`, `/owner/cafes/:id`, `/owner/store`) allows toggling payment modes and managing products/orders.
+3. Admin portal (`/admin/cafes`, `/admin/sandbox-payments`, `/admin/store`) loads and lets admins auto-generate sandbox setups and simulate sandbox payments for enabled methods.
+4. Turn **Maintenance Mode** OFF in `/admin/system` if you enabled it in Step 1.
 
 ---
 
@@ -382,8 +504,10 @@ npm run rollback
 | `npm run rollback` | Reverts to last verified backup build | ✅ Yes |
 | `npm run backup:all` | Creates complete snapshot of PostgreSQL data and uploads directory | ✅ Yes |
 | `npm run db:restore-test`| Validates database backup restoration integrity in sandbox | ✅ Yes |
-| `npm run db:push` | Synchronizes additive Prisma schema changes with database | ✅ Yes |
+| `npm run db:push` | Synchronizes additive Prisma schema changes with database (avoid `--accept-data-loss` on prod) | ✅ Yes |
 | `npm run db:generate` | Regenerates Prisma TypeScript client types | ✅ Yes |
+| `npm run migration:check` | Scans all Prisma SQL migrations for destructive DDL operations | ✅ Yes |
+| `npx prisma migrate deploy` | Applies pending SQL migrations non-destructively in production | ✅ Yes |
 | `npx tsx server/src/scripts/seed-events-specials.ts` | Seeds upcoming cuppings, latte art throwdowns, workshops, and active specials | ✅ Yes |
 | `npx tsx server/src/scripts/test-stage44-giftcards.ts` | Runs the full 11-step Stage 44 gift cards and monetary ledger lifecycle test suite | ✅ Yes |
 | `npx tsx server/src/scripts/test-loyalty.ts` | Runs the loyalty rewards and check-in visit test suite | ✅ Yes |

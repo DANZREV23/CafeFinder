@@ -8,7 +8,8 @@ import {
   BarChart3,
   Star,
   Award,
-  ArrowRight
+  ArrowRight,
+  ShoppingBag
 } from 'lucide-react';
 import { MainLayout } from '../components/layout/MainLayout';
 import { PageContainer } from '../components/layout/PageContainer';
@@ -136,6 +137,17 @@ export default function OwnerDashboardPage() {
             </p>
             <div className="mt-8 flex items-center gap-2 text-sm font-bold text-brand-coffee">
               Manage Loyalty <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          <Link to="/owner/store" className="rounded-[40px] border border-brand-border bg-white p-10 hover:border-brand-coffee transition-all group shadow-sm hover:shadow-xl">
+            <ShoppingBag className="w-10 h-10 text-brand-coffee mb-8 group-hover:scale-110 transition-transform duration-500" />
+            <h2 className="text-2xl font-serif font-bold text-brand-charcoal">Online Store &amp; Orders</h2>
+            <p className="mt-2 text-brand-muted leading-relaxed font-medium">
+              Sell coffee beans, brewing equipment, and merchandise, adjust stock, and process orders.
+            </p>
+            <div className="mt-8 flex items-center gap-2 text-sm font-bold text-brand-coffee">
+              Manage Store <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 

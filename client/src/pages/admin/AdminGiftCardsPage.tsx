@@ -68,7 +68,7 @@ export const AdminGiftCardsPage: React.FC = () => {
             Gift Cards & Monetary Ledger Audit
           </h1>
           <p className="text-xs text-stone-500">
-            Stage 44 • Authoritative ledger verification, balance reconciliation, and card expiration jobs.
+            Authoritative ledger verification, balance reconciliation, and card expiration jobs.
           </p>
         </div>
 

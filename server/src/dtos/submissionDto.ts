@@ -17,6 +17,8 @@ export interface CreateSubmissionDto {
   instagram?: string | null;
   facebook?: string | null;
   priceRange?: number | null;
+  acceptedPayments?: string[];
+  isOpen247?: boolean;
   amenityIds?: string[];
 }
 
@@ -45,6 +47,8 @@ export interface SubmissionResponseDto {
   instagram?: string | null;
   facebook?: string | null;
   priceRange?: number | null;
+  acceptedPayments?: string[];
+  isOpen247: boolean;
   status: CafeSubmissionStatus;
   rejectionReason?: string | null;
   createdAt: Date;

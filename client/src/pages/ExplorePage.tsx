@@ -52,8 +52,9 @@ export default function ExplorePage() {
   const trending = searchParams.get("trending") === "true" ? true : undefined;
   const verified = searchParams.get("verified") === "true" ? true : undefined;
   const amenities = searchParams.get("amenities") ? searchParams.get("amenities")!.split(",") : [];
+  const paymentModes = searchParams.get("paymentModes") ? searchParams.get("paymentModes")!.split(",") : [];
 
-  const hasFilters = Boolean(search || city || priceRange || featured || trending || verified || amenities.length > 0);
+  const hasFilters = Boolean(search || city || priceRange || featured || trending || verified || amenities.length > 0 || paymentModes.length > 0);
 
   const filters = {
     city,
@@ -62,6 +63,7 @@ export default function ExplorePage() {
     trending: trending === true,
     verified: verified === true,
     amenities,
+    paymentModes,
   };
 
   const fetchCafes = async () => {
@@ -79,6 +81,7 @@ export default function ExplorePage() {
         trending,
         verified,
         amenities: amenities.length > 0 ? amenities.join(",") : undefined,
+        paymentModes: paymentModes.length > 0 ? paymentModes.join(",") : undefined,
       });
       if (response.success) {
         setCafes(response.data);
@@ -96,14 +99,17 @@ export default function ExplorePage() {
 
   React.useEffect(() => {
     fetchCafes();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [page, search, sort, city, priceRange, featured, trending, verified, amenities.join(",")]);
+    window.scrollTo({ top: 0, behavior: "auto" });
+    resultListRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }, [page, search, sort, city, priceRange, featured, trending, verified, amenities.join(","), paymentModes.join(",")]);
 
   const updateParams = (updates: Record<string, any>) => {
     const newParams = new URLSearchParams(searchParams);
     Object.entries(updates).forEach(([key, value]) => {
-      if (value === undefined || value === null || value === "" || value === false) {
+      if (value === undefined || value === null || value === "" || value === false || (Array.isArray(value) && value.length === 0)) {
         newParams.delete(key);
+      } else if (Array.isArray(value)) {
+        newParams.set(key, value.join(","));
       } else {
         newParams.set(key, value.toString());
       }
@@ -123,6 +129,9 @@ export default function ExplorePage() {
     if (key === "amenities" && value) {
       const newAmenities = amenities.filter(a => a !== value);
       updateParams({ [key]: newAmenities.length > 0 ? newAmenities.join(",") : undefined });
+    } else if (key === "paymentModes" && value) {
+      const newModes = paymentModes.filter(m => m !== value);
+      updateParams({ [key]: newModes.length > 0 ? newModes.join(",") : undefined });
     } else {
       updateParams({ [key]: undefined });
     }
@@ -236,6 +245,7 @@ export default function ExplorePage() {
                   trending={trending}
                   verified={verified}
                   amenities={amenities}
+                  paymentModes={paymentModes}
                   onRemove={handleRemoveFilter}
                   onClearAll={handleClearAll}
                 />

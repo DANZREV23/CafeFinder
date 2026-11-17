@@ -11,6 +11,8 @@ export interface OwnerCafeSummaryDto {
   coverImage: string | null;
   favoriteCount: number;
   photoCount: number;
+  acceptedPayments: string[];
+  isOpen247: boolean;
 }
 
 export interface OwnerDashboardDto {

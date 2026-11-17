@@ -17,6 +17,7 @@ import { ActivityLogService } from './activityLogService.js';
 import { generateSlug } from '../utils/slug.js';
 import { emailService } from './email/email.service.js';
 import { sanitizePlain } from '../utils/sanitization.js';
+import { normalizeAcceptedPayments } from '../utils/paymentModes.js';
 
 export class AdminService {
   private cafeRepository: CafeRepository;
@@ -189,11 +190,25 @@ export class AdminService {
           instagram: submission.instagram ? sanitizePlain(submission.instagram.trim()) : null,
           facebook: submission.facebook ? sanitizePlain(submission.facebook.trim()) : null,
           priceRange: submission.priceRange,
+          acceptedPayments: Array.isArray((submission as any).acceptedPayments) && (submission as any).acceptedPayments.length > 0
+            ? (submission as any).acceptedPayments
+            : ['ALL_EWALLETS', 'ALL_CARDS', 'OVER_THE_COUNTER'],
           status: CafeStatus.PUBLISHED,
           verified: false,
           featured: false,
           trending: false,
+          isOpen247: Boolean((submission as any).isOpen247),
           ownerId: null, // Initial approval has no owner yet unless claimed later
+          ...(Boolean((submission as any).isOpen247) ? {
+            hours: {
+              create: [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
+                dayOfWeek,
+                isClosed: false,
+                openTime: '00:00',
+                closeTime: '23:59',
+              }))
+            }
+          } : {}),
           amenities: {
             create: submission.amenities.map(a => ({
               amenityId: a.amenityId
@@ -560,7 +575,7 @@ export class AdminService {
   // --- Cafes ---
 
   async getCafes(filters: any) {
-    const { status, verified, featured, trending, city, search, sortBy, page = 1, limit = 20 } = filters;
+    const { status, verified, featured, trending, isOpen247, city, search, sortBy, page = 1, limit = 20 } = filters;
     const safePage = Math.max(page, 1);
     const safeLimit = Math.max(limit, 1);
     const skip = (safePage - 1) * safeLimit;
@@ -570,6 +585,7 @@ export class AdminService {
       ...(verified !== undefined && { verified: verified === 'true' }),
       ...(featured !== undefined && { featured: featured === 'true' }),
       ...(trending !== undefined && { trending: trending === 'true' }),
+      ...(isOpen247 !== undefined && isOpen247 !== '' && { isOpen247: isOpen247 === 'true' || isOpen247 === true }),
       ...(city && { city: { equals: city } }),
       ...(search && {
         OR: [
@@ -646,7 +662,7 @@ export class AdminService {
     return cafe;
   }
 
-  async toggleCafeFlag(cafeId: string, adminId: string, flag: 'verified' | 'featured' | 'trending', value: boolean) {
+  async toggleCafeFlag(cafeId: string, adminId: string, flag: 'verified' | 'featured' | 'trending' | 'isOpen247', value: boolean) {
     const cafe = await prisma.cafe.findUnique({ where: { id: cafeId } });
     if (!cafe) throw new Error('Cafe not found');
 
@@ -656,7 +672,7 @@ export class AdminService {
       }
     }
 
-    const updated = await this.cafeRepository.update(cafeId, { [flag]: value });
+    const updated = await this.cafeRepository.update(cafeId, { [flag]: Boolean(value) });
 
     await this.activityLogService.logAction({
       userId: adminId,
@@ -664,6 +680,27 @@ export class AdminService {
       entityType: 'Cafe',
       entityId: cafeId,
       description: `${value ? 'Enabled' : 'Disabled'} ${flag} for cafe: ${cafe.name}`
+    });
+
+    return updated;
+  }
+
+  async updateCafePaymentModes(cafeId: string, adminId: string, acceptedPayments: unknown) {
+    const cafe = await prisma.cafe.findUnique({ where: { id: cafeId } });
+    if (!cafe) throw new Error('Cafe not found');
+    if (!Array.isArray(acceptedPayments) && typeof acceptedPayments !== 'string') {
+      throw new Error('acceptedPayments must be an array of payment modes');
+    }
+
+    const normalized = normalizeAcceptedPayments(acceptedPayments, false);
+    const updated = await this.cafeRepository.update(cafeId, { acceptedPayments: normalized });
+
+    await this.activityLogService.logAction({
+      userId: adminId,
+      action: 'ADMIN_UPDATED_CAFE_PAYMENT_MODES',
+      entityType: 'Cafe',
+      entityId: cafeId,
+      description: `Updated accepted payment modes for ${cafe.name} (${normalized.length ? normalized.join(', ') : 'none'})`
     });
 
     return updated;

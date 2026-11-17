@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { AuthProvider } from './contexts/AuthContext';
+import { CartProvider } from './contexts/CartContext';
 import { MapProvider } from './components/map/MapProvider';
 import { Toaster } from 'react-hot-toast';
 import { Toaster as SonnerToaster } from 'sonner';
@@ -9,13 +10,24 @@ import { MainLayout } from './components/layout/MainLayout';
 import { I18nProvider } from './i18n';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import RoleRoute from './components/auth/RoleRoute';
+import { ScrollToTop } from './components/common/ScrollToTop';
 
 // Loading Component
-const PageLoading = () => (
-  <div className="flex items-center justify-center min-h-[60vh]">
-    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-  </div>
-);
+const PageLoading = () => {
+  React.useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && !window.location.hash) {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      }
+    };
+  }, []);
+
+  return (
+    <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+    </div>
+  );
+};
 
 // Lazy Loaded Pages
 const HomePage = lazy(() => import('@/pages/HomePage'));
@@ -106,14 +118,25 @@ const CustomerGiftCardsPage = lazy(() => import('./pages/CustomerGiftCardsPage')
 const ClaimGiftCardPage = lazy(() => import('./pages/ClaimGiftCardPage'));
 const OwnerGiftCardsPage = lazy(() => import('./pages/OwnerGiftCardsPage'));
 const AdminGiftCardsPage = lazy(() => import('./pages/admin/AdminGiftCardsPage').then(m => ({ default: m.AdminGiftCardsPage })));
+const ShopPage = lazy(() => import('./pages/ShopPage'));
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
+const CartPage = lazy(() => import('./pages/CartPage'));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
+const CustomerOrdersPage = lazy(() => import('./pages/CustomerOrdersPage'));
+const CustomerOrderDetailPage = lazy(() => import('./pages/CustomerOrderDetailPage'));
+const OwnerStorePage = lazy(() => import('./pages/OwnerStorePage'));
+const AdminStorePage = lazy(() => import('./pages/admin/AdminStorePage'));
+const AdminSandboxPaymentsPage = lazy(() => import('./pages/admin/AdminSandboxPaymentsPage'));
 
 export default function App() {
   return (
     <HelmetProvider>
       <I18nProvider>
         <BrowserRouter>
+          <ScrollToTop />
           <AuthProvider>
-            <MapProvider>
+            <CartProvider>
+              <MapProvider>
               <Toaster position="top-center" toastOptions={{ duration: 4000, style: { background: '#2B2118', color: '#FFF8F0', borderRadius: '12px' } }} />
               <SonnerToaster richColors position="top-center" closeButton />
               <Suspense fallback={<PageLoading />}>
@@ -141,6 +164,12 @@ export default function App() {
                 {/* Gift Cards & Digital Vouchers Public Marketplace (Stage 44) */}
                 <Route path="/gift-cards" element={<GiftCardsPage />} />
                 <Route path="/gift-cards/claim" element={<ClaimGiftCardPage />} />
+
+                {/* Cafe Merchandise & Online Store (Stage 45) */}
+                <Route path="/shop" element={<ShopPage />} />
+                <Route path="/shop/:slug" element={<ProductDetailPage />} />
+                <Route path="/cart" element={<CartPage />} />
+                <Route path="/checkout" element={<ProtectedRoute><CheckoutPage /></ProtectedRoute>} />
 
                 {/* Events & Specials Discovery */}
                 <Route path="/events" element={<EventsPage />} />
@@ -220,6 +249,10 @@ export default function App() {
                 
                 {/* Customer Gift Cards Wallet (Stage 44) */}
                 <Route path="/dashboard/gift-cards" element={<ProtectedRoute><CustomerGiftCardsPage /></ProtectedRoute>} />
+
+                {/* Customer Store Orders (Stage 45) */}
+                <Route path="/dashboard/orders" element={<ProtectedRoute><CustomerOrdersPage /></ProtectedRoute>} />
+                <Route path="/dashboard/orders/:orderId" element={<ProtectedRoute><CustomerOrderDetailPage /></ProtectedRoute>} />
                 
                 <Route path="/owner" element={
                   <RoleRoute allowedRoles={['OWNER', 'ADMIN']}>
@@ -255,6 +288,10 @@ export default function App() {
                 {/* Owner Gift Cards Routes (Stage 44) */}
                 <Route path="/owner/gift-cards" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerGiftCardsPage /></RoleRoute>} />
                 <Route path="/owner/gift-cards/:tab" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerGiftCardsPage /></RoleRoute>} />
+
+                {/* Owner Online Store & Orders (Stage 45) */}
+                <Route path="/owner/store" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerStorePage /></RoleRoute>} />
+                <Route path="/owner/cafes/:id/store" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerStorePage /></RoleRoute>} />
                 
                 <Route path="/admin" element={
                   <RoleRoute allowedRoles={['ADMIN']}>
@@ -312,6 +349,8 @@ export default function App() {
                   <Route path="testimonials" element={<AdminTestimonialsPage />} />
                   <Route path="loyalty" element={<AdminLoyaltyPage />} />
                   <Route path="gift-cards" element={<AdminGiftCardsPage />} />
+                  <Route path="store" element={<AdminStorePage />} />
+                  <Route path="sandbox-payments" element={<AdminSandboxPaymentsPage />} />
                 </Route>
                 
                 {/* Fallback */}
@@ -319,6 +358,7 @@ export default function App() {
               </Routes>
             </Suspense>
           </MapProvider>
+            </CartProvider>
         </AuthProvider>
       </BrowserRouter>
       </I18nProvider>

@@ -49,6 +49,7 @@ import { generateCafeJsonLd, generateBreadcrumbJsonLd } from "@/utils/seoUtils";
 import { CafeGallery } from "@/components/cafe/CafeGallery";
 import { RelatedCafes } from "@/components/cafe/RelatedCafes";
 import { CafeMenuHighlights } from "@/components/cafe/CafeMenuHighlights";
+import { CafePaymentModes } from "@/components/cafe/CafePaymentModes";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { WifiOff } from "lucide-react";
 
@@ -65,6 +66,7 @@ import { VisitorPhotoGallery } from "@/components/reviews/VisitorPhotoGallery";
 import { ReportModal } from "@/components/reviews/ReportModal";
 import { OwnerResponseModal } from "@/components/reviews/OwnerResponseModal";
 import { CafeLoyaltySection } from "@/components/cafe/CafeLoyaltySection";
+import { CafeStoreSection } from "@/components/cafe/CafeStoreSection";
 
 export default function CafeProfilePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -690,8 +692,24 @@ export default function CafeProfilePage() {
                 </div>
               </section>
 
+              {/* Accepted Payment Modes */}
+              <section className="space-y-6 pt-8 border-t border-brand-border" aria-labelledby="accepted-payments-heading">
+                <div className="space-y-1">
+                  <h2 id="accepted-payments-heading" className="text-3xl font-serif font-bold text-brand-charcoal">
+                    Accepted Payment Modes
+                  </h2>
+                  <p className="text-sm text-brand-muted">
+                    Available payment options when ordering or dining at {cafe.name}.
+                  </p>
+                </div>
+                <CafePaymentModes modes={cafe.acceptedPayments} variant="section" />
+              </section>
+
               {/* Menu Highlights */}
               <CafeMenuHighlights />
+
+              {/* Cafe Online Store & Merchandise */}
+              <CafeStoreSection cafeId={cafe.id} cafeName={cafe.name} />
 
               {/* Events, Specials & Announcements */}
               {((cafe.announcements && cafe.announcements.length > 0) ||
@@ -1127,6 +1145,10 @@ export default function CafeProfilePage() {
                       );
                     })}
                   </div>
+                </div>
+
+                <div className="relative z-10 pt-2 border-t border-white/10">
+                  <CafePaymentModes modes={cafe.acceptedPayments} variant="sidebar" />
                 </div>
 
                 <div className="space-y-4 pt-4 relative z-10">

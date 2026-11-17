@@ -11,6 +11,7 @@ import { RedirectController } from '../controllers/redirectController.js';
 import { TestimonialController } from '../controllers/testimonialController.js';
 import { InquiryController } from '../controllers/inquiryController.js';
 import { uploadMedia } from '../middleware/uploadMiddleware.js';
+import { sandboxPaymentController } from '../controllers/sandboxPaymentController.js';
 
 const router = Router();
 const adminController = new AdminController();
@@ -90,6 +91,8 @@ router.get('/cafes', adminController.getCafes);
 router.get('/cafes/:id', adminController.getCafeById);
 router.patch('/cafes/:id/status', adminController.updateCafeStatus);
 router.patch('/cafes/:id/toggle-flag', adminController.toggleCafeFlag);
+router.patch('/cafes/:id/payment-modes', adminController.updateCafePaymentModes);
+router.put('/cafes/:id/payment-modes', adminController.updateCafePaymentModes);
 router.patch('/cafes/:id/owner', adminController.updateCafeOwner);
 
 // Users
@@ -199,4 +202,19 @@ router.get('/gift-cards/audit', giftCardController.reconcileLedgers);
 router.post('/gift-cards/reconcile', giftCardController.reconcileLedgers);
 router.post('/gift-cards/expire', giftCardController.expireStaleCards);
 
+// Stage 45 Admin Merchandise & Online Store Moderation
+import { storeController } from '../controllers/storeController.js';
+router.get('/store/products', storeController.getAdminProducts);
+router.patch('/store/products/:productId/status', storeController.adminUpdateProductStatus);
+
+// Admin Sandbox Payment Setup & Simulation per Enabled Cafe Payment Method
+router.get('/sandbox-payments', sandboxPaymentController.listOverview);
+router.patch('/sandbox-payments/:paymentId/status', sandboxPaymentController.updatePaymentStatus);
+router.get('/cafes/:id/sandbox-payments', sandboxPaymentController.getCafeOverview);
+router.put('/cafes/:id/sandbox-payments/configs/:method', sandboxPaymentController.upsertConfig);
+router.delete('/cafes/:id/sandbox-payments/configs/:method', sandboxPaymentController.deleteConfig);
+router.post('/cafes/:id/sandbox-payments/configs/generate', sandboxPaymentController.generateConfigs);
+router.post('/cafes/:id/sandbox-payments/generate', sandboxPaymentController.generatePayment);
+
 export default router;
+

@@ -131,6 +131,7 @@ export interface Cafe {
   latitude?: number | null;
   longitude?: number | null;
   priceRange?: number | string | null;
+  acceptedPayments?: string[];
   rating?: number | null;
   reviewCount?: number;
   isFeatured?: boolean;

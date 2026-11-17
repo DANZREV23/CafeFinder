@@ -5,6 +5,7 @@ import { prisma } from '../config/database.js';
 import { ActivityLogService } from './activityLogService.js';
 import { OwnerCafeSummaryDto, OwnerChangeRequestDto, OwnerDashboardDto, OwnerReviewDto } from '../dtos/ownerDto.js';
 import { sanitizePlain } from '../utils/sanitization.js';
+import { normalizeAcceptedPayments } from '../utils/paymentModes.js';
 
 import { MenuRepository } from '../repositories/menuRepository.js';
 import { mapToMenuDto } from '../dtos/menuDto.js';
@@ -69,21 +70,44 @@ export class OwnerService {
   async updateBusiness(cafeId: string, userId: string, isAdmin: boolean, data: Record<string, unknown>) {
     const cafe = await this.requireCafe(cafeId, userId, isAdmin);
     const updated = await prisma.cafe.update({ where: { id: cafe.id }, data: {
-      shortDescription: sanitizePlain(data.shortDescription as string),
-      description: sanitizePlain(data.description as string),
-      address: data.address ? sanitizePlain(data.address as string) : undefined,
-      city: data.city ? sanitizePlain(data.city as string) : undefined,
-      state: data.state ? sanitizePlain(data.state as string) : "",
-      country: data.country ? sanitizePlain(data.country as string) : undefined,
-      postalCode: data.postalCode ? sanitizePlain(data.postalCode as string) : "",
-      phone: data.phone ? sanitizePlain(data.phone as string) : null,
-      email: data.email ? sanitizePlain(data.email as string) : null,
-      website: data.website ? sanitizePlain(data.website as string) : null,
-      instagram: data.instagram ? sanitizePlain(data.instagram as string) : null,
-      facebook: data.facebook ? sanitizePlain(data.facebook as string) : null,
-      priceRange: data.priceRange as number
+      ...(data.shortDescription !== undefined ? { shortDescription: sanitizePlain(data.shortDescription as string) } : {}),
+      ...(data.description !== undefined ? { description: sanitizePlain(data.description as string) } : {}),
+      ...(data.address !== undefined ? { address: data.address ? sanitizePlain(data.address as string) : undefined } : {}),
+      ...(data.city !== undefined ? { city: data.city ? sanitizePlain(data.city as string) : undefined } : {}),
+      ...(data.state !== undefined ? { state: data.state ? sanitizePlain(data.state as string) : "" } : {}),
+      ...(data.country !== undefined ? { country: data.country ? sanitizePlain(data.country as string) : undefined } : {}),
+      ...(data.postalCode !== undefined ? { postalCode: data.postalCode ? sanitizePlain(data.postalCode as string) : "" } : {}),
+      ...(data.phone !== undefined ? { phone: data.phone ? sanitizePlain(data.phone as string) : null } : {}),
+      ...(data.email !== undefined ? { email: data.email ? sanitizePlain(data.email as string) : null } : {}),
+      ...(data.website !== undefined ? { website: data.website ? sanitizePlain(data.website as string) : null } : {}),
+      ...(data.instagram !== undefined ? { instagram: data.instagram ? sanitizePlain(data.instagram as string) : null } : {}),
+      ...(data.facebook !== undefined ? { facebook: data.facebook ? sanitizePlain(data.facebook as string) : null } : {}),
+      ...(data.priceRange !== undefined ? { priceRange: data.priceRange as number } : {}),
+      ...(typeof data.isOpen247 === 'boolean' ? { isOpen247: data.isOpen247 } : {}),
+      ...(data.acceptedPayments !== undefined ? { acceptedPayments: normalizeAcceptedPayments(data.acceptedPayments, false) } : {})
     }, include: ownerCafeInclude });
     await this.activityLogs.logAction({ userId, action: 'OWNER_UPDATED_CAFE', entityType: 'Cafe', entityId: cafe.id, description: `Updated business information for ${cafe.name}` });
+    return { ...updated, ratingAverage: Number(updated.ratingAverage) };
+  }
+
+  async updatePaymentModes(cafeId: string, userId: string, isAdmin: boolean, acceptedPayments: unknown) {
+    const cafe = await this.requireCafe(cafeId, userId, isAdmin);
+    if (!Array.isArray(acceptedPayments) && typeof acceptedPayments !== 'string') {
+      throw fail('acceptedPayments must be an array of payment modes', 400);
+    }
+    const normalized = normalizeAcceptedPayments(acceptedPayments, false);
+    const updated = await prisma.cafe.update({
+      where: { id: cafe.id },
+      data: { acceptedPayments: normalized },
+      include: ownerCafeInclude
+    });
+    await this.activityLogs.logAction({
+      userId,
+      action: 'OWNER_UPDATED_CAFE_PAYMENT_MODES',
+      entityType: 'Cafe',
+      entityId: cafe.id,
+      description: `Updated accepted payment modes for ${cafe.name} (${normalized.length ? normalized.join(', ') : 'none'})`
+    });
     return { ...updated, ratingAverage: Number(updated.ratingAverage) };
   }
 
@@ -111,14 +135,17 @@ export class OwnerService {
     return this.mapChangeRequest(updated);
   }
 
-  async updateHours(cafeId: string, userId: string, isAdmin: boolean, hours: Array<{ dayOfWeek: number; isClosed: boolean; openTime?: string | null; closeTime?: string | null }>) {
+  async updateHours(cafeId: string, userId: string, isAdmin: boolean, hours: Array<{ dayOfWeek: number; isClosed: boolean; openTime?: string | null; closeTime?: string | null }>, isOpen247?: boolean) {
     const cafe = await this.requireCafe(cafeId, userId, isAdmin);
     if (hours.length !== 7 || new Set(hours.map(hour => hour.dayOfWeek)).size !== 7) throw fail('A complete weekly schedule is required');
     await prisma.$transaction(async tx => {
       await tx.cafeHours.deleteMany({ where: { cafeId: cafe.id } });
       await tx.cafeHours.createMany({ data: hours.map(hour => ({ cafeId: cafe.id, dayOfWeek: hour.dayOfWeek, isClosed: hour.isClosed, openTime: hour.isClosed ? null : hour.openTime, closeTime: hour.isClosed ? null : hour.closeTime })) });
+      if (typeof isOpen247 === 'boolean') {
+        await tx.cafe.update({ where: { id: cafe.id }, data: { isOpen247 } });
+      }
     });
-    await this.activityLogs.logAction({ userId, action: 'OWNER_UPDATED_CAFE_HOURS', entityType: 'Cafe', entityId: cafe.id, description: `Updated hours for ${cafe.name}` });
+    await this.activityLogs.logAction({ userId, action: 'OWNER_UPDATED_CAFE_HOURS', entityType: 'Cafe', entityId: cafe.id, description: `Updated hours for ${cafe.name}${isOpen247 ? ' (Open 24/7)' : ''}` });
     return this.getOwnedCafe(cafe.id, userId, isAdmin);
   }
 
@@ -795,7 +822,7 @@ export class OwnerService {
   }
 
   private mapSummary(cafe: any): OwnerCafeSummaryDto {
-    return { id: cafe.id, name: cafe.name, slug: cafe.slug, city: cafe.city, address: cafe.address, status: cafe.status, verified: cafe.verified, ratingAverage: Number(cafe.ratingAverage), reviewCount: cafe._count.reviews, favoriteCount: cafe._count.favorites, photoCount: cafe._count.photos, coverImage: cafe.photos[0]?.url || null };
+    return { id: cafe.id, name: cafe.name, slug: cafe.slug, city: cafe.city, address: cafe.address, status: cafe.status, verified: cafe.verified, ratingAverage: Number(cafe.ratingAverage), reviewCount: cafe._count.reviews, favoriteCount: cafe._count.favorites, photoCount: cafe._count.photos, coverImage: cafe.photos[0]?.url || null, acceptedPayments: Array.isArray(cafe.acceptedPayments) ? cafe.acceptedPayments : [], isOpen247: Boolean(cafe.isOpen247) };
   }
 
   private mapChangeRequest(request: any): OwnerChangeRequestDto {

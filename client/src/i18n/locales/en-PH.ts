@@ -35,6 +35,7 @@ export const enPH = {
   nav: {
     home: "Home",
     explore: "Explore",
+    shop: "Shop",
     events: "Events & Specials",
     rewards: "Rewards",
     giftCards: "Gift Cards",

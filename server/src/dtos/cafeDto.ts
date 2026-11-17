@@ -10,11 +10,13 @@ export interface PublicCafeSummaryDto {
   latitude?: number | null;
   longitude?: number | null;
   priceRange?: number | null;
+  acceptedPayments?: string[];
   rating?: number | null;
   reviewCount?: number;
   isFeatured?: boolean;
   isTrending?: boolean;
   isVerified?: boolean;
+  isOpen247?: boolean;
   coverImage?: string | null;
   photos?: any[];
   amenities?: any[];
@@ -36,11 +38,13 @@ export function mapToPublicCafeSummary(cafe: any): PublicCafeSummaryDto {
     latitude: cafe.latitude,
     longitude: cafe.longitude,
     priceRange: cafe.priceRange,
+    acceptedPayments: Array.isArray(cafe.acceptedPayments) ? cafe.acceptedPayments : ['ALL_EWALLETS', 'ALL_CARDS', 'OVER_THE_COUNTER'],
     rating: cafe.rating,
     reviewCount: cafe.reviewCount ?? 0,
     isFeatured: cafe.isFeatured ?? false,
     isTrending: cafe.isTrending ?? false,
     isVerified: cafe.isVerified ?? false,
+    isOpen247: Boolean(cafe.isOpen247),
     coverImage: coverPhoto?.url || cafe.coverImage || null,
     photos: cafe.photos || [],
     amenities: cafe.amenities || [],

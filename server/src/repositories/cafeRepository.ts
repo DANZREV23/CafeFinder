@@ -11,7 +11,9 @@ export interface CafeFilters {
   featured?: boolean;
   trending?: boolean;
   verified?: boolean;
+  isOpen247?: boolean;
   amenities?: string[];
+  paymentModes?: string[];
   sort?: 'rating' | 'latest' | 'name' | 'popular' | 'recommended';
   status?: string;
   currentUserId?: string;
@@ -28,7 +30,9 @@ export class CafeRepository {
       featured,
       trending,
       verified,
+      isOpen247,
       amenities,
+      paymentModes,
       sort = 'latest',
       status = 'PUBLISHED',
       currentUserId
@@ -38,6 +42,8 @@ export class CafeRepository {
     const safeLimit = Math.max(limit, 1);
     const skip = (safePage - 1) * safeLimit;
     const normalizedSearch = search ? normalizeSearchQuery(search) : undefined;
+    const lowerSearch = normalizedSearch?.toLowerCase() || '';
+    const matches247Search = lowerSearch.includes('24/7') || lowerSearch.includes('24 hours') || lowerSearch.includes('24hrs');
 
     const where: Prisma.CafeWhereInput = {
       status: status as any,
@@ -53,6 +59,7 @@ export class CafeRepository {
             { description: { contains: normalizedSearch, mode: 'insensitive' } },
             { city: { contains: normalizedSearch, mode: 'insensitive' } },
             { address: { contains: normalizedSearch, mode: 'insensitive' } },
+            ...(matches247Search ? [{ isOpen247: true }] : []),
             {
               amenities: {
                 some: {
@@ -87,6 +94,10 @@ export class CafeRepository {
       where.verified = true;
     }
 
+    if (isOpen247 === true) {
+      where.isOpen247 = true;
+    }
+
     if (amenities && amenities.length > 0) {
       where.AND = [
         ...(where.AND as any[] || []),
@@ -96,6 +107,15 @@ export class CafeRepository {
               amenity: { slug }
             }
           }
+        }))
+      ];
+    }
+
+    if (paymentModes && paymentModes.length > 0) {
+      where.AND = [
+        ...(where.AND as any[] || []),
+        ...paymentModes.map(mode => ({
+          acceptedPayments: { has: mode }
         }))
       ];
     }

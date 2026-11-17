@@ -6,7 +6,8 @@ import { InquiryController } from '../controllers/inquiryController.js';
 import { LoyaltyController } from '../controllers/loyaltyController.js';
 import { ClaimController } from '../controllers/claimController.js';
 import { GiftCardController } from '../controllers/giftCardController.js';
-import { uploadOwnerPhoto } from '../middleware/uploadMiddleware.js';
+import { storeController } from '../controllers/storeController.js';
+import { uploadOwnerPhoto, uploadMedia } from '../middleware/uploadMiddleware.js';
 import { submissionRateLimit, ownerActionRateLimit } from '../config/security.js';
 
 const router = Router();
@@ -33,6 +34,8 @@ router.get('/cafes', controller.getCafes);
 router.get('/cafes/:id', controller.getCafe);
 router.get('/cafes/:cafeId/analytics', analyticsController.getAnalytics);
 router.patch('/cafes/:id/business', submissionRateLimit, controller.updateBusiness);
+router.patch('/cafes/:id/payment-modes', ownerActionRateLimit, controller.updatePaymentModes);
+router.put('/cafes/:id/payment-modes', ownerActionRateLimit, controller.updatePaymentModes);
 router.put('/cafes/:id/hours', submissionRateLimit, controller.updateHours);
 router.put('/cafes/:id/amenities', submissionRateLimit, controller.updateAmenities);
 router.get('/cafes/:id/reviews', controller.getReviews);
@@ -104,5 +107,21 @@ router.post('/gift-cards/:cardId/cancel', ownerActionRateLimit, giftCardControll
 router.post('/gift-cards/:cardId/suspend', ownerActionRateLimit, giftCardController.suspendCard);
 router.post('/gift-cards/:cardId/reinstate', ownerActionRateLimit, giftCardController.reinstateCard);
 router.get('/gift-cards/cafes/:cafeId/analytics', giftCardController.getOwnerAnalytics);
+
+// Stage 45 Cafe Merchandise & Online Store Management
+router.get('/store/cafes/:cafeId/products', storeController.getOwnerProducts);
+router.post('/store/cafes/:cafeId/products/images/upload', ownerActionRateLimit, uploadMedia.single('image'), storeController.uploadProductImage);
+router.post('/store/cafes/:cafeId/products', ownerActionRateLimit, storeController.createProduct);
+router.patch('/store/products/:productId', ownerActionRateLimit, storeController.updateProduct);
+router.delete('/store/products/:productId', ownerActionRateLimit, storeController.deleteProduct);
+router.post('/store/cafes/:cafeId/products/:productId/inventory', ownerActionRateLimit, storeController.adjustInventory);
+router.get('/store/cafes/:cafeId/inventory', storeController.getInventoryTransactions);
+router.get('/store/cafes/:cafeId/orders', storeController.getOwnerOrders);
+router.patch('/store/orders/:orderId/status', ownerActionRateLimit, storeController.updateOrderStatus);
+router.post('/store/orders/:orderId/verify-payment', ownerActionRateLimit, storeController.verifyOrderPayment);
+router.get('/store/cafes/:cafeId/settings', storeController.getOwnerStoreSettings);
+router.put('/store/cafes/:cafeId/settings', ownerActionRateLimit, storeController.updateOwnerStoreSettings);
+router.get('/store/cafes/:cafeId/analytics', storeController.getOwnerStoreAnalytics);
+router.post('/store/cafes/:cafeId/categories', ownerActionRateLimit, storeController.createCategory);
 
 export default router;

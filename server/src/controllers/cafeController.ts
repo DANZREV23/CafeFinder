@@ -7,6 +7,7 @@ import { AuthRequest } from '../middleware/authMiddleware.js';
 import { CafeAnalyticsEventType } from '@prisma/client';
 import { prisma } from '../config/database.js';
 import { LoyaltyService } from '../services/loyaltyService.js';
+import { normalizeAcceptedPayments } from '../utils/paymentModes.js';
 
 const emptyToUndefined = (val: any) => (val === '' || val === null ? undefined : val);
 
@@ -29,7 +30,13 @@ export const getCafesQuerySchema = z.object({
   featured: z.preprocess(emptyToUndefined, z.string().optional().transform((v) => (v === 'true' ? true : undefined))),
   trending: z.preprocess(emptyToUndefined, z.string().optional().transform((v) => (v === 'true' ? true : undefined))),
   verified: z.preprocess(emptyToUndefined, z.string().optional().transform((v) => (v === 'true' ? true : undefined))),
+  isOpen247: z.preprocess(emptyToUndefined, z.string().optional().transform((v) => (v === 'true' ? true : undefined))),
   amenities: z.preprocess(emptyToUndefined, z.string().optional().transform((v) => v ? v.split(',') : undefined)),
+  paymentModes: z.preprocess(emptyToUndefined, z.string().optional().transform((v) => {
+    if (!v) return undefined;
+    const normalized = normalizeAcceptedPayments(v, false);
+    return normalized.length > 0 ? normalized : undefined;
+  })),
   sort: z.preprocess(emptyToUndefined, z.enum(['rating', 'latest', 'name', 'popular', 'recommended']).optional()),
 });
 

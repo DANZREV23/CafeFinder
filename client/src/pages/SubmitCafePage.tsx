@@ -22,6 +22,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { SEO } from '@/components/common/SEO';
 import { toast } from 'react-hot-toast';
+import { CAFE_PAYMENT_MODES, DEFAULT_CAFE_PAYMENT_MODES, getPaymentModeLabel } from '../utils/paymentModes';
 
 const STEPS = [
   { id: 'basic', title: 'Basic Info', icon: Coffee },
@@ -51,6 +52,7 @@ export default function SubmitCafePage() {
     city: 'Davao City',
     country: 'Philippines',
     priceRange: 2,
+    acceptedPayments: [...DEFAULT_CAFE_PAYMENT_MODES],
     amenityIds: [],
   });
 
@@ -89,6 +91,16 @@ export default function SubmitCafePage() {
         ? current.filter(id => id !== amenityId)
         : [...current, amenityId];
       return { ...prev, amenityIds: updated };
+    });
+  };
+
+  const handlePaymentModeToggle = (modeKey: string) => {
+    setFormData(prev => {
+      const current = prev.acceptedPayments || [];
+      const updated = current.includes(modeKey)
+        ? current.filter(m => m !== modeKey)
+        : [...current, modeKey];
+      return { ...prev, acceptedPayments: updated };
     });
   };
 
@@ -339,32 +351,68 @@ export default function SubmitCafePage() {
           <motion.div 
             initial={{ opacity: 0, x: 20 }} 
             animate={{ opacity: 1, x: 0 }} 
+            className="space-y-8"
           >
-            {fetchingAmenities ? (
-              <div className="flex justify-center py-12">
-                <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
+            <div>
+              <h3 className="text-sm font-semibold text-neutral-800 mb-3">Amenities & Vibe</h3>
+              {fetchingAmenities ? (
+                <div className="flex justify-center py-12">
+                  <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {amenities.map((amenity) => (
+                    <button
+                      key={amenity.id}
+                      type="button"
+                      onClick={() => handleAmenityToggle(amenity.id)}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all text-left ${
+                        formData.amenityIds?.includes(amenity.id)
+                          ? 'bg-amber-50 border-amber-500 text-amber-700'
+                          : 'bg-white border-neutral-200 text-neutral-600 hover:border-amber-200'
+                      }`}
+                    >
+                      <div className="w-4 h-4 rounded border flex items-center justify-center border-current">
+                        {formData.amenityIds?.includes(amenity.id) && <Check className="w-3 h-3" />}
+                      </div>
+                      <span className="text-sm truncate">{amenity.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-neutral-200 pt-6">
+              <h3 className="text-sm font-semibold text-neutral-800 mb-1">Accepted Payment Modes</h3>
+              <p className="text-xs text-neutral-500 mb-3">
+                Let customers know which payment methods this cafe accepts.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {CAFE_PAYMENT_MODES.map((mode) => {
+                  const selected = (formData.acceptedPayments || []).includes(mode.key);
+                  return (
+                    <button
+                      key={mode.key}
+                      type="button"
+                      onClick={() => handlePaymentModeToggle(mode.key)}
+                      className={`flex items-start gap-2.5 px-3.5 py-3 rounded-lg border transition-all text-left ${
+                        selected
+                          ? 'bg-amber-50 border-amber-500 text-amber-900'
+                          : 'bg-white border-neutral-200 text-neutral-600 hover:border-amber-200'
+                      }`}
+                    >
+                      <div className="w-4 h-4 mt-0.5 rounded border flex items-center justify-center border-current shrink-0">
+                        {selected && <Check className="w-3 h-3" />}
+                      </div>
+                      <div>
+                        <span className="text-sm font-semibold block">{mode.label}</span>
+                        <span className="text-[11px] opacity-80 block mt-0.5">{mode.description}</span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {amenities.map((amenity) => (
-                  <button
-                    key={amenity.id}
-                    type="button"
-                    onClick={() => handleAmenityToggle(amenity.id)}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all text-left ${
-                      formData.amenityIds?.includes(amenity.id)
-                        ? 'bg-amber-50 border-amber-500 text-amber-700'
-                        : 'bg-white border-neutral-200 text-neutral-600 hover:border-amber-200'
-                    }`}
-                  >
-                    <div className="w-4 h-4 rounded border flex items-center justify-center border-current">
-                      {formData.amenityIds?.includes(amenity.id) && <Check className="w-3 h-3" />}
-                    </div>
-                    <span className="text-sm truncate">{amenity.name}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+            </div>
           </motion.div>
         );
       case 4:
@@ -422,6 +470,21 @@ export default function SubmitCafePage() {
                     })
                   ) : (
                     <span className="text-neutral-400 text-xs italic">No amenities selected</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="border-t border-neutral-200 pt-4">
+                <h4 className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">Accepted Payment Modes</h4>
+                <div className="flex flex-wrap gap-2">
+                  {formData.acceptedPayments?.length ? (
+                    formData.acceptedPayments.map(modeKey => (
+                      <span key={modeKey} className="bg-amber-50 border border-amber-200 px-2.5 py-1 rounded text-xs font-medium text-amber-800">
+                        {getPaymentModeLabel(modeKey)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-neutral-400 text-xs italic">No payment modes selected</span>
                   )}
                 </div>
               </div>

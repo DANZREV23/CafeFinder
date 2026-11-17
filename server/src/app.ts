@@ -1,4 +1,5 @@
 import express from 'express';
+import type http from 'http';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -41,6 +42,7 @@ import specialRoutes from './routes/special.routes.js';
 import inquiryRoutes from './routes/inquiry.routes.js';
 import favoriteRoutes from './routes/favorite.routes.js';
 import giftCardRoutes from './routes/giftCard.routes.js';
+import storeRoutes from './routes/store.routes.js';
 
 const getCurrentDir = () => {
   if (typeof __dirname !== 'undefined') {
@@ -90,7 +92,7 @@ const resolveClientSourceHtml = (): string | null => {
   return null;
 };
 
-export async function createApp() {
+export async function createApp(httpServer?: http.Server) {
   const app = express();
 
   // Trust the first proxy (required for rate limiting on Cloud Run/behind Nginx)
@@ -189,6 +191,7 @@ export async function createApp() {
   app.use('/api/inquiries', inquiryRoutes);
   app.use('/api/favorites', favoriteRoutes);
   app.use('/api/gift-cards', giftCardRoutes);
+  app.use('/api/store', storeRoutes);
 
   // SEO Routes (Robots and Sitemap)
   app.use('/', seoRoutes);
@@ -227,7 +230,10 @@ export async function createApp() {
     const viteConfigFile = viteConfigCandidates.find(p => fs.existsSync(p)) || path.resolve(process.cwd(), 'vite.config.ts');
 
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : (httpServer ? { server: httpServer } : false),
+      },
       appType: 'custom',
       configFile: viteConfigFile,
     });

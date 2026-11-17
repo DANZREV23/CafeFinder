@@ -6,6 +6,7 @@ import { PageContainer } from '../components/layout/PageContainer';
 import { ownerService } from '../services/ownerService';
 import { ownerCafeService } from '../services/ownerCafeService';
 import toast from 'react-hot-toast';
+import { CAFE_PAYMENT_MODES, DEFAULT_CAFE_PAYMENT_MODES } from '../utils/paymentModes';
 
 enum ChangeType {
   BUSINESS_INFO = 'BUSINESS_INFO',
@@ -33,6 +34,7 @@ export default function OwnerCafeChangeRequestFormPage() {
               initialPayload[key] = r.data[key] || '';
             });
             initialPayload.priceRange = r.data.priceRange || 2;
+            initialPayload.acceptedPayments = Array.isArray(r.data.acceptedPayments) ? r.data.acceptedPayments : [...DEFAULT_CAFE_PAYMENT_MODES];
           } else {
             ['address', 'city', 'state', 'country', 'postalCode'].forEach(key => {
               initialPayload[key] = r.data[key] || '';
@@ -204,6 +206,35 @@ export default function OwnerCafeChangeRequestFormPage() {
                         <option value={4}>₱₱₱₱ - Luxury</option>
                       </select>
                     </label>
+                    <div className="space-y-2">
+                      <span className="text-sm font-bold text-brand-charcoal block">Accepted Payment Modes</span>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        {CAFE_PAYMENT_MODES.map((mode) => {
+                          const current: string[] = Array.isArray(payload.acceptedPayments) ? payload.acceptedPayments : [...DEFAULT_CAFE_PAYMENT_MODES];
+                          const checked = current.includes(mode.key);
+                          return (
+                            <label
+                              key={mode.key}
+                              className={`flex items-center gap-2.5 rounded-xl border p-3 text-sm cursor-pointer transition-colors ${
+                                checked ? 'border-brand-coffee bg-brand-cream/40 font-semibold text-brand-charcoal' : 'border-brand-border text-brand-muted'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  const next = e.target.checked
+                                    ? [...current, mode.key]
+                                    : current.filter((m) => m !== mode.key);
+                                  updatePayload('acceptedPayments', next);
+                                }}
+                              />
+                              <span>{mode.label}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-5">

@@ -772,6 +772,52 @@ export async function startLocalPostgresServer(): Promise<string> {
       console.warn('[LocalPostgres]: Notice during Stage 44 schema sync:', gcErr.message || gcErr);
     }
 
+    // Ensure Stage 45 Store & Merchandise schema tables exist in local PGlite instance
+    try {
+      const storeCheck = await pgliteDbInstance.query(`SELECT to_regclass('public.cafe_products') AS reg;`);
+      if (!storeCheck?.rows?.[0]?.reg) {
+        console.log('[LocalPostgres]: cafe_products not found. Applying Stage 45 Store & Merchandise migration SQL...');
+        const migrationPath = path.resolve(process.cwd(), 'prisma/migrations/20261112000000_cafe_store_merchandise/migration.sql');
+        if (fs.existsSync(migrationPath)) {
+          const migrationSql = fs.readFileSync(migrationPath, 'utf8');
+          await pgliteDbInstance.exec(migrationSql);
+          console.log('[LocalPostgres]: Stage 45 Store & Merchandise migration applied successfully.');
+        } else {
+          console.warn('[LocalPostgres]: Stage 45 migration file not found at:', migrationPath);
+        }
+      }
+    } catch (storeErr: any) {
+      console.warn('[LocalPostgres]: Notice during Stage 45 schema sync:', storeErr.message || storeErr);
+    }
+
+    // Ensure acceptedPayments column exists on cafes & cafe_submissions in local PGlite instance
+    try {
+      await pgliteDbInstance.exec(`
+        ALTER TABLE "cafes" ADD COLUMN IF NOT EXISTS "acceptedPayments" TEXT[] NOT NULL DEFAULT ARRAY['ALL_EWALLETS', 'ALL_CARDS', 'OVER_THE_COUNTER']::TEXT[];
+        ALTER TABLE "cafe_submissions" ADD COLUMN IF NOT EXISTS "acceptedPayments" TEXT[] NOT NULL DEFAULT ARRAY['ALL_EWALLETS', 'ALL_CARDS', 'OVER_THE_COUNTER']::TEXT[];
+        ALTER TABLE "cafes" ADD COLUMN IF NOT EXISTS "isOpen247" BOOLEAN NOT NULL DEFAULT false;
+        ALTER TABLE "cafe_submissions" ADD COLUMN IF NOT EXISTS "isOpen247" BOOLEAN NOT NULL DEFAULT false;
+        CREATE INDEX IF NOT EXISTS "cafes_isOpen247_idx" ON "cafes"("isOpen247");
+      `);
+    } catch (payColErr: any) {
+      console.warn('[LocalPostgres]: Notice during acceptedPayments / isOpen247 schema sync:', payColErr.message || payColErr);
+    }
+
+    // Ensure Sandbox Payment tables exist in local PGlite instance
+    try {
+      const sbxCheck = await pgliteDbInstance.query(`SELECT to_regclass('public.cafe_sandbox_payment_configs') AS reg;`);
+      if (!sbxCheck?.rows?.[0]?.reg) {
+        const sbxMigrationPath = path.resolve(process.cwd(), 'prisma/migrations/20261117000000_cafe_sandbox_payments/migration.sql');
+        if (fs.existsSync(sbxMigrationPath)) {
+          const sbxSql = fs.readFileSync(sbxMigrationPath, 'utf8');
+          await pgliteDbInstance.exec(sbxSql);
+          console.log('[LocalPostgres]: Sandbox payments migration applied successfully.');
+        }
+      }
+    } catch (sbxErr: any) {
+      console.warn('[LocalPostgres]: Notice during sandbox payments schema sync:', sbxErr.message || sbxErr);
+    }
+
     console.log('[LocalPostgres]: Creating serialized wire-protocol server...');
     localServerInstance = createSerializedPgliteServer(pgliteDbInstance);
 
