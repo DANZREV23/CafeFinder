@@ -13,7 +13,8 @@ import {
   Info,
   X,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  Clock
 } from 'lucide-react';
 import { cafeSubmissionService, CreateSubmissionData } from '../services/cafeSubmissionService';
 import { cafeService } from '../services/cafeService';
@@ -52,6 +53,7 @@ export default function SubmitCafePage() {
     city: 'Davao City',
     country: 'Philippines',
     priceRange: 2,
+    isOpen247: false,
     acceptedPayments: [...DEFAULT_CAFE_PAYMENT_MODES],
     amenityIds: [],
   });
@@ -239,6 +241,30 @@ export default function SubmitCafePage() {
                   </button>
                 ))}
               </div>
+            </div>
+            <div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(formData.isOpen247)}
+                onClick={() => setFormData(prev => ({ ...prev, isOpen247: !prev.isOpen247 }))}
+                className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-lg border transition-all text-left cursor-pointer ${
+                  formData.isOpen247
+                    ? 'bg-teal-50/70 border-teal-500 text-teal-900'
+                    : 'bg-white border-neutral-200 text-neutral-700 hover:border-amber-200'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Clock className={`w-4 h-4 shrink-0 ${formData.isOpen247 ? 'text-teal-600' : 'text-neutral-400'}`} />
+                  <div>
+                    <span className="text-sm font-medium block">Open 24/7</span>
+                    <span className="text-xs text-neutral-500 block">Check if this cafe operates 24 hours a day, 7 days a week</span>
+                  </div>
+                </div>
+                <div className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 ${formData.isOpen247 ? 'bg-teal-600 border-teal-600 text-white' : 'border-neutral-300 bg-white'}`}>
+                  {formData.isOpen247 && <Check className="w-3.5 h-3.5" />}
+                </div>
+              </button>
             </div>
           </motion.div>
         );
@@ -446,8 +472,15 @@ export default function SubmitCafePage() {
                   <h3 className="font-semibold text-lg text-neutral-900">{formData.name || 'Untitled Cafe'}</h3>
                   <p className="text-neutral-500 text-sm">{formData.address}, {formData.city}</p>
                 </div>
-                <div className="bg-amber-100 text-amber-700 text-xs font-bold px-2 py-1 rounded">
-                  {'₱'.repeat(formData.priceRange || 2)}
+                <div className="flex items-center gap-2">
+                  {formData.isOpen247 && (
+                    <span className="inline-flex items-center gap-1 bg-teal-100 text-teal-800 text-xs font-bold px-2.5 py-1 rounded">
+                      <Clock className="w-3 h-3" /> Open 24/7
+                    </span>
+                  )}
+                  <div className="bg-amber-100 text-amber-700 text-xs font-bold px-2 py-1 rounded">
+                    {'₱'.repeat(formData.priceRange || 2)}
+                  </div>
                 </div>
               </div>
               

@@ -104,6 +104,7 @@ export const adminService = {
     verified?: boolean; 
     featured?: boolean; 
     trending?: boolean; 
+    isOpen247?: boolean;
     city?: string;
     search?: string; 
     sortBy?: string;
@@ -115,6 +116,7 @@ export const adminService = {
     if (params.verified !== undefined) query.append('verified', params.verified.toString());
     if (params.featured !== undefined) query.append('featured', params.featured.toString());
     if (params.trending !== undefined) query.append('trending', params.trending.toString());
+    if (params.isOpen247 !== undefined) query.append('isOpen247', params.isOpen247.toString());
     if (params.city) query.append('city', params.city);
     if (params.search) query.append('search', params.search);
     if (params.sortBy) query.append('sortBy', params.sortBy);
@@ -135,7 +137,7 @@ export const adminService = {
     });
   },
 
-  async toggleCafeFlag(id: string, flag: 'verified' | 'featured' | 'trending', value: boolean): Promise<ApiResponse<Cafe>> {
+  async toggleCafeFlag(id: string, flag: 'verified' | 'featured' | 'trending' | 'isOpen247', value: boolean): Promise<ApiResponse<Cafe>> {
     return fetchApi<ApiResponse<Cafe>>(`/admin/cafes/${id}/toggle-flag`, {
       method: 'PATCH',
       body: JSON.stringify({ flag, value })

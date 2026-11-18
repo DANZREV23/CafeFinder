@@ -51,10 +51,11 @@ export default function ExplorePage() {
   const featured = searchParams.get("featured") === "true" ? true : undefined;
   const trending = searchParams.get("trending") === "true" ? true : undefined;
   const verified = searchParams.get("verified") === "true" ? true : undefined;
+  const isOpen247 = searchParams.get("isOpen247") === "true" ? true : undefined;
   const amenities = searchParams.get("amenities") ? searchParams.get("amenities")!.split(",") : [];
   const paymentModes = searchParams.get("paymentModes") ? searchParams.get("paymentModes")!.split(",") : [];
 
-  const hasFilters = Boolean(search || city || priceRange || featured || trending || verified || amenities.length > 0 || paymentModes.length > 0);
+  const hasFilters = Boolean(search || city || priceRange || featured || trending || verified || isOpen247 || amenities.length > 0 || paymentModes.length > 0);
 
   const filters = {
     city,
@@ -62,6 +63,7 @@ export default function ExplorePage() {
     featured: featured === true,
     trending: trending === true,
     verified: verified === true,
+    isOpen247: isOpen247 === true,
     amenities,
     paymentModes,
   };
@@ -80,6 +82,7 @@ export default function ExplorePage() {
         featured,
         trending,
         verified,
+        isOpen247,
         amenities: amenities.length > 0 ? amenities.join(",") : undefined,
         paymentModes: paymentModes.length > 0 ? paymentModes.join(",") : undefined,
       });
@@ -101,7 +104,7 @@ export default function ExplorePage() {
     fetchCafes();
     window.scrollTo({ top: 0, behavior: "auto" });
     resultListRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-  }, [page, search, sort, city, priceRange, featured, trending, verified, amenities.join(","), paymentModes.join(",")]);
+  }, [page, search, sort, city, priceRange, featured, trending, verified, isOpen247, amenities.join(","), paymentModes.join(",")]);
 
   const updateParams = (updates: Record<string, any>) => {
     const newParams = new URLSearchParams(searchParams);
@@ -244,6 +247,7 @@ export default function ExplorePage() {
                   featured={featured}
                   trending={trending}
                   verified={verified}
+                  isOpen247={isOpen247}
                   amenities={amenities}
                   paymentModes={paymentModes}
                   onRemove={handleRemoveFilter}

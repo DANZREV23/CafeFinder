@@ -124,7 +124,14 @@ export default function SubmissionDetailsPage() {
               <div className="flex flex-col md:flex-row justify-between gap-8">
                 <div className="flex-1 space-y-6">
                   <div>
-                    <h1 className="text-3xl font-bold text-neutral-900 mb-2">{submission.name}</h1>
+                    <div className="flex flex-wrap items-center gap-3 mb-2">
+                      <h1 className="text-3xl font-bold text-neutral-900">{submission.name}</h1>
+                      {submission.isOpen247 && (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-xs font-bold">
+                          <Clock className="w-3.5 h-3.5" /> Open 24/7
+                        </span>
+                      )}
+                    </div>
                     <p className="text-neutral-600 italic">"{submission.shortDescription}"</p>
                   </div>
 

@@ -130,13 +130,19 @@ export default function AdminChangeRequestDetailsPage() {
               {Object.entries(payload).map(([key, value]) => (
                 <div key={key} className="p-4 bg-stone-50 rounded-xl border border-stone-100 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6">
                   <div className="sm:w-1/3">
-                    <p className="text-xs font-bold text-stone-400 uppercase tracking-widest mb-1">{key.replace(/([A-Z])/g, ' $1').trim()}</p>
+                    <p className="text-xs font-bold text-stone-400 uppercase tracking-widest mb-1">
+                      {key === 'isOpen247' ? 'Open 24/7' : key.replace(/([A-Z])/g, ' $1').trim()}
+                    </p>
                   </div>
                   <div className="flex-1">
                     {typeof value === 'object' && value !== null ? (
                       <pre className="text-sm text-stone-800 whitespace-pre-wrap font-mono bg-white p-3 rounded border border-stone-200">
                         {JSON.stringify(value, null, 2)}
                       </pre>
+                    ) : typeof value === 'boolean' ? (
+                      <p className="text-sm text-stone-800 font-medium">
+                        {value ? 'Yes (Enabled)' : 'No (Disabled)'}
+                      </p>
                     ) : (
                       <p className="text-sm text-stone-800 font-medium">
                         {value === null || value === '' ? <span className="text-stone-400 italic">No value / Removed</span> : value.toString()}

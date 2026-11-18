@@ -323,6 +323,13 @@ export const AdminSubmissionDetailsPage: React.FC = () => {
                         <p className="text-[10px] text-stone-400 mb-0.5">Submission Type</p>
                         <p className="text-xs font-bold text-stone-900 uppercase tracking-wide">Community</p>
                       </div>
+                      <div className="w-px h-8 bg-stone-100" />
+                      <div>
+                        <p className="text-[10px] text-stone-400 mb-0.5">Schedule</p>
+                        <p className={clsx("text-xs font-bold uppercase tracking-wide", submission.isOpen247 ? "text-teal-700" : "text-stone-700")}>
+                          {submission.isOpen247 ? 'Open 24/7' : 'Standard Hours'}
+                        </p>
+                      </div>
                    </div>
                  </div>
               </div>

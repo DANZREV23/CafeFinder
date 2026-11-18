@@ -8,7 +8,8 @@ import {
   Star,
   MessageSquare,
   Coffee,
-  Award
+  Award,
+  Clock
 } from 'lucide-react';
 import { MainLayout } from '../components/layout/MainLayout';
 import { PageContainer } from '../components/layout/PageContainer';
@@ -92,7 +93,13 @@ export default function OwnerCafesPage() {
                       <Coffee size={48} className="opacity-20" />
                     </div>
                   )}
-                  <div className="absolute top-5 right-5">
+                  <div className="absolute top-5 right-5 flex items-center gap-2">
+                    {cafe.isOpen247 && (
+                      <span className="inline-flex items-center gap-1 text-[10px] uppercase font-black tracking-widest rounded-full px-3 py-1.5 shadow-lg border bg-teal-50/95 text-teal-700 border-teal-200 backdrop-blur-md">
+                        <Clock className="w-3 h-3" />
+                        24/7
+                      </span>
+                    )}
                     <span className={cn(
                       "text-[10px] uppercase font-black tracking-widest rounded-full px-4 py-1.5 shadow-lg border backdrop-blur-md",
                       cafe.status === 'PUBLISHED' 

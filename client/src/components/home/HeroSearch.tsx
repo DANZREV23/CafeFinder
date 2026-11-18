@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, MapPin, Coffee, ArrowRight, Wifi, BookOpen, Trees, Dog, Zap, VolumeX, Cookie, Car } from 'lucide-react';
+import { Search, MapPin, Coffee, ArrowRight, Wifi, BookOpen, Trees, Dog, Zap, VolumeX, Cookie, Car, Clock } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Button } from '../ui/Button';
 import { SearchInput } from '../ui/SearchInput';
@@ -15,6 +15,7 @@ const categories: Array<{ label: string; icon: React.ComponentType<{ size?: numb
   { label: 'Quiet Spots', icon: VolumeX, color: 'bg-indigo-50 text-indigo-600' },
   { label: 'Pastries', icon: Cookie, color: 'bg-pink-50 text-pink-600' },
   { label: 'Parking', icon: Car, color: 'bg-sky-50 text-sky-600', path: '/explore?amenities=parking' },
+  { label: 'Open 24/7', icon: Clock, color: 'bg-teal-50 text-teal-600', path: '/explore?isOpen247=true' },
 ];
 
 export const HeroSearch: React.FC = () => {

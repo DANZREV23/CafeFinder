@@ -375,6 +375,7 @@ export default function CafeProfilePage() {
 
   // Open/Closed Status Calculation
   const getStatus = () => {
+    if (cafe?.isOpen247) return { status: 'Open 24/7', color: 'text-emerald-500' };
     if (!cafe?.hours || cafe.hours.length === 0) return null;
     const now = new Date();
     const day = now.getDay();
@@ -593,6 +594,12 @@ export default function CafeProfilePage() {
                   {cafe.trending && (
                     <div className="flex items-center gap-1.5 px-3 py-1 bg-brand-cream text-brand-coffee rounded-full text-xs font-bold border border-brand-coffee/10">
                       {t("cafe.trending")}
+                    </div>
+                  )}
+                  {cafe.isOpen247 && (
+                    <div className="flex items-center gap-1.5 px-3 py-1 bg-teal-50 text-teal-700 rounded-full text-xs font-bold border border-teal-200">
+                      <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                      Open 24/7
                     </div>
                   )}
                   <div className="h-4 w-px bg-brand-border hidden md:block" />
@@ -1126,7 +1133,15 @@ export default function CafeProfilePage() {
                 </div>
 
                 <div className="space-y-6 relative z-10">
-                  <h3 className="text-2xl font-serif font-bold text-brand-accent-warm">{t("cafe.hours")}</h3>
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-2xl font-serif font-bold text-brand-accent-warm">{t("cafe.hours")}</h3>
+                    {cafe.isOpen247 && (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-500/20 border border-teal-400/30 text-teal-200 text-[11px] font-bold uppercase tracking-wider">
+                        <Clock className="w-3 h-3" aria-hidden="true" />
+                        Open 24/7
+                      </span>
+                    )}
+                  </div>
                   <div className="space-y-3">
                     {Array.from({ length: 7 }, (_, i) => {
                       const dayIdx = (i + 1) % 7; // Mon-Sun (1, 2, 3, 4, 5, 6, 0)
@@ -1140,7 +1155,13 @@ export default function CafeProfilePage() {
                           isToday ? "text-brand-accent-warm font-bold scale-[1.02] origin-left" : "text-white/40 font-medium"
                         )}>
                           <span>{dayName}</span>
-                          <span>{hours?.isClosed ? t("cafe.closed") : `${formatHourString(hours?.openTime || "")} - ${formatHourString(hours?.closeTime || "")}`}</span>
+                          <span>
+                            {cafe.isOpen247
+                              ? 'Open 24 Hours'
+                              : hours?.isClosed
+                              ? t("cafe.closed")
+                              : `${formatHourString(hours?.openTime || "")} - ${formatHourString(hours?.closeTime || "")}`}
+                          </span>
                         </div>
                       );
                     })}

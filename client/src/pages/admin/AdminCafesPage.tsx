@@ -23,7 +23,8 @@ import {
   Wallet,
   CreditCard,
   Banknote,
-  FlaskConical
+  FlaskConical,
+  Clock
 } from 'lucide-react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { adminService } from '../../services/adminService';
@@ -56,6 +57,7 @@ export const AdminCafesPage: React.FC = () => {
   const search = searchParams.get('search') || '';
   const city = searchParams.get('city') || '';
   const sortBy = searchParams.get('sortBy') || 'newest';
+  const isOpen247 = searchParams.get('isOpen247') || '';
   const page = parseInt(searchParams.get('page') || '1');
 
   const fetchCafes = useCallback(async () => {
@@ -66,6 +68,7 @@ export const AdminCafesPage: React.FC = () => {
         search, 
         city,
         sortBy,
+        isOpen247: isOpen247 === 'true' ? true : isOpen247 === 'false' ? false : undefined,
         page, 
         limit: 20 
       });
@@ -78,7 +81,7 @@ export const AdminCafesPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [status, search, city, sortBy, page]);
+  }, [status, search, city, sortBy, isOpen247, page]);
 
   useEffect(() => {
     fetchCafes();
@@ -131,17 +134,18 @@ export const AdminCafesPage: React.FC = () => {
       status, 
       city,
       sortBy,
+      isOpen247,
       search: formData.get('search') as string, 
       page: '1' 
     });
   };
 
-  const handleToggleFlag = async (id: string, flag: 'verified' | 'featured' | 'trending', currentValue: boolean) => {
+  const handleToggleFlag = async (id: string, flag: 'verified' | 'featured' | 'trending' | 'isOpen247', currentValue: boolean) => {
     try {
       const res = await adminService.toggleCafeFlag(id, flag, !currentValue);
       if (res.success) {
         setCafes(prev => prev.map(c => c.id === id ? { ...c, [flag]: !currentValue } : c));
-        toast.success(`Cafe ${flag} updated`);
+        toast.success(`Cafe ${flag === 'isOpen247' ? 'Open 24/7' : flag} updated`);
       }
     } catch (err: any) {
       toast.error(err.message || 'Action failed');
@@ -170,7 +174,7 @@ export const AdminCafesPage: React.FC = () => {
   };
 
   const handlePageChange = (newPage: number) => {
-    setSearchParams({ status, search, city, sortBy, page: newPage.toString() });
+    setSearchParams({ status, search, city, sortBy, isOpen247, page: newPage.toString() });
   };
 
   return (
@@ -184,12 +188,12 @@ export const AdminCafesPage: React.FC = () => {
 
       {/* Filters */}
       <div className="bg-white p-6 rounded-xl border border-stone-200 shadow-sm space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <div className="space-y-1">
             <label className="text-[10px] font-bold text-stone-400 uppercase tracking-widest px-1">Status</label>
             <select 
               value={status} 
-              onChange={(e) => setSearchParams({ status: e.target.value, search, city, sortBy, page: '1' })}
+              onChange={(e) => setSearchParams({ status: e.target.value, search, city, sortBy, isOpen247, page: '1' })}
               className="w-full bg-stone-50 border border-stone-200 rounded-lg text-sm p-2 focus:ring-2 focus:ring-amber-500/20"
             >
               <option value="">All Statuses</option>
@@ -205,7 +209,7 @@ export const AdminCafesPage: React.FC = () => {
             <label className="text-[10px] font-bold text-stone-400 uppercase tracking-widest px-1">City</label>
             <select 
               value={city} 
-              onChange={(e) => setSearchParams({ status, search, city: e.target.value, sortBy, page: '1' })}
+              onChange={(e) => setSearchParams({ status, search, city: e.target.value, sortBy, isOpen247, page: '1' })}
               className="w-full bg-stone-50 border border-stone-200 rounded-lg text-sm p-2 focus:ring-2 focus:ring-amber-500/20"
             >
               <option value="">All Cities</option>
@@ -217,10 +221,23 @@ export const AdminCafesPage: React.FC = () => {
           </div>
 
           <div className="space-y-1">
+            <label className="text-[10px] font-bold text-stone-400 uppercase tracking-widest px-1">Hours</label>
+            <select
+              value={isOpen247}
+              onChange={(e) => setSearchParams({ status, search, city, sortBy, isOpen247: e.target.value, page: '1' })}
+              className="w-full bg-stone-50 border border-stone-200 rounded-lg text-sm p-2 focus:ring-2 focus:ring-amber-500/20"
+            >
+              <option value="">All Hours</option>
+              <option value="true">Open 24/7</option>
+              <option value="false">Standard Hours</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
             <label className="text-[10px] font-bold text-stone-400 uppercase tracking-widest px-1">Sort By</label>
             <select 
               value={sortBy} 
-              onChange={(e) => setSearchParams({ status, search, city, sortBy: e.target.value, page: '1' })}
+              onChange={(e) => setSearchParams({ status, search, city, sortBy: e.target.value, isOpen247, page: '1' })}
               className="w-full bg-stone-50 border border-stone-200 rounded-lg text-sm p-2 focus:ring-2 focus:ring-amber-500/20"
             >
               <option value="newest">Newest First</option>
@@ -293,7 +310,14 @@ export const AdminCafesPage: React.FC = () => {
                            )}
                         </div>
                         <div className="min-w-0 space-y-1.5">
-                          <p className="font-bold text-stone-900 truncate max-w-[180px]">{cafe.name}</p>
+                          <div className="flex items-center gap-1.5">
+                            <p className="font-bold text-stone-900 truncate max-w-[180px]">{cafe.name}</p>
+                            {cafe.isOpen247 && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-50 border border-teal-200 px-1.5 py-0.5 text-[9px] font-bold text-teal-700 shrink-0">
+                                24/7
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[10px] font-bold text-stone-400 uppercase tracking-tight">{cafe.slug}</p>
                           <div className="flex flex-wrap items-center gap-1" aria-label="Toggle accepted payment modes">
                             {CAFE_PAYMENT_MODES.map((mode) => {
@@ -399,6 +423,16 @@ export const AdminCafesPage: React.FC = () => {
                             title={cafe.trending ? "Remove Trending" : "Mark Trending"}
                           >
                             <TrendingUp className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleToggleFlag(cafe.id, 'isOpen247', Boolean(cafe.isOpen247))}
+                            className={clsx(
+                              "p-1.5 rounded-lg transition-all cursor-pointer",
+                              cafe.isOpen247 ? "bg-teal-100 text-teal-700" : "bg-stone-100 text-stone-300 hover:text-stone-400"
+                            )}
+                            title={cafe.isOpen247 ? "Disable Open 24/7" : "Mark Open 24/7"}
+                          >
+                            <Clock className="w-4 h-4" />
                           </button>
                        </div>
                     </td>

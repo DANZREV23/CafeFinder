@@ -25,6 +25,7 @@ export interface OwnerCafeSummary {
   reviewCount: number;
   coverImage: string | null;
   acceptedPayments?: string[];
+  isOpen247?: boolean;
 }
 
 export const ownerService = {

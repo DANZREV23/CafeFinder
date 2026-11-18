@@ -14,6 +14,7 @@ interface FilterPanelProps {
     featured?: boolean;
     trending?: boolean;
     verified?: boolean;
+    isOpen247?: boolean;
     amenities?: string[];
     paymentModes?: string[];
   };
@@ -131,6 +132,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
         </Label>
         <div className="space-y-4" role="group" aria-label="Status Filters">
           {[
+            { key: "isOpen247", label: "Open 24/7" },
             { key: "verified", label: t("cafe.verified") },
             { key: "featured", label: t("cafe.featured") },
             { key: "trending", label: t("cafe.trending") },

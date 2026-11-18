@@ -18,6 +18,7 @@ export default function OwnerCafeHoursPage() {
   const { id } = useParams<{ id: string }>();
   const { t, locale } = useI18n();
   const [name, setName] = React.useState("");
+  const [isOpen247, setIsOpen247] = React.useState(false);
   const [hours, setHours] = React.useState<OwnerHours[]>(
     Array.from({ length: 7 }, (_, dayOfWeek) => ({
       dayOfWeek,
@@ -46,6 +47,7 @@ export default function OwnerCafeHoursPage() {
         .getOwnedCafe(id)
         .then((r) => {
           setName(r.data.name);
+          setIsOpen247(Boolean(r.data.isOpen247));
           if (r.data.hours?.length === 7) {
             // Sort to ensure 0-6 order (Sun-Sat)
             const sortedHours = [...r.data.hours].sort((a, b) => a.dayOfWeek - b.dayOfWeek);
@@ -61,12 +63,27 @@ export default function OwnerCafeHoursPage() {
     setHours((prev) => prev.map((hour, i) => (i === index ? { ...hour, ...patch } : hour)));
   };
 
+  const handleToggle247 = () => {
+    const next = !isOpen247;
+    setIsOpen247(next);
+    if (next) {
+      setHours((prev) =>
+        prev.map((h) => ({
+          ...h,
+          isClosed: false,
+          openTime: "00:00",
+          closeTime: "23:59",
+        }))
+      );
+    }
+  };
+
   const handleSave = async () => {
     if (!id) return;
     setSaving(true);
     setMessage("");
     try {
-      await ownerCafeService.updateHours(id, hours);
+      await ownerCafeService.updateHours(id, hours, isOpen247);
       setMessage("Business hours updated successfully.");
       toast.success("Business hours updated successfully.");
     } catch (e: any) {
@@ -114,7 +131,43 @@ export default function OwnerCafeHoursPage() {
             </div>
           )}
 
-          <div className="mt-8 space-y-4">
+          <div className="mt-8 rounded-3xl border border-brand-border bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+            <div className="flex items-start gap-3.5">
+              <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center shrink-0", isOpen247 ? "bg-teal-600 text-white" : "bg-brand-cream text-brand-coffee")}>
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="font-bold text-brand-charcoal">Open 24/7 Schedule</h2>
+                  <span className={cn("text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md", isOpen247 ? "bg-teal-100 text-teal-800" : "bg-stone-100 text-stone-600")}>
+                    {isOpen247 ? "24/7 Active" : "Standard"}
+                  </span>
+                </div>
+                <p className="text-sm text-brand-muted mt-0.5">
+                  Automatically set all 7 days to continuous 24-hour service and include this cafe in Open 24/7 filters.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isOpen247}
+              onClick={handleToggle247}
+              className="inline-flex items-center gap-3 self-start sm:self-center cursor-pointer"
+            >
+              <span className="text-xs font-bold text-brand-charcoal">
+                {isOpen247 ? "Open 24/7" : "Enable 24/7"}
+              </span>
+              <span
+                aria-hidden="true"
+                className={cn("relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors", isOpen247 ? "bg-teal-600" : "bg-stone-300")}
+              >
+                <span className={cn("inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform", isOpen247 ? "translate-x-6" : "translate-x-1")} />
+              </span>
+            </button>
+          </div>
+
+          <div className="mt-6 space-y-4">
             <div className="hidden sm:grid sm:grid-cols-[12rem_1fr_1fr_auto] gap-4 px-6 py-2 text-xs font-bold uppercase tracking-widest text-brand-muted">
               <span>Day</span>
               <span>Open Time</span>

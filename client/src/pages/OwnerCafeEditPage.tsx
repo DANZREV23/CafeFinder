@@ -7,7 +7,7 @@ import { ownerService } from '../services/ownerService';
 import { ownerCafeService } from '../services/ownerCafeService';
 import { toast } from 'react-hot-toast';
 import { CAFE_PAYMENT_MODES, DEFAULT_CAFE_PAYMENT_MODES } from '../utils/paymentModes';
-import { Wallet, CreditCard, Banknote, Check } from 'lucide-react';
+import { Wallet, CreditCard, Banknote, Check, Clock } from 'lucide-react';
 
 export default function OwnerCafeEditPage() {
   const { id } = useParams<{ id: string }>();
@@ -22,6 +22,7 @@ export default function OwnerCafeEditPage() {
     instagram: '',
     facebook: '',
     priceRange: 1,
+    isOpen247: false,
     acceptedPayments: [...DEFAULT_CAFE_PAYMENT_MODES] as string[],
   });
   const [statusMessage, setStatusMessage] = useState<{ text: string; isError?: boolean } | null>(null);
@@ -45,6 +46,7 @@ export default function OwnerCafeEditPage() {
             instagram: cafe.instagram || '',
             facebook: cafe.facebook || '',
             priceRange: cafe.priceRange || 1,
+            isOpen247: Boolean(cafe.isOpen247),
             acceptedPayments: Array.isArray(cafe.acceptedPayments) ? cafe.acceptedPayments : [...DEFAULT_CAFE_PAYMENT_MODES],
           });
         })
@@ -74,6 +76,7 @@ export default function OwnerCafeEditPage() {
         instagram: form.instagram.trim() || null,
         facebook: form.facebook.trim() || null,
         priceRange: Number(form.priceRange) || 1,
+        isOpen247: Boolean(form.isOpen247),
         acceptedPayments: form.acceptedPayments,
       });
       setName(form.name.trim());
@@ -241,6 +244,57 @@ export default function OwnerCafeEditPage() {
                       className="mt-1.5 w-full rounded-xl border border-brand-border p-3 focus:outline-none focus:ring-2 focus:ring-brand-coffee/30"
                     />
                   </label>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={form.isOpen247}
+                    onClick={() => setForm((prev) => ({ ...prev, isOpen247: !prev.isOpen247 }))}
+                    className={`w-full flex items-center justify-between gap-4 rounded-xl border p-4 text-left transition-all cursor-pointer ${
+                      form.isOpen247
+                        ? 'border-teal-500/60 bg-teal-50/50 shadow-xs'
+                        : 'border-brand-border bg-white hover:border-brand-coffee/40'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`mt-0.5 w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                          form.isOpen247 ? 'bg-teal-600 text-white' : 'bg-stone-100 text-stone-500'
+                        }`}
+                      >
+                        <Clock className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-sm text-brand-charcoal">Open 24/7</span>
+                          <span
+                            className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                              form.isOpen247 ? 'bg-teal-100 text-teal-800' : 'bg-stone-200 text-stone-600'
+                            }`}
+                          >
+                            {form.isOpen247 ? '24 Hours' : 'Standard'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-brand-muted mt-1 leading-snug">
+                          Enable if this cafe operates continuously 24 hours a day, 7 days a week.
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                        form.isOpen247 ? 'bg-teal-600' : 'bg-stone-300'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                          form.isOpen247 ? 'translate-x-6' : 'translate-x-1'
+                        }`}
+                      />
+                    </span>
+                  </button>
                 </div>
 
                 <div className="pt-2 space-y-2.5">

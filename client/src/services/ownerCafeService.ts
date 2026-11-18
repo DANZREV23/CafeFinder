@@ -21,10 +21,10 @@ export const ownerCafeService = {
       body: JSON.stringify({ acceptedPayments }),
     }),
 
-  updateHours: (id: string, hours: OwnerHours[]) =>
+  updateHours: (id: string, hours: OwnerHours[], isOpen247?: boolean) =>
     fetchApi<ApiResponse<any>>(`/owner/cafes/${id}/hours`, {
       method: 'PUT',
-      body: JSON.stringify({ hours }),
+      body: JSON.stringify({ hours, ...(typeof isOpen247 === 'boolean' ? { isOpen247 } : {}) }),
     }),
 
   updateAmenities: (id: string, amenityIds: string[]) =>

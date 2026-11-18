@@ -137,6 +137,7 @@ export interface Cafe {
   isFeatured?: boolean;
   isTrending?: boolean;
   isVerified?: boolean;
+  isOpen247?: boolean;
   coverImage?: string | null;
   photos?: CafePhoto[];
   amenities?: Array<any>;
@@ -263,6 +264,7 @@ export interface CafeSubmission {
   state?: string | null;
   postalCode?: string | null;
   description?: string | null;
+  isOpen247?: boolean;
   photos?: Array<{ id: string; url: string }>;
   amenities?: Array<{ id: string; name: string }>;
   createdAt: string;

@@ -30,6 +30,7 @@ export default function OwnerCafeDetailsPage() {
   const [cafe, setCafe] = useState<any>(null);
   const [error, setError] = useState('');
   const [savingPayment, setSavingPayment] = useState(false);
+  const [savingOpen247, setSavingOpen247] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -87,6 +88,26 @@ export default function OwnerCafeDetailsPage() {
       toast.error(err.message || 'Failed to update payment modes');
     } finally {
       setSavingPayment(false);
+    }
+  };
+
+  const handleToggleOpen247 = async () => {
+    if (!id || !cafe || savingOpen247) return;
+    const nextValue = !Boolean(cafe.isOpen247);
+    const previousValue = Boolean(cafe.isOpen247);
+    setCafe((prev: any) => ({ ...prev, isOpen247: nextValue }));
+    setSavingOpen247(true);
+    try {
+      const res = await ownerCafeService.updateBusiness(id, { isOpen247: nextValue });
+      if (res.data) {
+        setCafe((prev: any) => ({ ...prev, isOpen247: Boolean(res.data.isOpen247) }));
+      }
+      toast.success(nextValue ? 'Cafe marked as Open 24/7' : 'Open 24/7 schedule disabled');
+    } catch (err: any) {
+      setCafe((prev: any) => ({ ...prev, isOpen247: previousValue }));
+      toast.error(err.message || 'Failed to update 24/7 status');
+    } finally {
+      setSavingOpen247(false);
     }
   };
 
@@ -154,6 +175,11 @@ export default function OwnerCafeDetailsPage() {
                     <ShieldCheck className="w-4 h-4" /> Verified by CafeFinder
                   </span>
                 )}
+                {cafe.isOpen247 && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200 px-3 py-1 font-semibold text-teal-700">
+                    <Clock className="w-3.5 h-3.5" /> Open 24/7
+                  </span>
+                )}
                 <span className="rounded-full bg-brand-cream px-3 py-1 font-semibold">{cafe.status}</span>
               </div>
               <div className="mt-4">
@@ -176,6 +202,49 @@ export default function OwnerCafeDetailsPage() {
               <p className="mt-2 text-xl font-bold">{cafe.status}</p>
             </div>
           </div>
+
+          <section className="rounded-2xl border border-brand-border bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${cafe.isOpen247 ? 'bg-teal-600 text-white' : 'bg-stone-100 text-stone-500'}`}>
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-bold text-brand-charcoal">Open 24/7 Schedule</h2>
+                  <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${cafe.isOpen247 ? 'bg-teal-100 text-teal-800' : 'bg-stone-200 text-stone-600'}`}>
+                    {cafe.isOpen247 ? 'Open 24/7' : 'Standard Hours'}
+                  </span>
+                </div>
+                <p className="text-sm text-brand-muted mt-0.5">
+                  Highlight this cafe as open 24 hours a day, 7 days a week across search filters and cafe listings.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(cafe.isOpen247)}
+              disabled={savingOpen247}
+              onClick={handleToggleOpen247}
+              className="inline-flex items-center gap-3 self-start sm:self-center cursor-pointer disabled:opacity-60"
+            >
+              <span className="text-xs font-semibold text-brand-charcoal">
+                {Boolean(cafe.isOpen247) ? 'Enabled' : 'Disabled'}
+              </span>
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  cafe.isOpen247 ? 'bg-teal-600' : 'bg-stone-300'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                    cafe.isOpen247 ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </span>
+            </button>
+          </section>
 
           <section className="rounded-2xl border border-brand-border bg-white p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

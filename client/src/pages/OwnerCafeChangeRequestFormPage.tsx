@@ -34,6 +34,7 @@ export default function OwnerCafeChangeRequestFormPage() {
               initialPayload[key] = r.data[key] || '';
             });
             initialPayload.priceRange = r.data.priceRange || 2;
+            initialPayload.isOpen247 = Boolean(r.data.isOpen247);
             initialPayload.acceptedPayments = Array.isArray(r.data.acceptedPayments) ? r.data.acceptedPayments : [...DEFAULT_CAFE_PAYMENT_MODES];
           } else {
             ['address', 'city', 'state', 'country', 'postalCode'].forEach(key => {
@@ -205,6 +206,18 @@ export default function OwnerCafeChangeRequestFormPage() {
                         <option value={3}>₱₱₱ - Premium</option>
                         <option value={4}>₱₱₱₱ - Luxury</option>
                       </select>
+                    </label>
+                    <label className={`flex items-center justify-between gap-3 rounded-xl border p-4 cursor-pointer transition-colors ${payload.isOpen247 ? 'border-teal-500/60 bg-teal-50/40' : 'border-brand-border bg-white'}`}>
+                      <div>
+                        <span className="text-sm font-bold text-brand-charcoal block">Open 24/7</span>
+                        <span className="text-xs text-brand-muted block mt-0.5">Request to display this cafe as open 24 hours a day, 7 days a week</span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(payload.isOpen247)}
+                        onChange={(e) => updatePayload('isOpen247', e.target.checked)}
+                        className="h-4 w-4 accent-brand-coffee"
+                      />
                     </label>
                     <div className="space-y-2">
                       <span className="text-sm font-bold text-brand-charcoal block">Accepted Payment Modes</span>

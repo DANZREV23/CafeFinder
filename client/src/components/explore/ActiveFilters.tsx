@@ -9,6 +9,7 @@ interface ActiveFiltersProps {
   featured?: boolean;
   trending?: boolean;
   verified?: boolean;
+  isOpen247?: boolean;
   amenities?: string[];
   paymentModes?: string[];
   onRemove: (key: string, value?: any) => void;
@@ -22,12 +23,13 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
   featured,
   trending,
   verified,
+  isOpen247,
   amenities = [],
   paymentModes = [],
   onRemove,
   onClearAll,
 }) => {
-  const activeCount = [search, city, priceRange, featured, trending, verified].filter(Boolean).length + amenities.length + paymentModes.length;
+  const activeCount = [search, city, priceRange, featured, trending, verified, isOpen247].filter(Boolean).length + amenities.length + paymentModes.length;
 
   if (activeCount === 0) return null;
 
@@ -61,6 +63,10 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
       
       {trending && (
         <FilterChip label="Trending Only" onRemove={() => onRemove("trending")} />
+      )}
+
+      {isOpen247 && (
+        <FilterChip label="Open 24/7" onRemove={() => onRemove("isOpen247")} />
       )}
 
       {amenities.map(amenity => (

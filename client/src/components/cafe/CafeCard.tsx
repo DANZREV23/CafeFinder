@@ -136,7 +136,7 @@ export const CafeCard: React.FC<CafeCardProps> = ({ cafe, className, isFeatured 
             <div className="flex items-center gap-1.5" aria-live="polite">
               <div className="h-1.5 w-1.5 rounded-full bg-brand-success animate-pulse" aria-hidden="true" />
               <span className="text-[10px] font-bold text-brand-success uppercase tracking-widest">
-                {t("cafe.openNow")}
+                {cafe.isOpen247 ? 'Open 24/7' : t("cafe.openNow")}
               </span>
             </div>
             {cafe.verified && (

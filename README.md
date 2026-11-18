@@ -7,9 +7,13 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
 ## 🚀 Key Features Overview
 
 ### 1. Public Discovery, Interactive Mapping & Time-Sensitive Happenings
+- **Homepage Quick Discovery Pills**:
+  - One-click quick-filter pills on the landing hero for **Best Coffee**, **Study Cafes**, **Fast Wi-Fi**, **Outdoor**, **Pet Friendly**, **Power Outlets**, **Quiet Spots**, **Pastries**, **Parking** (`/explore?amenities=parking`), and **Open 24/7** (`/explore?isOpen247=true`).
 - **Advanced Cafe Explorer (`/explore`)**:
-  - Filter by keyword, neighborhood/district (*Poblacion*, *Matina*, *Lanang*, *Bajada*, *Toril*, *Buhangin*, etc.), price tier (`₱` to `₱₱₱₱`), Wi-Fi speed & stability, power outlet access, noise levels (*Quiet*, *Moderate*, *Lively*), seating capacity, pet friendliness, parking, outdoor patio, and real-time **"Open Now"** operating status.
+  - Filter by keyword (including `"24/7"`, `"24 hours"`, and `"24hrs"` queries), neighborhood/district (*Poblacion*, *Matina*, *Lanang*, *Bajada*, *Toril*, *Buhangin*, etc.), price tier (`₱` to `₱₱₱₱`), Wi-Fi speed & stability, power outlet access, noise levels (*Quiet*, *Moderate*, *Lively*), seating capacity, pet friendliness, parking, outdoor patio, real-time **"Open Now"**, and **"Open 24/7"** status with synchronized URL query parameters and removable active filter chips.
   - Sort results by rating, review count, trending popularity, or proximity.
+- **Global Top-of-Page Navigation (`ScrollToTop`)**:
+  - Every page visit, route change, and lazy-loaded route transition automatically starts cleanly from the top of the viewport (`0, 0`), while preserving smooth scrolling for explicit in-page `#hash` anchors.
 - **Interactive Google Maps Visualizer**:
   - Full-screen map interface with custom coffee bean pins, marker clustering, viewport search as you drag, interactive cafe summary cards, geolocation ("Near Me"), and direct Google Maps turn-by-turn directions.
 - **Time-Sensitive Discovery Hub & Events Calendar (`/events`, `/specials`)**:
@@ -21,7 +25,7 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
   - Dynamic homepage feed displaying upcoming events and active specials with instant tab toggling.
 - **Detailed Cafe Profiles (`/cafes/:slug`)**:
   - Flexible resolution by both URL slug and CUID database identifier (`/api/cafes/:idOrSlug`).
-  - Live open/closed indicators with current day operating hours and split shift alerts.
+  - Live open/closed indicators with **Open 24/7** status priority, hero badge, 24-hour daily schedule display, current day operating hours, and split shift alerts.
   - **Accepted Payment Modes Directory Display**: Clearly showcases which payment options each cafe accepts (`All E-Wallets` — GCash, Maya, GrabPay, ShopeePay & QRPh; `All Cards` — Visa, Mastercard, JCB; and `Over the Counter` — cash & direct counter payment).
   - Verified owner badges, photo galleries with accessibility `alt` tags, food & drink menus with pricing, retail store preview, **live events & current specials showcase**, official cafe announcements, social links, community review breakdown, and algorithmic "Similar Cafes" recommendations.
 - **Interactive Cafe Loyalty Section (`CafeLoyaltySection`)**:
@@ -75,7 +79,7 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
   - **Persistent Shopping Cart (`/cart`)**: Add/remove items, adjust quantities or variants, and automatically group multi-cafe items into a clean **one-checkout-per-cafe** workflow with server-recalculated prices and stock validation.
   - **Secure Transactional Checkout & Order Tracking (`/checkout`, `/dashboard/orders`, `/dashboard/orders/:orderId`)**: Place orders with atomic inventory reservation, idempotency protection, fulfillment choice (`CAFE_PICKUP`, `LOCAL_DELIVERY`, `SHIPPING`), clear payment status tracking, and chronological status history.
 - **Community Cafe Submissions (`/submit-cafe`)**:
-  - Submit newly opened cafes using a pin-drop map picker, operating hours schedule builder, and photo uploader.
+  - Submit newly opened cafes using a pin-drop map picker, **Open 24/7** schedule switch, operating hours schedule builder, and photo uploader, with clear 24/7 badge previews in submission review and details views.
 - **Ownership Claims (`/cafes/:slug/claim`)**:
   - Cafe proprietors can submit business verification documents (Mayor's Permit, DTI Registration) to claim their listing.
 
@@ -84,11 +88,12 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
 ### 3. Verified Cafe Owner Portal (`OWNER` Role — `/owner/*`)
 - **Owner Analytics Dashboard (`/owner`)**:
   - Track listing impressions, direction requests, phone calls, website clicks, favorites, and review velocity with interactive charts and automatic 30-day default date windows.
-- **Multi-Location Management (`/owner/cafes`, `/owner/cafes/:id`)**:
-  - Manage one or multiple cafe branches from a unified workspace with compact payment-mode badges.
+- **Multi-Location & 24/7 Schedule Management (`/owner/cafes`, `/owner/cafes/:id`)**:
+  - Manage one or multiple cafe branches from a unified workspace with compact payment-mode and **24/7** badges.
+  - **Quick Open 24/7 Controls**: Toggle **Open 24/7 Schedule** directly from the Manage Cafe details page (`PATCH /api/owner/cafes/:id/business` with safe partial updates), Cafe Edit page, or Operating Hours editor (`/owner/cafes/:id/hours`, which automatically fills all 7 days with `00:00`–`23:59` hours when enabled).
   - **Editable Accepted Payment Modes**: Enable or disable `All E-Wallets`, `All Cards`, and `Over the Counter` directly from the Manage Cafe details page (`PATCH /api/owner/cafes/:id/payment-modes`) with instant synchronization to the public directory.
 - **Governed Change Requests**:
-  - Submit proposed updates to hours, menus, geolocation, and amenities. Proposed changes are staged for admin review to safeguard directory integrity.
+  - Submit proposed updates to business info (including `Open 24/7` status), hours, menus, geolocation, and amenities. Proposed changes are staged for admin review to safeguard directory integrity.
 - **Digital Loyalty Program Manager (`/owner/loyalty`)**:
   - Activate or pause custom loyalty programs per cafe location.
   - Set points awarded per customer visit (e.g., 10 pts per visit) and minimum redemption thresholds.
@@ -113,7 +118,7 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
   - Filter by cafe, category (General, Hours, Menu, Reservation, Event, Special, Wifi, Private Event, Amenities), and status (`NEW`, `READ`, `IN_PROGRESS`, `RESPONDED`, `CLOSED`).
   - Direct two-way reply interface with customer notification dispatch.
 - **Online Store, Inventory & Order Fulfillment (`/owner/store`, `/owner/cafes/:id/store`)**:
-  - Create and manage retail products, categories, multi-image galleries, and product variants (`CafeProduct`, `CafeProductCategory`, `CafeProductVariant`).
+  - **Full Product Catalog Edit & Create Modal**: Create and edit retail products (`CafeProduct`, `CafeProductCategory`, `CafeProductVariant`) with multi-image file uploads, external cover/gallery image URLs, cover image selector, alt-text editing, inline `+ New Category` creation, SKU, pricing & compare-at pricing, product status (`DRAFT`, `PUBLISHED`, `ARCHIVED`), short tagline & full description, weight & dimensions, stock quantity & low-stock alerts, inventory tracking toggle, pickup/shipping eligibility toggles, featured product toggle, and dynamic product variants.
   - Manage server-side inventory quantities, low-stock alerts, and auditable stock movement adjustments (`STOCK_RECEIVED`, `ORDER_RESERVED`, `ORDER_RELEASED`, `ORDER_FULFILLED`, `MANUAL_ADJUSTMENT`, `RETURNED`, `DAMAGED`).
   - Configure cafe-specific fulfillment settings (pickup instructions, local delivery coverage, shipping fees, and preparation times).
   - Process incoming customer orders, verify manual/provider payments, and advance controlled fulfillment state transitions.
@@ -142,10 +147,10 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
   - **Administrator Safeguards**:
     - Built-in protection preventing administrators from accidentally demoting or suspending their own account if they are the sole active administrator.
 - **Moderation Queues**:
-  - **Cafe Submissions (`/admin/submissions`)**: Inspect submitted addresses, photos, and amenities. Approve to publish or reject with constructive feedback.
+  - **Cafe Submissions (`/admin/submissions`)**: Inspect submitted addresses, **Open 24/7** schedule flag, photos, and amenities. Approving a 24/7 submission automatically publishes `isOpen247: true` and seeds 7-day `00:00`–`23:59` operating hours.
   - **Owner Claims (`/admin/claims`)**: Verify submitted business permits. Approving a claim automatically upgrades the user to the `OWNER` role and assigns ownership.
   - **Reviews & Flagged Reports (`/admin/reviews`, `/admin/review-reports`)**: Review reported community content, hide policy-violating reviews, or resolve reports.
-  - **Cafe Change Requests (`/admin/change-requests`)**: Compare side-by-side diffs of owner modifications and merge approved updates to live listings.
+  - **Cafe Change Requests (`/admin/change-requests`)**: Compare side-by-side formatted diffs of owner modifications (including **Open 24/7** toggles) and merge approved updates to live listings.
   - **Customer Inquiries & Helpdesk (`/admin/inquiries`)**: Oversee platform inquiries and customer satisfaction.
 - **Editorial CMS & Automated Scheduled Publishing**:
   - Manage articles under `/admin/blog` and curated lists under `/admin/lists`.
@@ -156,6 +161,7 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
   - Scan directory records for missing photos, incomplete hours, or uncategorized listings (`/admin/content/quality`).
   - Manage 301 and 302 URL redirects (`/admin/redirects`).
 - **Directory & Payment Governance (`/admin/cafes`, `/admin/sandbox-payments`, `/admin/store`)**:
+  - **Hours & 24/7 Flag Governance (`/admin/cafes`)**: Filter listings by **Hours** (`All Hours`, `Open 24/7`, `Standard Hours`), spot inline `24/7` indicators, and toggle `isOpen247` per cafe in one click (`PATCH /api/admin/cafes/:id/toggle-flag`).
   - **Cafe Payment Mode Toggles (`/admin/cafes`)**: Toggle `All E-Wallets`, `All Cards`, and `Over the Counter` acceptance inline for any cafe (`PATCH /api/admin/cafes/:id/payment-modes`).
   - **Admin Sandbox Payment Setup & Simulation (`/admin/sandbox-payments` & `/admin/cafes` modal)**:
     - Configure custom sandbox gateway credentials or 1-click **Auto-Generate Setup** for every payment method currently enabled on a cafe (`CafeSandboxPaymentConfig`: provider name, merchant ID, public/secret keys, test wallet/card/terminal numbers, webhook secret, callback URL, checkout instructions, and auto-approve toggle).
@@ -227,6 +233,20 @@ The platform implements an authoritative monetary-value gift card and digital vo
 
 ---
 
+### 7. Recent Updates & Platform Highlights
+
+- **Open 24/7 Discovery, Management & Moderation (`20261118000000_cafe_open_24_7`)**:
+  - Added `isOpen247` database column + index on `cafes` and `cafe_submissions`, idempotent startup schema sync for embedded `PGlite`, and initial 24/7 seeding/backfill for 24-hour cafes (`Espresso Lab Cafe`, `Green Coffee - Marfori`).
+  - Added clickable **Open 24/7** quick-filter pill on the homepage, checkbox & active filter chip on `/explore`, keyword search matching (`24/7`, `24 hours`, `24hrs`), live card/profile badges, 24-hour daily schedule displays, full Owner toggles & hours auto-fill, Community Submission toggles, and Admin Hours filtering & one-click flag controls.
+- **Homepage Parking Quick Filter**:
+  - Added clickable **Parking** pill on the homepage hero search bar linking directly to `/explore?amenities=parking`.
+- **Upgraded Owner Store Product Catalog Modal (`/owner/store`)**:
+  - Enhanced product creation & editing modal to support full multi-image uploads, cover image selection, external image URLs, alt-text, inline category creation, stock & low-stock controls, weight/dimensions, pickup/shipping flags, and full product variant editing.
+- **Consistent Top-of-Page Navigation (`ScrollToTop`)**:
+  - Added automatic viewport scroll-to-top on every route transition and lazy-loaded page mount, preserving smooth scrolling for hash anchors.
+
+---
+
 ## 👥 Demo & Role Credentials
 
 | Role | Email | Password | Primary Portal Route |
@@ -248,6 +268,7 @@ Follow these steps if you are setting up CafeFinder for the first time on a new 
 #### 1. System Prerequisites
 - **Node.js**: `v20.x` or `v22.x` (Node.js v22 recommended)
 - **npm**: `v10.x` or higher
+- **PostgreSQL**: External PostgreSQL `15+` / Cloud SQL **or** omit external PostgreSQL to use the built-in embedded `PGlite` PostgreSQL server on port `5445` during local development
 - **Git**: Installed and configured
 - **Memory**: Minimum 2 GB RAM available
 
@@ -268,48 +289,90 @@ Create your local environment file by copying the template:
 cp .env.example .env
 ```
 
-Ensure the key variables in `.env` are configured (matching `.env.example`):
+Review and customize `.env` to match your environment (for local development with the built-in embedded PostgreSQL on port `5445`, or point `DATABASE_URL` and `PRISMA_DATABASE_URL` to your PostgreSQL instance):
 ```env
-PORT=3000
 NODE_ENV=development
-CLIENT_URL="http://localhost:3000"
-PUBLIC_SITE_URL="http://localhost:3000"
+PORT=3000
 
-# Database Configuration (Omit or point to 127.0.0.1:5445 for embedded PostgreSQL)
+# Database Configuration (Embedded PGlite on 5445 for local dev, or your PostgreSQL URI)
 DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5445/cloud_sql_development_database?sslmode=disable"
 PRISMA_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5445/cloud_sql_development_database?sslmode=disable"
 
+# Public URLs
+CLIENT_URL="http://localhost:3000"
+PUBLIC_SITE_URL="http://localhost:3000"
+
 # Security
 SESSION_SECRET="your-secure-random-session-secret-string-min-32-chars"
-JWT_SECRET="your-secure-random-jwt-secret-string-min-32-chars"
+
+# Storage & Operational Settings
+UPLOAD_DIR="./uploads"
+DEFAULT_LOCALE=en-PH
+SUPPORTED_LOCALES=en-PH
+DEFAULT_CURRENCY=PHP
+APP_TIMEZONE=Asia/Manila
 
 # Google Maps API (Optional for local map prototyping)
 VITE_GOOGLE_MAPS_API_KEY="your_google_maps_api_key_here"
+GOOGLE_MAPS_API_KEY="your_google_maps_api_key_here"
+
+# Email / SMTP (Optional)
+EMAIL_ENABLED=false
+EMAIL_PROVIDER=smtp
+SMTP_HOST=""
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=""
+SMTP_PASSWORD=""
+EMAIL_FROM_NAME="CafeFinder"
+EMAIL_FROM_ADDRESS="noreply@example.com"
+EMAIL_REPLY_TO="support@example.com"
+EMAIL_BASE_URL="http://localhost:3000"
 ```
 
-#### 5. Initialize Database Schema & Generate Prisma Client
-```bash
-# Push schema structure to the local database
-npm run db:push
+#### 5. Generate Prisma Client & Initialize Database Schema
+Choose the step matching your database setup:
 
-# Generate the type-safe Prisma Client
-npm run db:generate
-```
+- **Using an external PostgreSQL / Cloud SQL database:**
+  ```bash
+  # Generate the type-safe Prisma Client
+  npm run db:generate
 
-#### 6. Seed Demonstration Data
-Populate the database with initial Davao cafes, categories, amenities, articles, curated lists, and demo accounts:
+  # Apply all SQL migrations (recommended for clean & production setups)
+  npx prisma migrate deploy
+  # Or synchronize schema directly during prototyping:
+  # npm run db:push
+  ```
+- **Using the built-in embedded `PGlite` database (local development):**
+  ```bash
+  # Generate the type-safe Prisma Client first
+  npm run db:generate
+  ```
+  *(When `npm run dev` starts, the server boots the embedded PostgreSQL instance on `127.0.0.1:5445`, pushes/syncs all schema tables automatically, and seeds initial data if the database is empty.)*
+
+#### 6. Seed Demonstration Data (Fresh Installs Only)
+Populate the database with initial Davao cafes (including 24/7 cafes), categories, amenities, articles, curated lists, retail merchandise, and demo accounts:
 ```bash
-# Populate baseline database records
+# Populate baseline database records (wipes existing records first)
 npm run db:seed
 
 # (Optional) Seed active events, workshops, coffee cuppings, and special promotions
 npx tsx server/src/scripts/seed-events-specials.ts
+
+# (Optional) Seed additional cafe retail merchandise & online store demo products
+npx tsx server/src/scripts/seed-store.ts
 ```
 
-#### 7. Start the Development Server
-```bash
-npm run dev
-```
+#### 7. Start the Application
+- **Development Mode:**
+  ```bash
+  npm run dev
+  ```
+- **Production Build & Start:**
+  ```bash
+  npm run build
+  npm run start
+  ```
 
 Open your browser at **`http://localhost:3000`**. You can sign in using any of the credentials in the [Demo Credentials](#-demo--role-credentials) table above.
 
@@ -317,7 +380,7 @@ Open your browser at **`http://localhost:3000`**. You can sign in using any of t
 
 ### Option B: Updating or Upgrading an Existing Running Application (Zero-Data-Loss Guide)
 
-Follow this step-by-step procedure whenever you are upgrading a live or already-running CafeFinder instance (for example, upgrading from Stages 1–44 to Stage 45 Merchandise Store, Accepted Payment Modes, and Admin Sandbox Payments) **without losing existing cafes, users, orders, gift cards, loyalty ledgers, or uploaded media**.
+Follow this step-by-step procedure whenever you are upgrading a live or already-running CafeFinder instance (for example, adding Stage 45 Merchandise Store, Accepted Payment Modes, Admin Sandbox Payments, Open 24/7 Discovery & Management, Product Modal Media Editing, or Navigation Improvements) **without losing existing cafes, users, orders, gift cards, loyalty ledgers, or uploaded media**.
 
 > **⚠️ Critical Rule for Running Databases:** Never run `npm run db:seed`, `prisma migrate reset`, or `prisma db push --force-reset` against a live/existing database. Those commands wipe or overwrite existing records.
 
@@ -369,7 +432,8 @@ Choose the path matching your database setup:
   # Inspect migration status (look for pending migrations such as:
   # - 20261112000000_cafe_store_merchandise
   # - 20261113000000_cafe_accepted_payments
-  # - 20261117000000_cafe_sandbox_payments)
+  # - 20261117000000_cafe_sandbox_payments
+  # - 20261118000000_cafe_open_24_7)
   npx prisma migrate status
 
   # Apply all pending migrations non-destructively
@@ -381,8 +445,8 @@ Choose the path matching your database setup:
   *Note: If your existing database was originally initialized with `prisma db push` instead of `prisma migrate`, either baseline the earlier migrations with `npx prisma migrate resolve --applied <migration_name>` or run `npm run db:push && npm run db:generate` (ensure `prisma db push` shows additive changes only and never pass `--accept-data-loss`).*
 
 - **Path B — Embedded Local PostgreSQL (`PGlite` on port `5445`):**
-  1. Run `npm run db:generate` so the Prisma client matches the new schema.
-  2. When the server restarts in Step 7, `server/src/config/localDbServer.ts` automatically runs idempotent `IF NOT EXISTS` checks for Stage 40–45 tables, `acceptedPayments` columns on `cafes`/`cafe_submissions`, and `cafe_sandbox_payment_configs` / `cafe_sandbox_payments` tables without modifying existing rows.
+  1. Run `npm run db:generate` so the Prisma client matches the updated schema.
+  2. When the server restarts in Step 7, `server/src/config/localDbServer.ts` automatically runs idempotent `IF NOT EXISTS` schema updates for Stage 40–45 tables, `acceptedPayments` columns, `cafe_sandbox_payment_configs` / `cafe_sandbox_payments`, and the `isOpen247` columns/indexes on `cafes` and `cafe_submissions` without modifying existing user or cafe records. (If no 24/7 cafes exist yet, startup backfill safely enables `isOpen247` on matching seeded 24/7 listings.)
 
 #### Step 6: Type-Check, Preflight Test, and Compile Production Bundles
 Verify code integrity before restarting the live process:
@@ -431,10 +495,11 @@ curl -fsS http://localhost:3000/api/health
 npm run test:smoke
 ```
 Then verify in the browser:
-1. Public discovery (`/explore`, `/shop`, `/cafes/:slug`) loads existing cafes with `acceptedPayments` badges intact.
-2. Owner portal (`/owner/cafes`, `/owner/cafes/:id`, `/owner/store`) allows toggling payment modes and managing products/orders.
-3. Admin portal (`/admin/cafes`, `/admin/sandbox-payments`, `/admin/store`) loads and lets admins auto-generate sandbox setups and simulate sandbox payments for enabled methods.
-4. Turn **Maintenance Mode** OFF in `/admin/system` if you enabled it in Step 1.
+1. Homepage hero quick-filter pills (**Parking**, **Open 24/7**, etc.) route properly to filtered `/explore` views, and page transitions consistently scroll to the top of the viewport.
+2. Public discovery (`/explore?isOpen247=true`, `/shop`, `/cafes/:slug`) loads existing cafes with `acceptedPayments` and `Open 24/7` badges/schedules intact.
+3. Owner portal (`/owner/cafes`, `/owner/cafes/:id`, `/owner/cafes/:id/hours`, `/owner/store`) supports toggling `Open 24/7`, toggling payment modes, and editing full product catalog details including product images and variants.
+4. Admin portal (`/admin/cafes`, `/admin/submissions`, `/admin/change-requests`, `/admin/sandbox-payments`, `/admin/store`) supports filtering/toggling `Open 24/7`, auto-generating sandbox setups, and simulating sandbox payments for enabled methods.
+5. Turn **Maintenance Mode** OFF in `/admin/system` if you enabled it in Step 1.
 
 ---
 
@@ -509,6 +574,7 @@ npm run rollback
 | `npm run migration:check` | Scans all Prisma SQL migrations for destructive DDL operations | ✅ Yes |
 | `npx prisma migrate deploy` | Applies pending SQL migrations non-destructively in production | ✅ Yes |
 | `npx tsx server/src/scripts/seed-events-specials.ts` | Seeds upcoming cuppings, latte art throwdowns, workshops, and active specials | ✅ Yes |
+| `npx tsx server/src/scripts/seed-store.ts` | Seeds sample retail cafe store products, categories, and variants | ✅ Yes |
 | `npx tsx server/src/scripts/test-stage44-giftcards.ts` | Runs the full 11-step Stage 44 gift cards and monetary ledger lifecycle test suite | ✅ Yes |
 | `npx tsx server/src/scripts/test-loyalty.ts` | Runs the loyalty rewards and check-in visit test suite | ✅ Yes |
 | `npm run db:seed` | Wipes and populates fresh demonstration records | ⚠️ **Fresh installs only** |
