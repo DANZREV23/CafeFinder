@@ -7,18 +7,19 @@ import {
   REVIEW_UPLOAD_DIR,
   SUBMISSION_UPLOAD_DIR,
   MEDIA_UPLOAD_DIR,
+  RETURN_UPLOAD_DIR,
   MAX_FILE_SIZE,
   ALLOWED_MIME_TYPES,
 } from '../config/upload.js';
 
-function createStorage(destination: string) {
+function createStorage(destination: string, prefix = '') {
   return multer.diskStorage({
     destination: (_req, _file, cb) => {
       cb(null, destination);
     },
     filename: (_req, file, cb) => {
       const ext = path.extname(file.originalname).toLowerCase();
-      const uniqueName = `${crypto.randomUUID()}${ext}`;
+      const uniqueName = `${prefix}${crypto.randomUUID()}${ext}`;
       cb(null, uniqueName);
     },
   });
@@ -58,6 +59,12 @@ export const uploadSubmissionPhoto = multer({
 
 export const uploadMedia = multer({
   storage: createStorage(MEDIA_UPLOAD_DIR),
+  limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter,
+});
+
+export const uploadReturnPhoto = multer({
+  storage: createStorage(RETURN_UPLOAD_DIR, 'temp-ret-'),
   limits: { fileSize: MAX_FILE_SIZE },
   fileFilter,
 });

@@ -30,6 +30,12 @@ import {
   ArrowRight,
   Layers,
   Scale,
+  Navigation,
+  Clock,
+  RotateCcw,
+  KeyRound,
+  Shield,
+  MapPin,
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -45,6 +51,8 @@ import {
   CafeInventoryTransaction,
   InventoryTransactionType,
   ProductStatus,
+  CafePickupWindow,
+  CafeDeliveryZone,
 } from '@/types/store';
 import toast from 'react-hot-toast';
 
@@ -147,6 +155,23 @@ export default function OwnerStorePage() {
   const [settings, setSettings] = useState<CafeStoreSettings | null>(null);
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [webhookSecretInput, setWebhookSecretInput] = useState('');
+  const [clearWebhookSecret, setClearWebhookSecret] = useState(false);
+
+  // Stage 46: Pickup windows & Delivery zones state
+  const [pickupWindows, setPickupWindows] = useState<CafePickupWindow[]>([]);
+  const [savingWindows, setSavingWindows] = useState(false);
+  const [deliveryZones, setDeliveryZones] = useState<CafeDeliveryZone[]>([]);
+  const [savingZone, setSavingZone] = useState(false);
+  const [newZoneName, setNewZoneName] = useState('');
+  const [newZoneCities, setNewZoneCities] = useState('');
+  const [newZoneBarangays, setNewZoneBarangays] = useState('');
+  const [newZonePostals, setNewZonePostals] = useState('');
+  const [newZoneFee, setNewZoneFee] = useState<number>(65);
+  const [newZoneFreeOver, setNewZoneFreeOver] = useState<string>('');
+  const [newZoneMinOrder, setNewZoneMinOrder] = useState<string>('');
+  const [newZoneMaxRadius, setNewZoneMaxRadius] = useState<string>('');
+  const [newZoneEstMinutes, setNewZoneEstMinutes] = useState<string>('45');
 
   // Analytics state
   const [analytics, setAnalytics] = useState<CafeStoreAnalytics | null>(null);
@@ -165,7 +190,10 @@ export default function OwnerStorePage() {
       loadProducts();
       loadInventory();
     }
-    if (activeTab === 'settings') loadSettings();
+    if (activeTab === 'settings') {
+      loadSettings();
+      loadPickupWindowsAndZones();
+    }
     if (activeTab === 'analytics') loadAnalytics();
   }, [selectedCafeId, activeTab]);
 
@@ -261,11 +289,27 @@ export default function OwnerStorePage() {
       const res = await storeService.getOwnerSettings(selectedCafeId);
       if (res.success && res.data) {
         setSettings(res.data);
+        setWebhookSecretInput('');
+        setClearWebhookSecret(false);
       }
     } catch (err: any) {
       toast.error(err?.message || 'Failed to load store settings');
     } finally {
       setLoadingSettings(false);
+    }
+  };
+
+  const loadPickupWindowsAndZones = async () => {
+    if (!selectedCafeId) return;
+    try {
+      const [winRes, zoneRes] = await Promise.all([
+        storeService.getPickupWindows(selectedCafeId),
+        storeService.getDeliveryZones(selectedCafeId),
+      ]);
+      if (winRes.success && winRes.data) setPickupWindows(winRes.data);
+      if (zoneRes.success && zoneRes.data) setDeliveryZones(zoneRes.data);
+    } catch {
+      // ignore initial empty state
     }
   };
 
@@ -723,33 +767,157 @@ export default function OwnerStorePage() {
     if (!selectedCafeId || !settings) return;
     setSavingSettings(true);
     try {
-      const res = await storeService.updateOwnerSettings(selectedCafeId, {
+      const payload: Partial<CafeStoreSettings> = {
         storeEnabled: settings.storeEnabled,
         pickupEnabled: settings.pickupEnabled,
         shippingEnabled: settings.shippingEnabled,
+        allowLocalDelivery: Boolean(settings.allowLocalDelivery ?? settings.localDeliveryEnabled),
         defaultShippingFee: Number(settings.defaultShippingFee || 0),
         freeShippingThreshold:
           settings.freeShippingThreshold !== null && settings.freeShippingThreshold !== undefined
             ? Number(settings.freeShippingThreshold)
+            : null,
+        freeDeliveryThreshold:
+          settings.freeDeliveryThreshold !== null && settings.freeDeliveryThreshold !== undefined
+            ? Number(settings.freeDeliveryThreshold)
             : null,
         minOrderAmount:
           settings.minOrderAmount !== null && settings.minOrderAmount !== undefined
             ? Number(settings.minOrderAmount)
             : null,
         pickupInstructions: settings.pickupInstructions || '',
+        pickupSchedulingEnabled: Boolean(settings.pickupSchedulingEnabled),
+        pickupPrepMinutes: Number(settings.pickupPrepMinutes ?? 30),
+        pickupSlotDurationMinutes: Number(settings.pickupSlotDurationMinutes ?? 30),
+        maxPickupsPerSlot:
+          settings.maxPickupsPerSlot !== null && settings.maxPickupsPerSlot !== undefined
+            ? Number(settings.maxPickupsPerSlot)
+            : null,
+        pickupAdvanceDays: Number(settings.pickupAdvanceDays ?? 7),
+        pickupTimezone: settings.pickupTimezone || 'Asia/Manila',
+        deliveryEstimatedMinutes:
+          settings.deliveryEstimatedMinutes !== null && settings.deliveryEstimatedMinutes !== undefined
+            ? Number(settings.deliveryEstimatedMinutes)
+            : null,
+        deliveryInstructions: settings.deliveryInstructions || '',
+        deliveryProviderType: settings.deliveryProviderType || 'MANUAL',
+        returnsEnabled: settings.returnsEnabled !== false,
+        returnWindowDays: Number(settings.returnWindowDays ?? 7),
+        returnPolicyText: settings.returnPolicyText || '',
+        allowDeliveryFeeRefund: Boolean(settings.allowDeliveryFeeRefund),
         gcashNumber: settings.gcashNumber || '',
         paymentInstructionsGcash: settings.paymentInstructionsGcash || '',
         bankAccountDetails: settings.bankAccountDetails || '',
         paymentInstructionsBank: settings.paymentInstructionsBank || '',
-      });
+      };
+
+      if (clearWebhookSecret) {
+        payload.deliveryWebhookSecret = null;
+      } else if (webhookSecretInput.trim()) {
+        payload.deliveryWebhookSecret = webhookSecretInput.trim();
+      }
+
+      const res = await storeService.updateOwnerSettings(selectedCafeId, payload);
       if (res.success && res.data) {
         setSettings(res.data);
+        setWebhookSecretInput('');
+        setClearWebhookSecret(false);
       }
       toast.success('Store settings saved');
     } catch (err: any) {
       toast.error(err?.message || 'Failed to save store settings');
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const handleSavePickupWindows = async () => {
+    if (!selectedCafeId) return;
+    setSavingWindows(true);
+    try {
+      const res = await storeService.replacePickupWindows(
+        selectedCafeId,
+        pickupWindows.map((w) => ({
+          dayOfWeek: Number(w.dayOfWeek),
+          startTime: w.startTime,
+          endTime: w.endTime,
+          maxOrders: w.maxOrders !== undefined && w.maxOrders !== null ? Number(w.maxOrders) : null,
+          active: w.active !== false,
+        }))
+      );
+      if (res.success && res.data) {
+        setPickupWindows(res.data);
+      }
+      toast.success('Pickup windows updated');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to save pickup windows');
+    } finally {
+      setSavingWindows(false);
+    }
+  };
+
+  const handleCreateDeliveryZone = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCafeId || !newZoneName.trim()) {
+      toast.error('Please enter a delivery zone name');
+      return;
+    }
+    const splitCsv = (v: string) =>
+      v
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+    setSavingZone(true);
+    try {
+      const res = await storeService.createDeliveryZone(selectedCafeId, {
+        name: newZoneName.trim(),
+        cities: splitCsv(newZoneCities),
+        barangays: splitCsv(newZoneBarangays),
+        postalCodes: splitCsv(newZonePostals),
+        fee: Number(newZoneFee || 0),
+        freeDeliveryThreshold: newZoneFreeOver.trim() ? Number(newZoneFreeOver) : null,
+        minOrderAmount: newZoneMinOrder.trim() ? Number(newZoneMinOrder) : null,
+        maxRadiusKm: newZoneMaxRadius.trim() ? Number(newZoneMaxRadius) : null,
+        estimatedMinutes: newZoneEstMinutes.trim() ? Number(newZoneEstMinutes) : null,
+        active: true,
+      });
+      if (res.success && res.data) {
+        setDeliveryZones((prev) => [...prev, res.data]);
+        setNewZoneName('');
+        setNewZoneCities('');
+        setNewZoneBarangays('');
+        setNewZonePostals('');
+        setNewZoneFreeOver('');
+        setNewZoneMinOrder('');
+        setNewZoneMaxRadius('');
+      }
+      toast.success('Delivery zone added');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to create delivery zone');
+    } finally {
+      setSavingZone(false);
+    }
+  };
+
+  const handleToggleZoneActive = async (zone: CafeDeliveryZone) => {
+    try {
+      const res = await storeService.updateDeliveryZone(zone.id, { active: !zone.active });
+      if (res.success && res.data) {
+        setDeliveryZones((prev) => prev.map((z) => (z.id === zone.id ? res.data : z)));
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update delivery zone');
+    }
+  };
+
+  const handleDeleteZone = async (zoneId: string) => {
+    try {
+      await storeService.deleteDeliveryZone(zoneId);
+      setDeliveryZones((prev) => prev.filter((z) => z.id !== zoneId));
+      toast.success('Delivery zone removed');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to remove delivery zone');
     }
   };
 
@@ -796,10 +964,22 @@ export default function OwnerStorePage() {
                 </div>
               ) : null}
 
+              <Link
+                to="/owner/fulfillment"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-stone-300 bg-white hover:border-brand-coffee text-stone-900 text-xs font-bold transition whitespace-nowrap shrink-0"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-brand-coffee" /> Fulfillment Queue
+              </Link>
+              <Link
+                to="/owner/returns"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-stone-300 bg-white hover:border-brand-coffee text-stone-900 text-xs font-bold transition whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-brand-coffee" /> Returns &amp; Refunds
+              </Link>
               {selectedCafe && (
                 <Link
                   to={`/shop?cafeId=${selectedCafe.id}`}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-stone-300 bg-white hover:border-brand-coffee text-stone-900 text-xs font-bold transition"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-stone-300 bg-white hover:border-brand-coffee text-stone-900 text-xs font-bold transition whitespace-nowrap shrink-0"
                 >
                   <ExternalLink className="w-3.5 h-3.5 text-brand-coffee" /> View Public Store
                 </Link>
@@ -999,12 +1179,33 @@ export default function OwnerStorePage() {
 
                               <div className="space-y-1.5">
                                 <div className="font-bold uppercase tracking-wider text-stone-700">
-                                  Fulfillment ({order.fulfillmentMethod})
+                                  Fulfillment ({order.fulfillmentMethod.replace(/_/g, ' ')})
+                                  {order.fulfillmentStatus && ` • ${order.fulfillmentStatus.replace(/_/g, ' ')}`}
                                 </div>
                                 {order.fulfillmentMethod === 'CAFE_PICKUP' ? (
-                                  <p className="text-stone-700">In-store barista counter pickup</p>
+                                  <div className="text-stone-700 space-y-0.5">
+                                    <p>In-store barista counter pickup</p>
+                                    {order.pickupSlotStart && (
+                                      <p className="font-semibold text-stone-900 tabular-nums">
+                                        Slot:{' '}
+                                        {new Date(order.pickupSlotStart).toLocaleString('en-PH', {
+                                          dateStyle: 'short',
+                                          timeStyle: 'short',
+                                          timeZone: order.pickupTimezone || 'Asia/Manila',
+                                        })}
+                                      </p>
+                                    )}
+                                    {order.pickupCodeHint && (
+                                      <p className="font-mono text-stone-600">Code hint: {order.pickupCodeHint}</p>
+                                    )}
+                                  </div>
                                 ) : (
                                   <div className="text-stone-700 space-y-0.5">
+                                    {order.deliveryZoneName && (
+                                      <div className="font-bold text-brand-coffee">
+                                        Zone: {order.deliveryZoneName}
+                                      </div>
+                                    )}
                                     <div className="font-bold text-stone-900">
                                       {order.shippingRecipient} ({order.shippingPhone})
                                     </div>
@@ -1017,7 +1218,7 @@ export default function OwnerStorePage() {
                                     </div>
                                     {order.trackingNumber && (
                                       <div className="text-sky-800 font-bold pt-1">
-                                        Tracking: {order.shippingCarrier} #{order.trackingNumber}
+                                        Tracking: {order.carrierName || order.shippingCarrier} #{order.trackingNumber}
                                       </div>
                                     )}
                                   </div>
@@ -1416,181 +1617,753 @@ export default function OwnerStorePage() {
 
               {/* TAB 4: STORE SETTINGS */}
               {activeTab === 'settings' && (
-                <div className="bg-white border border-stone-200 rounded-3xl p-6 sm:p-8 shadow-xs max-w-3xl">
-                  {loadingSettings || !settings ? (
-                    <div className="py-12 flex justify-center">
-                      <Loader2 className="w-7 h-7 animate-spin text-brand-coffee" />
-                    </div>
-                  ) : (
-                    <form onSubmit={handleSaveSettings} className="space-y-6">
-                      <h2 className="text-xl font-serif font-bold text-stone-900">
-                        Storefront &amp; Fulfillment Settings
-                      </h2>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <label className="p-4 rounded-2xl border border-stone-200 flex items-center justify-between cursor-pointer">
-                          <span className="text-sm font-bold text-stone-900">Store Active</span>
-                          <input
-                            type="checkbox"
-                            checked={settings.storeEnabled}
-                            onChange={(e) => setSettings({ ...settings, storeEnabled: e.target.checked })}
-                            className="w-4 h-4 accent-brand-coffee"
-                          />
-                        </label>
-                        <label className="p-4 rounded-2xl border border-stone-200 flex items-center justify-between cursor-pointer">
-                          <span className="text-sm font-bold text-stone-900">Allow Pickup</span>
-                          <input
-                            type="checkbox"
-                            checked={settings.pickupEnabled}
-                            onChange={(e) => setSettings({ ...settings, pickupEnabled: e.target.checked })}
-                            className="w-4 h-4 accent-brand-coffee"
-                          />
-                        </label>
-                        <label className="p-4 rounded-2xl border border-stone-200 flex items-center justify-between cursor-pointer">
-                          <span className="text-sm font-bold text-stone-900">Allow Shipping</span>
-                          <input
-                            type="checkbox"
-                            checked={settings.shippingEnabled}
-                            onChange={(e) => setSettings({ ...settings, shippingEnabled: e.target.checked })}
-                            className="w-4 h-4 accent-brand-coffee"
-                          />
-                        </label>
+                <div className="space-y-6 max-w-4xl">
+                  <div className="bg-white border border-stone-200 rounded-3xl p-6 sm:p-8 shadow-xs">
+                    {loadingSettings || !settings ? (
+                      <div className="py-12 flex justify-center">
+                        <Loader2 className="w-7 h-7 animate-spin text-brand-coffee" />
                       </div>
+                    ) : (
+                      <form onSubmit={handleSaveSettings} className="space-y-7">
+                        <h2 className="text-xl font-serif font-bold text-stone-900">
+                          Storefront, Fulfillment &amp; Returns Policy Settings
+                        </h2>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-stone-800 mb-1.5">
-                            Default Shipping Fee (₱)
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          <label className="p-4 rounded-2xl border border-stone-200 flex items-center justify-between cursor-pointer">
+                            <span className="text-sm font-bold text-stone-900">Store Active</span>
+                            <input
+                              type="checkbox"
+                              checked={settings.storeEnabled}
+                              onChange={(e) => setSettings({ ...settings, storeEnabled: e.target.checked })}
+                              className="w-4 h-4 accent-brand-coffee"
+                            />
                           </label>
-                          <input
-                            type="number"
-                            min={0}
-                            step="0.01"
-                            value={settings.defaultShippingFee}
-                            onChange={(e) =>
-                              setSettings({ ...settings, defaultShippingFee: parseFloat(e.target.value) || 0 })
-                            }
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-stone-800 mb-1.5">
-                            Free Shipping Over (₱)
+                          <label className="p-4 rounded-2xl border border-stone-200 flex items-center justify-between cursor-pointer">
+                            <span className="text-sm font-bold text-stone-900">Allow Pickup</span>
+                            <input
+                              type="checkbox"
+                              checked={settings.pickupEnabled}
+                              onChange={(e) => setSettings({ ...settings, pickupEnabled: e.target.checked })}
+                              className="w-4 h-4 accent-brand-coffee"
+                            />
                           </label>
-                          <input
-                            type="number"
-                            min={0}
-                            step="1"
-                            value={settings.freeShippingThreshold ?? ''}
-                            onChange={(e) =>
-                              setSettings({
-                                ...settings,
-                                freeShippingThreshold: e.target.value ? parseFloat(e.target.value) : null,
-                              })
-                            }
-                            placeholder="Optional"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-stone-800 mb-1.5">
-                            Minimum Order Amount (₱)
+                          <label className="p-4 rounded-2xl border border-stone-200 flex items-center justify-between cursor-pointer">
+                            <span className="text-sm font-bold text-stone-900">Local Delivery</span>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(settings.allowLocalDelivery ?? settings.localDeliveryEnabled)}
+                              onChange={(e) =>
+                                setSettings({
+                                  ...settings,
+                                  allowLocalDelivery: e.target.checked,
+                                  localDeliveryEnabled: e.target.checked,
+                                })
+                              }
+                              className="w-4 h-4 accent-brand-coffee"
+                            />
                           </label>
-                          <input
-                            type="number"
-                            min={0}
-                            step="1"
-                            value={settings.minOrderAmount ?? ''}
-                            onChange={(e) =>
-                              setSettings({
-                                ...settings,
-                                minOrderAmount: e.target.value ? parseFloat(e.target.value) : null,
-                              })
-                            }
-                            placeholder="Optional"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
-                          />
+                          <label className="p-4 rounded-2xl border border-stone-200 flex items-center justify-between cursor-pointer">
+                            <span className="text-sm font-bold text-stone-900">Allow Shipping</span>
+                            <input
+                              type="checkbox"
+                              checked={settings.shippingEnabled}
+                              onChange={(e) => setSettings({ ...settings, shippingEnabled: e.target.checked })}
+                              className="w-4 h-4 accent-brand-coffee"
+                            />
+                          </label>
                         </div>
-                      </div>
 
+                        {/* Fees & Thresholds */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                          <div>
+                            <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                              Default Shipping Fee (₱)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={settings.defaultShippingFee}
+                              onChange={(e) =>
+                                setSettings({ ...settings, defaultShippingFee: parseFloat(e.target.value) || 0 })
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                              Free Shipping Over (₱)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step="1"
+                              value={settings.freeShippingThreshold ?? ''}
+                              onChange={(e) =>
+                                setSettings({
+                                  ...settings,
+                                  freeShippingThreshold: e.target.value ? parseFloat(e.target.value) : null,
+                                })
+                              }
+                              placeholder="Optional"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                              Free Delivery Over (₱)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step="1"
+                              value={settings.freeDeliveryThreshold ?? ''}
+                              onChange={(e) =>
+                                setSettings({
+                                  ...settings,
+                                  freeDeliveryThreshold: e.target.value ? parseFloat(e.target.value) : null,
+                                })
+                              }
+                              placeholder="Optional"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                              Min Order Amount (₱)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step="1"
+                              value={settings.minOrderAmount ?? ''}
+                              onChange={(e) =>
+                                setSettings({
+                                  ...settings,
+                                  minOrderAmount: e.target.value ? parseFloat(e.target.value) : null,
+                                })
+                              }
+                              placeholder="Optional"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Pickup Scheduling Configuration */}
+                        <div className="pt-4 border-t border-stone-200 space-y-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-sm font-serif font-bold text-stone-900 flex items-center gap-2">
+                              <Clock className="w-4 h-4 text-brand-coffee" /> Pickup Scheduling &amp; Counter Rules
+                            </h3>
+                            <label className="inline-flex items-center gap-2 text-xs font-bold text-stone-900 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(settings.pickupSchedulingEnabled)}
+                                onChange={(e) =>
+                                  setSettings({ ...settings, pickupSchedulingEnabled: e.target.checked })
+                                }
+                                className="w-4 h-4 accent-brand-coffee"
+                              />
+                              Require Pickup Time Slot at Checkout
+                            </label>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-stone-800 mb-1">
+                                Prep Time (min)
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={settings.pickupPrepMinutes ?? 30}
+                                onChange={(e) =>
+                                  setSettings({ ...settings, pickupPrepMinutes: parseInt(e.target.value, 10) || 0 })
+                                }
+                                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm text-stone-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-stone-800 mb-1">
+                                Slot Length (min)
+                              </label>
+                              <input
+                                type="number"
+                                min={10}
+                                value={settings.pickupSlotDurationMinutes ?? 30}
+                                onChange={(e) =>
+                                  setSettings({
+                                    ...settings,
+                                    pickupSlotDurationMinutes: parseInt(e.target.value, 10) || 30,
+                                  })
+                                }
+                                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm text-stone-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-stone-800 mb-1">
+                                Max Orders / Slot
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                value={settings.maxPickupsPerSlot ?? ''}
+                                onChange={(e) =>
+                                  setSettings({
+                                    ...settings,
+                                    maxPickupsPerSlot: e.target.value ? parseInt(e.target.value, 10) : null,
+                                  })
+                                }
+                                placeholder="Unlimited"
+                                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm text-stone-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-stone-800 mb-1">
+                                Advance Days
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={60}
+                                value={settings.pickupAdvanceDays ?? 7}
+                                onChange={(e) =>
+                                  setSettings({ ...settings, pickupAdvanceDays: parseInt(e.target.value, 10) || 7 })
+                                }
+                                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm text-stone-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-stone-800 mb-1">
+                                Timezone (IANA)
+                              </label>
+                              <input
+                                type="text"
+                                value={settings.pickupTimezone || 'Asia/Manila'}
+                                onChange={(e) => setSettings({ ...settings, pickupTimezone: e.target.value })}
+                                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm text-stone-900"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                              Pickup Counter Instructions
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={settings.pickupInstructions || ''}
+                              onChange={(e) => setSettings({ ...settings, pickupInstructions: e.target.value })}
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Local Delivery & Provider Webhook */}
+                        <div className="pt-4 border-t border-stone-200 space-y-4">
+                          <h3 className="text-sm font-serif font-bold text-stone-900 flex items-center gap-2">
+                            <Navigation className="w-4 h-4 text-brand-coffee" /> Local Delivery &amp; Dispatch Provider
+                          </h3>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                                Default Delivery ETA (Minutes)
+                              </label>
+                              <input
+                                type="number"
+                                min={5}
+                                value={settings.deliveryEstimatedMinutes ?? ''}
+                                onChange={(e) =>
+                                  setSettings({
+                                    ...settings,
+                                    deliveryEstimatedMinutes: e.target.value ? parseInt(e.target.value, 10) : null,
+                                  })
+                                }
+                                placeholder="e.g. 45"
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                                Delivery Provider Mode
+                              </label>
+                              <select
+                                value={settings.deliveryProviderType || 'MANUAL'}
+                                onChange={(e) => setSettings({ ...settings, deliveryProviderType: e.target.value })}
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900 bg-white"
+                              >
+                                <option value="MANUAL">Manual Cafe Dispatch (In-House)</option>
+                                <option value="WEBHOOK_CUSTOM">Custom Courier Webhook (HMAC-SHA256)</option>
+                              </select>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                              Local Delivery Instructions for Customers
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={settings.deliveryInstructions || ''}
+                              onChange={(e) => setSettings({ ...settings, deliveryInstructions: e.target.value })}
+                              placeholder="e.g. Rider calls upon arrival at gate."
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                            />
+                          </div>
+
+                          {settings.deliveryProviderType === 'WEBHOOK_CUSTOM' && (
+                            <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
+                                  <Shield className="w-4 h-4 text-brand-coffee" /> Delivery Webhook Signing Secret
+                                </span>
+                                <span className="text-[11px] font-bold text-stone-600">
+                                  {settings.deliveryWebhookSecretConfigured ? 'Configured (Hidden)' : 'Not configured'}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-stone-600 font-mono break-all">
+                                Webhook Endpoint: POST /api/webhooks/delivery/{selectedCafeId}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <input
+                                  type="password"
+                                  value={webhookSecretInput}
+                                  onChange={(e) => {
+                                    setWebhookSecretInput(e.target.value);
+                                    setClearWebhookSecret(false);
+                                  }}
+                                  placeholder={
+                                    settings.deliveryWebhookSecretConfigured
+                                      ? 'Enter new secret to rotate...'
+                                      : 'Enter HMAC signing secret (min 8 chars)'
+                                  }
+                                  className="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs text-stone-900"
+                                />
+                                {settings.deliveryWebhookSecretConfigured && (
+                                  <label className="text-xs text-rose-700 font-semibold inline-flex items-center gap-1 cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={clearWebhookSecret}
+                                      onChange={(e) => {
+                                        setClearWebhookSecret(e.target.checked);
+                                        if (e.target.checked) setWebhookSecretInput('');
+                                      }}
+                                    />
+                                    Clear secret
+                                  </label>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Customer Return Policy */}
+                        <div className="pt-4 border-t border-stone-200 space-y-4">
+                          <h3 className="text-sm font-serif font-bold text-stone-900 flex items-center gap-2">
+                            <RotateCcw className="w-4 h-4 text-brand-coffee" /> Customer Return &amp; Refund Policy
+                          </h3>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                            <label className="p-3.5 rounded-xl border border-stone-200 flex items-center justify-between cursor-pointer">
+                              <span className="text-xs font-bold text-stone-900">Enable Returns</span>
+                              <input
+                                type="checkbox"
+                                checked={settings.returnsEnabled !== false}
+                                onChange={(e) => setSettings({ ...settings, returnsEnabled: e.target.checked })}
+                                className="w-4 h-4 accent-brand-coffee"
+                              />
+                            </label>
+                            <div>
+                              <label className="block text-xs font-bold text-stone-800 mb-1">
+                                Return Window (Days)
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                max={90}
+                                value={settings.returnWindowDays ?? 7}
+                                onChange={(e) =>
+                                  setSettings({ ...settings, returnWindowDays: parseInt(e.target.value, 10) || 0 })
+                                }
+                                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm text-stone-900"
+                              />
+                            </div>
+                            <label className="p-3.5 rounded-xl border border-stone-200 flex items-center justify-between cursor-pointer">
+                              <span className="text-xs font-bold text-stone-900">Allow Delivery Fee Refund</span>
+                              <input
+                                type="checkbox"
+                                checked={Boolean(settings.allowDeliveryFeeRefund)}
+                                onChange={(e) =>
+                                  setSettings({ ...settings, allowDeliveryFeeRefund: e.target.checked })
+                                }
+                                className="w-4 h-4 accent-brand-coffee"
+                              />
+                            </label>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                              Return Policy Text (Shown to Customers)
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={settings.returnPolicyText || ''}
+                              onChange={(e) => setSettings({ ...settings, returnPolicyText: e.target.value })}
+                              placeholder="e.g. Damaged, wrong, or defective items may be requested for return within 7 days of delivery/pickup with photo evidence."
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-stone-200">
+                          <div>
+                            <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                              GCash Account Number
+                            </label>
+                            <input
+                              type="text"
+                              value={settings.gcashNumber || ''}
+                              onChange={(e) => setSettings({ ...settings, gcashNumber: e.target.value })}
+                              placeholder="09XX XXX XXXX"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                              GCash Payment Instructions
+                            </label>
+                            <input
+                              type="text"
+                              value={settings.paymentInstructionsGcash || ''}
+                              onChange={(e) =>
+                                setSettings({ ...settings, paymentInstructionsGcash: e.target.value })
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                              Bank Account Details
+                            </label>
+                            <input
+                              type="text"
+                              value={settings.bankAccountDetails || ''}
+                              onChange={(e) => setSettings({ ...settings, bankAccountDetails: e.target.value })}
+                              placeholder="BDO / BPI Account Name & No."
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                              Bank Transfer Instructions
+                            </label>
+                            <input
+                              type="text"
+                              value={settings.paymentInstructionsBank || ''}
+                              onChange={(e) =>
+                                setSettings({ ...settings, paymentInstructionsBank: e.target.value })
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                            />
+                          </div>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={savingSettings}
+                          className="px-6 py-3 rounded-xl bg-brand-coffee hover:bg-brand-coffee-dark text-white text-sm font-bold shadow cursor-pointer flex items-center gap-2"
+                        >
+                          {savingSettings && <Loader2 className="w-4 h-4 animate-spin" />}
+                          Save Store Settings
+                        </button>
+                      </form>
+                    )}
+                  </div>
+
+                  {/* Weekly Pickup Windows Manager */}
+                  <div className="bg-white border border-stone-200 rounded-3xl p-6 sm:p-8 shadow-xs space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <label className="block text-xs font-bold text-stone-800 mb-1.5">
-                          Pickup Counter Instructions
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={settings.pickupInstructions || ''}
-                          onChange={(e) => setSettings({ ...settings, pickupInstructions: e.target.value })}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
+                        <h3 className="text-lg font-serif font-bold text-stone-900">
+                          Weekly Pickup Availability Windows
+                        </h3>
+                        <p className="text-xs text-stone-600">
+                          Optional custom pickup windows per weekday. When left empty, cafe opening hours are used automatically.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPickupWindows((prev) => [
+                            ...prev,
+                            { dayOfWeek: 1, startTime: '09:00', endTime: '17:00', maxOrders: null, active: true },
+                          ])
+                        }
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-bold text-stone-900 hover:border-brand-coffee cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Add Window
+                      </button>
+                    </div>
+
+                    {pickupWindows.length === 0 ? (
+                      <p className="text-xs text-stone-500">
+                        No custom pickup windows configured — cafe opening hours apply directly.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {pickupWindows.map((win, idx) => (
+                          <div
+                            key={idx}
+                            className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 items-center p-3 rounded-xl border border-stone-200 bg-stone-50"
+                          >
+                            <select
+                              value={win.dayOfWeek}
+                              onChange={(e) => {
+                                const val = parseInt(e.target.value, 10);
+                                setPickupWindows((prev) =>
+                                  prev.map((item, i) => (i === idx ? { ...item, dayOfWeek: val } : item))
+                                );
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-semibold text-stone-900"
+                            >
+                              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, dIdx) => (
+                                <option key={d} value={dIdx}>
+                                  {d}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="time"
+                              value={win.startTime}
+                              onChange={(e) =>
+                                setPickupWindows((prev) =>
+                                  prev.map((item, i) => (i === idx ? { ...item, startTime: e.target.value } : item))
+                                )
+                              }
+                              className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs text-stone-900"
+                            />
+                            <input
+                              type="time"
+                              value={win.endTime}
+                              onChange={(e) =>
+                                setPickupWindows((prev) =>
+                                  prev.map((item, i) => (i === idx ? { ...item, endTime: e.target.value } : item))
+                                )
+                              }
+                              className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs text-stone-900"
+                            />
+                            <input
+                              type="number"
+                              min={1}
+                              value={win.maxOrders ?? ''}
+                              onChange={(e) =>
+                                setPickupWindows((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, maxOrders: e.target.value ? parseInt(e.target.value, 10) : null }
+                                      : item
+                                  )
+                                )
+                              }
+                              placeholder="Max / slot"
+                              className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs text-stone-900"
+                            />
+                            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-800">
+                              <input
+                                type="checkbox"
+                                checked={win.active !== false}
+                                onChange={(e) =>
+                                  setPickupWindows((prev) =>
+                                    prev.map((item, i) => (i === idx ? { ...item, active: e.target.checked } : item))
+                                  )
+                                }
+                              />
+                              Active
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => setPickupWindows((prev) => prev.filter((_, i) => i !== idx))}
+                              className="text-xs font-bold text-rose-700 hover:underline justify-self-end cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={savingWindows}
+                      onClick={handleSavePickupWindows}
+                      className="px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2"
+                    >
+                      {savingWindows && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      Save Pickup Windows
+                    </button>
+                  </div>
+
+                  {/* Local Delivery Zones Manager */}
+                  <div className="bg-white border border-stone-200 rounded-3xl p-6 sm:p-8 shadow-xs space-y-5">
+                    <div>
+                      <h3 className="text-lg font-serif font-bold text-stone-900 flex items-center gap-2">
+                        <MapPin className="w-4 h-4 text-brand-coffee" /> Configured Local Delivery Zones (
+                        {deliveryZones.length})
+                      </h3>
+                      <p className="text-xs text-stone-600">
+                        Customers choosing Local Delivery are validated against these zones on the backend. Orders outside configured zones are blocked.
+                      </p>
+                    </div>
+
+                    {deliveryZones.length > 0 && (
+                      <div className="space-y-2.5">
+                        {deliveryZones.map((zone) => (
+                          <div
+                            key={zone.id}
+                            className="p-4 rounded-2xl border border-stone-200 bg-stone-50 flex flex-wrap items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="space-y-1">
+                              <div className="font-bold text-sm text-stone-900 flex items-center gap-2">
+                                <span>{zone.name}</span>
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                    zone.active ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-700'
+                                  }`}
+                                >
+                                  {zone.active ? 'ACTIVE' : 'PAUSED'}
+                                </span>
+                              </div>
+                              <div className="text-stone-600 flex flex-wrap gap-3 tabular-nums">
+                                <span>Fee: ₱{zone.fee.toFixed(2)}</span>
+                                {zone.freeDeliveryThreshold && (
+                                  <span>Free over: ₱{zone.freeDeliveryThreshold.toFixed(0)}</span>
+                                )}
+                                {zone.minOrderAmount && <span>Min order: ₱{zone.minOrderAmount.toFixed(0)}</span>}
+                                {zone.maxRadiusKm && <span>Radius: {zone.maxRadiusKm} km</span>}
+                                {zone.estimatedMinutes && <span>ETA: ~{zone.estimatedMinutes} min</span>}
+                              </div>
+                              <div className="text-stone-500">
+                                {zone.cities.length > 0 && `Cities: ${zone.cities.join(', ')} `}
+                                {zone.barangays.length > 0 && `• Barangays: ${zone.barangays.join(', ')} `}
+                                {zone.postalCodes.length > 0 && `• Postal: ${zone.postalCodes.join(', ')}`}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleZoneActive(zone)}
+                                className="px-3 py-1.5 rounded-lg border border-stone-300 bg-white font-bold text-stone-800 cursor-pointer"
+                              >
+                                {zone.active ? 'Pause' : 'Enable'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteZone(zone.id)}
+                                className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 font-bold text-rose-700 cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <form
+                      onSubmit={handleCreateDeliveryZone}
+                      className="p-4 rounded-2xl border border-dashed border-stone-300 space-y-3"
+                    >
+                      <div className="text-xs font-bold uppercase tracking-wider text-stone-800">
+                        Add New Delivery Zone
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <input
+                          type="text"
+                          required
+                          value={newZoneName}
+                          onChange={(e) => setNewZoneName(e.target.value)}
+                          placeholder="Zone Name * (e.g. Downtown Davao)"
+                          className="px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900"
+                        />
+                        <input
+                          type="text"
+                          value={newZoneCities}
+                          onChange={(e) => setNewZoneCities(e.target.value)}
+                          placeholder="Cities (comma-separated)"
+                          className="px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900"
+                        />
+                        <input
+                          type="text"
+                          value={newZoneBarangays}
+                          onChange={(e) => setNewZoneBarangays(e.target.value)}
+                          placeholder="Barangays (comma-separated)"
+                          className="px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900"
+                        />
+                        <input
+                          type="text"
+                          value={newZonePostals}
+                          onChange={(e) => setNewZonePostals(e.target.value)}
+                          placeholder="Postal codes (comma-separated)"
+                          className="px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900"
                         />
                       </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-stone-200">
-                        <div>
-                          <label className="block text-xs font-bold text-stone-800 mb-1.5">
-                            GCash Account Number
-                          </label>
-                          <input
-                            type="text"
-                            value={settings.gcashNumber || ''}
-                            onChange={(e) => setSettings({ ...settings, gcashNumber: e.target.value })}
-                            placeholder="09XX XXX XXXX"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-stone-800 mb-1.5">
-                            GCash Payment Instructions
-                          </label>
-                          <input
-                            type="text"
-                            value={settings.paymentInstructionsGcash || ''}
-                            onChange={(e) =>
-                              setSettings({ ...settings, paymentInstructionsGcash: e.target.value })
-                            }
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
-                          />
-                        </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={newZoneFee}
+                          onChange={(e) => setNewZoneFee(parseFloat(e.target.value) || 0)}
+                          placeholder="Fee (₱) *"
+                          className="px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={newZoneFreeOver}
+                          onChange={(e) => setNewZoneFreeOver(e.target.value)}
+                          placeholder="Free over (₱)"
+                          className="px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={newZoneMinOrder}
+                          onChange={(e) => setNewZoneMinOrder(e.target.value)}
+                          placeholder="Min order (₱)"
+                          className="px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.1"
+                          value={newZoneMaxRadius}
+                          onChange={(e) => setNewZoneMaxRadius(e.target.value)}
+                          placeholder="Max km radius"
+                          className="px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900"
+                        />
+                        <input
+                          type="number"
+                          min={5}
+                          value={newZoneEstMinutes}
+                          onChange={(e) => setNewZoneEstMinutes(e.target.value)}
+                          placeholder="ETA mins"
+                          className="px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900"
+                        />
                       </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-stone-800 mb-1.5">
-                            Bank Account Details
-                          </label>
-                          <input
-                            type="text"
-                            value={settings.bankAccountDetails || ''}
-                            onChange={(e) => setSettings({ ...settings, bankAccountDetails: e.target.value })}
-                            placeholder="BDO / BPI Account Name & No."
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-stone-800 mb-1.5">
-                            Bank Transfer Instructions
-                          </label>
-                          <input
-                            type="text"
-                            value={settings.paymentInstructionsBank || ''}
-                            onChange={(e) =>
-                              setSettings({ ...settings, paymentInstructionsBank: e.target.value })
-                            }
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900"
-                          />
-                        </div>
-                      </div>
-
                       <button
                         type="submit"
-                        disabled={savingSettings}
-                        className="px-6 py-3 rounded-xl bg-brand-coffee hover:bg-brand-coffee-dark text-white text-sm font-bold shadow cursor-pointer flex items-center gap-2"
+                        disabled={savingZone}
+                        className="px-4 py-2 rounded-xl bg-brand-coffee text-white text-xs font-bold hover:bg-brand-coffee-dark cursor-pointer inline-flex items-center gap-1.5"
                       >
-                        {savingSettings && <Loader2 className="w-4 h-4 animate-spin" />}
-                        Save Store Settings
+                        {savingZone && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                        <Plus className="w-3.5 h-3.5" /> Add Delivery Zone
                       </button>
                     </form>
-                  )}
+                  </div>
                 </div>
               )}
 
@@ -1608,10 +2381,10 @@ export default function OwnerStorePage() {
                           <div className="text-xs font-bold uppercase text-stone-600 flex items-center gap-1.5">
                             <DollarSign className="w-4 h-4 text-emerald-600" /> Gross Store Sales
                           </div>
-                          <div className="text-2xl font-extrabold text-stone-900">
+                          <div className="text-2xl font-extrabold text-stone-900 tabular-nums">
                             ₱{analytics.totalGrossSales.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
                           </div>
-                          <div className="text-xs text-stone-600">
+                          <div className="text-xs text-stone-600 tabular-nums">
                             {analytics.completedOrdersCount} completed orders
                           </div>
                         </div>
@@ -1620,10 +2393,10 @@ export default function OwnerStorePage() {
                           <div className="text-xs font-bold uppercase text-stone-600 flex items-center gap-1.5">
                             <TrendingUp className="w-4 h-4 text-brand-coffee" /> Average Order
                           </div>
-                          <div className="text-2xl font-extrabold text-stone-900">
+                          <div className="text-2xl font-extrabold text-stone-900 tabular-nums">
                             ₱{analytics.averageOrderValue.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
                           </div>
-                          <div className="text-xs text-stone-600">
+                          <div className="text-xs text-stone-600 tabular-nums">
                             {analytics.totalOrders} total orders placed
                           </div>
                         </div>
@@ -1632,10 +2405,10 @@ export default function OwnerStorePage() {
                           <div className="text-xs font-bold uppercase text-stone-600 flex items-center gap-1.5">
                             <Package className="w-4 h-4 text-amber-600" /> Active SKUs
                           </div>
-                          <div className="text-2xl font-extrabold text-stone-900">
+                          <div className="text-2xl font-extrabold text-stone-900 tabular-nums">
                             {analytics.totalProductsCount}
                           </div>
-                          <div className="text-xs text-stone-600">
+                          <div className="text-xs text-stone-600 tabular-nums">
                             {analytics.pendingOrdersCount} pending fulfillment
                           </div>
                         </div>
@@ -1644,14 +2417,62 @@ export default function OwnerStorePage() {
                           <div className="text-xs font-bold uppercase text-stone-600 flex items-center gap-1.5">
                             <AlertTriangle className="w-4 h-4 text-rose-600" /> Inventory Alerts
                           </div>
-                          <div className="text-2xl font-extrabold text-rose-700">
+                          <div className="text-2xl font-extrabold text-rose-700 tabular-nums">
                             {analytics.lowStockCount + analytics.outOfStockCount}
                           </div>
-                          <div className="text-xs text-stone-600">
+                          <div className="text-xs text-stone-600 tabular-nums">
                             {analytics.lowStockCount} low stock • {analytics.outOfStockCount} out of stock
                           </div>
                         </div>
                       </div>
+
+                      {analytics.fulfillmentAndReturns && (
+                        <div className="bg-white border border-stone-200 rounded-2xl p-6 space-y-4">
+                          <h3 className="font-serif font-bold text-lg text-stone-900">
+                            Fulfillment Performance &amp; Returns Operations
+                          </h3>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                            <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200">
+                              <div className="text-stone-500 font-bold uppercase">Pickup Completion</div>
+                              <div className="text-xl font-extrabold text-stone-900 tabular-nums mt-1">
+                                {analytics.fulfillmentAndReturns.pickupCompletionRate}%
+                              </div>
+                              <div className="text-stone-600 tabular-nums">
+                                {analytics.fulfillmentAndReturns.ordersByFulfillmentMethod.CUSTOMER_PICKUP} pickup orders
+                              </div>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200">
+                              <div className="text-stone-500 font-bold uppercase">Delivery Completion</div>
+                              <div className="text-xl font-extrabold text-stone-900 tabular-nums mt-1">
+                                {analytics.fulfillmentAndReturns.deliveryCompletionRate}%
+                              </div>
+                              <div className="text-stone-600 tabular-nums">
+                                {analytics.fulfillmentAndReturns.ordersByFulfillmentMethod.LOCAL_DELIVERY} local •{' '}
+                                {analytics.fulfillmentAndReturns.ordersByFulfillmentMethod.SHIPPING} shipping
+                              </div>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200">
+                              <div className="text-stone-500 font-bold uppercase">Avg Fulfillment Time</div>
+                              <div className="text-xl font-extrabold text-stone-900 tabular-nums mt-1">
+                                {analytics.fulfillmentAndReturns.averageFulfillmentHours}h
+                              </div>
+                              <div className="text-rose-700 font-semibold tabular-nums">
+                                {analytics.fulfillmentAndReturns.failedDeliveriesCount} failed
+                              </div>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200">
+                              <div className="text-stone-500 font-bold uppercase">Returns &amp; Restock</div>
+                              <div className="text-xl font-extrabold text-stone-900 tabular-nums mt-1">
+                                {analytics.fulfillmentAndReturns.returnsCount} returns
+                              </div>
+                              <div className="text-stone-600 tabular-nums">
+                                {analytics.fulfillmentAndReturns.restockedQuantities} restocked /{' '}
+                                {analytics.fulfillmentAndReturns.nonRestockableQuantities} damaged
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="bg-white border border-stone-200 rounded-2xl p-6 space-y-4">
@@ -1663,15 +2484,15 @@ export default function OwnerStorePage() {
                               <span className="flex items-center gap-2 font-semibold text-stone-800">
                                 <Store className="w-4 h-4 text-brand-coffee" /> Store Pickup Orders
                               </span>
-                              <span className="font-extrabold text-stone-900">
+                              <span className="font-extrabold text-stone-900 tabular-nums">
                                 {analytics.fulfillmentBreakdown.pickup}
                               </span>
                             </div>
                             <div className="flex justify-between">
                               <span className="flex items-center gap-2 font-semibold text-stone-800">
-                                <Truck className="w-4 h-4 text-brand-coffee" /> Shipping Orders
+                                <Truck className="w-4 h-4 text-brand-coffee" /> Delivery &amp; Shipping Orders
                               </span>
-                              <span className="font-extrabold text-stone-900">
+                              <span className="font-extrabold text-stone-900 tabular-nums">
                                 {analytics.fulfillmentBreakdown.shipping}
                               </span>
                             </div>
@@ -1691,7 +2512,7 @@ export default function OwnerStorePage() {
                                 <span className="font-semibold text-stone-900 truncate max-w-[60%]">
                                   {tx.productName} ({tx.type})
                                 </span>
-                                <span className="font-mono font-bold text-stone-700">
+                                <span className="font-mono font-bold text-stone-700 tabular-nums">
                                   {tx.quantityChange > 0 ? `+${tx.quantityChange}` : tx.quantityChange} →{' '}
                                   {tx.quantityAfter}
                                 </span>

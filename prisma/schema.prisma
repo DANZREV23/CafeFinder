@@ -353,6 +353,16 @@ model User {
   inventoryAdjustments           CafeInventoryTransaction[] @relation("UserInventoryAdjustments")
   orderStatusChanges             CafeOrderStatusHistory[]  @relation("UserOrderStatusChanges")
   confirmedOrderPayments         CafeOrderPayment[]        @relation("ConfirmedOrderPayments")
+  verifiedOrderPickups           CafeOrder[]               @relation("OrderPickupVerifier")
+  orderTrackingEvents            CafeOrderTrackingEvent[]  @relation("TrackingEventActor")
+  returnRequests                 CafeReturnRequest[]       @relation("CustomerReturns")
+  reviewedReturnRequests         CafeReturnRequest[]       @relation("ReviewedReturns")
+  receivedReturnRequests         CafeReturnRequest[]       @relation("ReceivedReturns")
+  returnStatusChanges            CafeReturnStatusHistory[] @relation("UserReturnStatusChanges")
+  requestedRefunds               CafeOrderRefund[]         @relation("RequestedRefunds")
+  approvedRefunds                CafeOrderRefund[]         @relation("ApprovedRefunds")
+  processedRefunds               CafeOrderRefund[]         @relation("ProcessedRefunds")
+  refundStatusChanges            CafeOrderRefundHistory[]  @relation("UserRefundStatusChanges")
 
   @@map("users")
 }
@@ -436,6 +446,10 @@ model Cafe {
   inventoryTransactions CafeInventoryTransaction[]
   sandboxPaymentConfigs CafeSandboxPaymentConfig[]
   sandboxPayments       CafeSandboxPayment[]
+  deliveryZones         CafeDeliveryZone[]
+  pickupWindows         CafePickupWindow[]
+  returnRequests        CafeReturnRequest[]
+  refunds               CafeOrderRefund[]
 
   @@index([status])
   @@index([city])
@@ -1942,6 +1956,7 @@ model CafeInventoryTransaction {
   referenceType   String?                  @db.VarChar(50)
   referenceId     String?                  @db.VarChar(100)
   reason          String?                  @db.Text
+  idempotencyKey  String?                  @unique @db.VarChar(128)
   createdByUserId String?
   createdAt       DateTime                 @default(now())
 
@@ -1959,28 +1974,45 @@ model CafeInventoryTransaction {
 }
 
 model CafeStoreSettings {
-  id                      String    @id @default(cuid())
-  cafeId                  String    @unique
-  storeEnabled            Boolean   @default(true)
-  allowPickup             Boolean   @default(true)
-  pickupInstructions      String?   @db.Text
-  pickupEstimatedTime     String?   @db.VarChar(100)
-  allowShipping           Boolean   @default(false)
-  shippingFee             Decimal   @default(0) @db.Decimal(12, 2)
-  freeShippingThreshold   Decimal?  @db.Decimal(12, 2)
-  shippingEstimatedDays   String?   @db.VarChar(100)
-  allowLocalDelivery      Boolean   @default(false)
-  localDeliveryFee        Decimal   @default(0) @db.Decimal(12, 2)
-  localDeliveryCoverage   String?   @db.Text
-  paymentInstructionsGcash String?  @db.Text
-  paymentInstructionsBank String?   @db.Text
-  gcashNumber             String?   @db.VarChar(50)
-  bankAccountDetails      String?   @db.Text
-  minimumOrderAmount      Decimal?  @db.Decimal(12, 2)
-  createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
+  id                         String    @id @default(cuid())
+  cafeId                     String    @unique
+  storeEnabled               Boolean   @default(true)
+  allowPickup                Boolean   @default(true)
+  pickupInstructions         String?   @db.Text
+  pickupEstimatedTime        String?   @db.VarChar(100)
+  pickupSchedulingEnabled    Boolean   @default(false)
+  pickupPrepMinutes          Int       @default(30)
+  pickupSlotDurationMinutes  Int       @default(30)
+  maxPickupsPerSlot          Int?
+  pickupAdvanceDays          Int       @default(7)
+  pickupTimezone             String    @default("Asia/Manila") @db.VarChar(64)
+  allowShipping              Boolean   @default(false)
+  shippingFee                Decimal   @default(0) @db.Decimal(12, 2)
+  freeShippingThreshold      Decimal?  @db.Decimal(12, 2)
+  shippingEstimatedDays      String?   @db.VarChar(100)
+  allowLocalDelivery         Boolean   @default(false)
+  localDeliveryFee           Decimal   @default(0) @db.Decimal(12, 2)
+  localDeliveryCoverage      String?   @db.Text
+  deliveryRadiusKm           Decimal?  @db.Decimal(8, 2)
+  freeDeliveryThreshold      Decimal?  @db.Decimal(12, 2)
+  deliveryEstimatedMinutes   Int?
+  deliveryInstructions       String?   @db.Text
+  deliveryScheduleJson       Json?
+  deliveryProviderType       String    @default("MANUAL") @db.VarChar(40)
+  deliveryWebhookSecret      String?   @db.VarChar(255)
+  returnsEnabled             Boolean   @default(true)
+  returnWindowDays           Int       @default(7)
+  returnPolicyText           String?   @db.Text
+  allowDeliveryFeeRefund     Boolean   @default(false)
+  paymentInstructionsGcash   String?   @db.Text
+  paymentInstructionsBank    String?   @db.Text
+  gcashNumber                String?   @db.VarChar(50)
+  bankAccountDetails         String?   @db.Text
+  minimumOrderAmount         Decimal?  @db.Decimal(12, 2)
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
 
-  cafe                    Cafe      @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  cafe                       Cafe      @relation(fields: [cafeId], references: [id], onDelete: Cascade)
 
   @@map("cafe_store_settings")
 }
@@ -2020,76 +2052,111 @@ model CafeCartItem {
 }
 
 model CafeOrder {
-  id                 String                   @id @default(cuid())
-  orderNumber        String                   @unique @db.VarChar(32)
-  cafeId             String
-  userId             String?
-  status             CafeOrderStatus          @default(PENDING_PAYMENT)
-  paymentStatus      OrderPaymentStatus       @default(PENDING)
-  paymentMethod      OrderPaymentMethod       @default(GCASH_QR_MANUAL)
-  fulfillmentMethod  FulfillmentMethod        @default(CAFE_PICKUP)
-  subtotal           Decimal                  @db.Decimal(12, 2)
-  shippingFee        Decimal                  @default(0) @db.Decimal(12, 2)
-  discountAmount     Decimal                  @default(0) @db.Decimal(12, 2)
-  totalAmount        Decimal                  @db.Decimal(12, 2)
-  currency           String                   @default("PHP") @db.VarChar(3)
-  customerName       String                   @db.VarChar(100)
-  customerEmail      String                   @db.VarChar(191)
-  customerPhone      String?                  @db.VarChar(50)
-  shippingAddress    String?                  @db.Text
-  shippingCity       String?                  @db.VarChar(100)
-  shippingPostalCode String?                  @db.VarChar(20)
-  pickupPreference   String?                  @db.VarChar(100)
-  trackingNumber     String?                  @db.VarChar(100)
-  carrierName        String?                  @db.VarChar(100)
-  customerNote       String?                  @db.Text
-  ownerNotes         String?                  @db.Text
-  cancelReason       String?                  @db.Text
-  idempotencyKey     String?                  @unique @db.VarChar(128)
-  paidAt             DateTime?
-  processedAt        DateTime?
-  readyAt            DateTime?
-  shippedAt          DateTime?
-  completedAt        DateTime?
-  cancelledAt        DateTime?
-  processedByUserId  String?
-  createdAt          DateTime                 @default(now())
-  updatedAt          DateTime                 @updatedAt
+  id                          String                         @id @default(cuid())
+  orderNumber                 String                         @unique @db.VarChar(32)
+  cafeId                      String
+  userId                      String?
+  status                      CafeOrderStatus                @default(PENDING_PAYMENT)
+  fulfillmentStatus           FulfillmentStatus              @default(UNFULFILLED)
+  paymentStatus               OrderPaymentStatus             @default(PENDING)
+  paymentMethod               OrderPaymentMethod             @default(GCASH_QR_MANUAL)
+  fulfillmentMethod           FulfillmentMethod              @default(CAFE_PICKUP)
+  subtotal                    Decimal                        @db.Decimal(12, 2)
+  shippingFee                 Decimal                        @default(0) @db.Decimal(12, 2)
+  deliveryFee                 Decimal                        @default(0) @db.Decimal(12, 2)
+  discountAmount              Decimal                        @default(0) @db.Decimal(12, 2)
+  totalAmount                 Decimal                        @db.Decimal(12, 2)
+  totalRefundedAmount         Decimal                        @default(0) @db.Decimal(12, 2)
+  currency                    String                         @default("PHP") @db.VarChar(3)
+  customerName                String                         @db.VarChar(100)
+  customerEmail               String                         @db.VarChar(191)
+  customerPhone               String?                        @db.VarChar(50)
+  shippingAddress             String?                        @db.Text
+  shippingCity                String?                        @db.VarChar(100)
+  shippingPostalCode          String?                        @db.VarChar(20)
+  pickupPreference            String?                        @db.VarChar(100)
+  pickupSlotStart             DateTime?
+  pickupSlotEnd               DateTime?
+  pickupTimezone              String?                        @db.VarChar(64)
+  pickupInstructionsNote      String?                        @db.Text
+  pickupCodeHash              String?                        @db.VarChar(128)
+  pickupCodeHint              String?                        @db.VarChar(16)
+  encryptedPickupCode         String?                        @db.Text
+  pickupVerifiedAt            DateTime?
+  pickupVerifiedByUserId      String?
+  pickupVerifyAttempts        Int                            @default(0)
+  pickupVerifyLockedUntil     DateTime?
+  pickupAbandonedAt           DateTime?
+  deliveryZoneId              String?
+  deliveryZoneName            String?                        @db.VarChar(120)
+  deliveryAddressSnapshot     Json?
+  deliveryLat                 Decimal?                       @db.Decimal(10, 7)
+  deliveryLng                 Decimal?                       @db.Decimal(10, 7)
+  estimatedDeliveryAt         DateTime?
+  deliveryInstructions        String?                        @db.Text
+  deliveryProvider            String?                        @db.VarChar(50)
+  deliveryProviderRef         String?                        @db.VarChar(120)
+  fulfillmentOverdueFlaggedAt DateTime?
+  trackingNumber              String?                        @db.VarChar(100)
+  carrierName                 String?                        @db.VarChar(100)
+  customerNote                String?                        @db.Text
+  ownerNotes                  String?                        @db.Text
+  cancelReason                String?                        @db.Text
+  idempotencyKey              String?                        @unique @db.VarChar(128)
+  paidAt                      DateTime?
+  processedAt                 DateTime?
+  readyAt                     DateTime?
+  shippedAt                   DateTime?
+  completedAt                 DateTime?
+  cancelledAt                 DateTime?
+  processedByUserId           String?
+  createdAt                   DateTime                       @default(now())
+  updatedAt                   DateTime                       @updatedAt
 
-  cafe               Cafe                     @relation(fields: [cafeId], references: [id], onDelete: Cascade)
-  user               User?                    @relation("CustomerOrders", fields: [userId], references: [id], onDelete: SetNull)
-  processedBy        User?                    @relation("ProcessedStoreOrders", fields: [processedByUserId], references: [id], onDelete: SetNull)
-  items              CafeOrderItem[]
-  statusHistory      CafeOrderStatusHistory[]
-  payments           CafeOrderPayment[]
+  cafe                        Cafe                           @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  user                        User?                          @relation("CustomerOrders", fields: [userId], references: [id], onDelete: SetNull)
+  processedBy                 User?                          @relation("ProcessedStoreOrders", fields: [processedByUserId], references: [id], onDelete: SetNull)
+  pickupVerifiedBy            User?                          @relation("OrderPickupVerifier", fields: [pickupVerifiedByUserId], references: [id], onDelete: SetNull)
+  items                       CafeOrderItem[]
+  statusHistory               CafeOrderStatusHistory[]
+  payments                    CafeOrderPayment[]
+  trackingEvents              CafeOrderTrackingEvent[]
+  returnRequests              CafeReturnRequest[]
+  refunds                     CafeOrderRefund[]
+  webhookEvents               DeliveryProviderWebhookEvent[]
 
   @@index([cafeId])
   @@index([userId])
   @@index([status])
+  @@index([fulfillmentStatus])
   @@index([paymentStatus])
   @@index([fulfillmentMethod])
+  @@index([pickupSlotStart])
   @@index([createdAt])
   @@index([orderNumber])
   @@map("cafe_orders")
 }
 
 model CafeOrderItem {
-  id           String              @id @default(cuid())
-  orderId      String
-  productId    String
-  variantId    String?
-  productName  String              @db.VarChar(150)
-  productSku   String?             @db.VarChar(60)
-  variantName  String?             @db.VarChar(100)
-  quantity     Int
-  unitPrice    Decimal             @db.Decimal(12, 2)
-  lineTotal    Decimal             @db.Decimal(12, 2)
-  currency     String              @default("PHP") @db.VarChar(3)
-  createdAt    DateTime            @default(now())
+  id               String              @id @default(cuid())
+  orderId          String
+  productId        String
+  variantId        String?
+  productName      String              @db.VarChar(150)
+  productSku       String?             @db.VarChar(60)
+  variantName      String?             @db.VarChar(100)
+  quantity         Int
+  returnedQuantity Int                 @default(0)
+  refundedQuantity Int                 @default(0)
+  unitPrice        Decimal             @db.Decimal(12, 2)
+  lineTotal        Decimal             @db.Decimal(12, 2)
+  currency         String              @default("PHP") @db.VarChar(3)
+  createdAt        DateTime            @default(now())
 
-  order        CafeOrder           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product      CafeProduct         @relation(fields: [productId], references: [id], onDelete: Restrict)
-  variant      CafeProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  order            CafeOrder           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product          CafeProduct         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant          CafeProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  returnItems      CafeReturnItem[]
 
   @@index([orderId])
   @@index([productId])
@@ -2135,6 +2202,7 @@ model CafeOrderPayment {
 
   order             CafeOrder          @relation(fields: [orderId], references: [id], onDelete: Cascade)
   confirmedByUser   User?              @relation("ConfirmedOrderPayments", fields: [confirmedByUserId], references: [id], onDelete: SetNull)
+  refunds           CafeOrderRefund[]
 
   @@index([orderId])
   @@index([status])
@@ -2201,4 +2269,336 @@ model CafeSandboxPayment {
   @@index([createdAt])
   @@map("cafe_sandbox_payments")
 }
+
+// ============================================================================
+// STAGE 46: ADVANCED ORDER FULFILLMENT, DELIVERY TRACKING & CUSTOMER RETURNS
+// ============================================================================
+
+enum FulfillmentStatus {
+  UNFULFILLED
+  PREPARING
+  READY_FOR_PICKUP
+  READY_FOR_DISPATCH
+  OUT_FOR_DELIVERY
+  SHIPPED
+  DELIVERED
+  PICKED_UP
+  FULFILLMENT_FAILED
+  CANCELLED
+}
+
+enum DeliveryTrackingEventType {
+  ORDER_PREPARING
+  READY_FOR_DISPATCH
+  DRIVER_ASSIGNED
+  PICKED_UP_BY_DRIVER
+  OUT_FOR_DELIVERY
+  DELIVERY_ATTEMPTED
+  DELIVERED
+  DELIVERY_FAILED
+  RETURNED_TO_CAFE
+  PICKUP_SCHEDULED
+  READY_FOR_PICKUP
+  PICKED_UP
+  CARRIER_SHIPPED
+  FULFILLMENT_CANCELLED
+}
+
+enum ReturnStatus {
+  REQUESTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  RETURN_INSTRUCTIONS_SENT
+  ITEM_IN_TRANSIT
+  ITEM_RECEIVED
+  INSPECTION_REQUIRED
+  ACCEPTED
+  REFUND_PENDING
+  REFUNDED
+  COMPLETED
+  CANCELLED
+}
+
+enum ReturnReason {
+  DAMAGED_ITEM
+  DEFECTIVE_PRODUCT
+  WRONG_ITEM
+  MISSING_ITEM
+  INCORRECT_DESCRIPTION
+  QUALITY_ISSUE
+  OTHER
+}
+
+enum ReturnInspectionOutcome {
+  PENDING
+  RESTOCKABLE
+  NON_RESTOCKABLE
+}
+
+enum RefundStatus {
+  REQUESTED
+  PENDING_PROVIDER
+  CONFIRMED
+  MANUAL_VERIFIED
+  FAILED
+  CANCELLED
+}
+
+enum RefundType {
+  FULL
+  PARTIAL
+  ITEM_LEVEL
+  DELIVERY_FEE_ONLY
+}
+
+enum WebhookProcessingStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+model CafeDeliveryZone {
+  id                    String   @id @default(cuid())
+  cafeId                String
+  name                  String   @db.VarChar(120)
+  cities                String[] @default([])
+  barangays             String[] @default([])
+  postalCodes           String[] @default([])
+  fee                   Decimal  @default(0) @db.Decimal(12, 2)
+  freeDeliveryThreshold Decimal? @db.Decimal(12, 2)
+  minOrderAmount        Decimal? @db.Decimal(12, 2)
+  maxRadiusKm           Decimal? @db.Decimal(8, 2)
+  estimatedMinutes      Int?
+  scheduleJson          Json?
+  active                Boolean  @default(true)
+  sortOrder             Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  cafe                  Cafe     @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+
+  @@index([cafeId])
+  @@index([active])
+  @@map("cafe_delivery_zones")
+}
+
+model CafePickupWindow {
+  id        String   @id @default(cuid())
+  cafeId    String
+  dayOfWeek Int
+  startTime String   @db.VarChar(10)
+  endTime   String   @db.VarChar(10)
+  maxOrders Int?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cafe      Cafe     @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+
+  @@index([cafeId])
+  @@index([dayOfWeek])
+  @@index([active])
+  @@map("cafe_pickup_windows")
+}
+
+model CafeOrderTrackingEvent {
+  id              String                    @id @default(cuid())
+  orderId         String
+  eventType       DeliveryTrackingEventType
+  description     String                    @db.Text
+  location        String?                   @db.VarChar(200)
+  internalNotes   String?                   @db.Text
+  actorUserId     String?
+  actorName       String?                   @db.VarChar(120)
+  isPublic        Boolean                   @default(true)
+  externalEventId String?                   @db.VarChar(128)
+  createdAt       DateTime                  @default(now())
+
+  order           CafeOrder                 @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actor           User?                     @relation("TrackingEventActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([eventType])
+  @@index([createdAt])
+  @@map("cafe_order_tracking_events")
+}
+
+model CafeReturnRequest {
+  id                   String                    @id @default(cuid())
+  returnNumber         String                    @unique @db.VarChar(32)
+  orderId              String
+  cafeId               String
+  userId               String
+  status               ReturnStatus              @default(REQUESTED)
+  reason               ReturnReason
+  description          String                    @db.Text
+  photoUrls            String[]                  @default([])
+  returnInstructions   String?                   @db.Text
+  customerTrackingInfo String?                   @db.VarChar(200)
+  adminDisputeNotes    String?                   @db.Text
+  internalNotes        String?                   @db.Text
+  reviewedByUserId     String?
+  reviewedAt           DateTime?
+  receivedByUserId     String?
+  receivedAt           DateTime?
+  inspectedAt          DateTime?
+  completedAt          DateTime?
+  cancelledAt          DateTime?
+  idempotencyKey       String?                   @unique @db.VarChar(128)
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+
+  order                CafeOrder                 @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  cafe                 Cafe                      @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  user                 User                      @relation("CustomerReturns", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy           User?                     @relation("ReviewedReturns", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  receivedBy           User?                     @relation("ReceivedReturns", fields: [receivedByUserId], references: [id], onDelete: SetNull)
+  items                CafeReturnItem[]
+  statusHistory        CafeReturnStatusHistory[]
+  refunds              CafeOrderRefund[]
+
+  @@index([orderId])
+  @@index([cafeId])
+  @@index([userId])
+  @@index([status])
+  @@index([reason])
+  @@index([createdAt])
+  @@map("cafe_return_requests")
+}
+
+model CafeReturnItem {
+  id                    String                  @id @default(cuid())
+  returnRequestId       String
+  orderItemId           String
+  quantity              Int
+  unitPriceSnapshot     Decimal                 @db.Decimal(12, 2)
+  inspectionOutcome     ReturnInspectionOutcome @default(PENDING)
+  inspectedQuantity     Int                     @default(0)
+  conditionNotes        String?                 @db.Text
+  nonRestockableReason  String?                 @db.Text
+  restockedAt           DateTime?
+  restockIdempotencyKey String?                 @unique @db.VarChar(128)
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+
+  returnRequest         CafeReturnRequest       @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  orderItem             CafeOrderItem           @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+
+  @@index([returnRequestId])
+  @@index([orderItemId])
+  @@map("cafe_return_items")
+}
+
+model CafeReturnStatusHistory {
+  id              String            @id @default(cuid())
+  returnRequestId String
+  fromStatus      ReturnStatus?
+  toStatus        ReturnStatus
+  notes           String?           @db.Text
+  internalOnly    Boolean           @default(false)
+  changedByUserId String?
+  createdAt       DateTime          @default(now())
+
+  returnRequest   CafeReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  changedBy       User?             @relation("UserReturnStatusChanges", fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([returnRequestId])
+  @@index([createdAt])
+  @@map("cafe_return_status_history")
+}
+
+model CafeOrderRefund {
+  id                  String                   @id @default(cuid())
+  refundNumber        String                   @unique @db.VarChar(32)
+  orderId             String
+  orderPaymentId      String?
+  returnRequestId     String?
+  cafeId              String
+  refundType          RefundType               @default(PARTIAL)
+  status              RefundStatus             @default(REQUESTED)
+  amount              Decimal                  @db.Decimal(12, 2)
+  deliveryFeeRefunded Decimal                  @default(0) @db.Decimal(12, 2)
+  currency            String                   @default("PHP") @db.VarChar(3)
+  reason              String                   @db.Text
+  paymentMethod       OrderPaymentMethod
+  externalRefundRef   String?                  @db.VarChar(120)
+  providerPayload     Json?
+  idempotencyKey      String?                  @unique @db.VarChar(128)
+  requestedByUserId   String?
+  approvedByUserId    String?
+  processedByUserId   String?
+  failureReason       String?                  @db.Text
+  processedAt         DateTime?
+  confirmedAt         DateTime?
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  order               CafeOrder                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderPayment        CafeOrderPayment?        @relation(fields: [orderPaymentId], references: [id], onDelete: SetNull)
+  returnRequest       CafeReturnRequest?       @relation(fields: [returnRequestId], references: [id], onDelete: SetNull)
+  cafe                Cafe                     @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  requestedBy         User?                    @relation("RequestedRefunds", fields: [requestedByUserId], references: [id], onDelete: SetNull)
+  approvedBy          User?                    @relation("ApprovedRefunds", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  processedBy         User?                    @relation("ProcessedRefunds", fields: [processedByUserId], references: [id], onDelete: SetNull)
+  history             CafeOrderRefundHistory[]
+
+  @@index([orderId])
+  @@index([cafeId])
+  @@index([returnRequestId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("cafe_order_refunds")
+}
+
+model CafeOrderRefundHistory {
+  id              String          @id @default(cuid())
+  refundId        String
+  fromStatus      RefundStatus?
+  toStatus        RefundStatus
+  notes           String?         @db.Text
+  changedByUserId String?
+  createdAt       DateTime        @default(now())
+
+  refund          CafeOrderRefund @relation(fields: [refundId], references: [id], onDelete: Cascade)
+  changedBy       User?           @relation("UserRefundStatusChanges", fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([refundId])
+  @@index([createdAt])
+  @@map("cafe_order_refund_history")
+}
+
+model DeliveryProviderWebhookEvent {
+  id              String                  @id @default(cuid())
+  provider        String                  @db.VarChar(50)
+  externalEventId String                  @db.VarChar(128)
+  eventType       String                  @db.VarChar(100)
+  payloadHash     String                  @db.VarChar(128)
+  status          WebhookProcessingStatus @default(RECEIVED)
+  errorMessage    String?                 @db.Text
+  orderId         String?
+  processedAt     DateTime?
+  createdAt       DateTime                @default(now())
+
+  order           CafeOrder?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, externalEventId])
+  @@index([provider])
+  @@index([orderId])
+  @@index([status])
+  @@map("delivery_provider_webhook_events")
+}
+
+model NotificationDeduplication {
+  id             String   @id @default(cuid())
+  idempotencyKey String   @unique @db.VarChar(191)
+  channel        String   @db.VarChar(40)
+  recipient      String   @db.VarChar(191)
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("notification_deduplications")
+}
+
 

@@ -818,6 +818,22 @@ export async function startLocalPostgresServer(): Promise<string> {
       console.warn('[LocalPostgres]: Notice during sandbox payments schema sync:', sbxErr.message || sbxErr);
     }
 
+    // Ensure Stage 46 Fulfillment, Delivery Tracking, Returns & Refunds tables exist in local PGlite instance
+    try {
+      const st46Check = await pgliteDbInstance.query(`SELECT to_regclass('public.cafe_return_requests') AS reg;`);
+      if (!st46Check?.rows?.[0]?.reg) {
+        const st46MigrationPath = path.resolve(process.cwd(), 'prisma/migrations/20261119000000_stage46_fulfillment_returns/migration.sql');
+        if (fs.existsSync(st46MigrationPath)) {
+          console.log('[LocalPostgres]: Applying Stage 46 Fulfillment & Returns migration SQL...');
+          const st46Sql = fs.readFileSync(st46MigrationPath, 'utf8');
+          await pgliteDbInstance.exec(st46Sql);
+          console.log('[LocalPostgres]: Stage 46 migration applied successfully.');
+        }
+      }
+    } catch (st46Err: any) {
+      console.warn('[LocalPostgres]: Notice during Stage 46 schema sync:', st46Err.message || st46Err);
+    }
+
     console.log('[LocalPostgres]: Creating serialized wire-protocol server...');
     localServerInstance = createSerializedPgliteServer(pgliteDbInstance);
 

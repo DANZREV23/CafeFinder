@@ -9,7 +9,9 @@ import {
   Star,
   Award,
   ArrowRight,
-  ShoppingBag
+  ShoppingBag,
+  KeyRound,
+  RotateCcw,
 } from 'lucide-react';
 import { MainLayout } from '../components/layout/MainLayout';
 import { PageContainer } from '../components/layout/PageContainer';
@@ -144,10 +146,32 @@ export default function OwnerDashboardPage() {
             <ShoppingBag className="w-10 h-10 text-brand-coffee mb-8 group-hover:scale-110 transition-transform duration-500" />
             <h2 className="text-2xl font-serif font-bold text-brand-charcoal">Online Store &amp; Orders</h2>
             <p className="mt-2 text-brand-muted leading-relaxed font-medium">
-              Sell coffee beans, brewing equipment, and merchandise, adjust stock, and process orders.
+              Sell coffee beans, brewing equipment, and merchandise, adjust stock, and configure fulfillment.
             </p>
             <div className="mt-8 flex items-center gap-2 text-sm font-bold text-brand-coffee">
               Manage Store <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          <Link to="/owner/fulfillment" className="rounded-[40px] border border-brand-border bg-white p-10 hover:border-brand-coffee transition-all group shadow-sm hover:shadow-xl">
+            <KeyRound className="w-10 h-10 text-brand-coffee mb-8 group-hover:scale-110 transition-transform duration-500" />
+            <h2 className="text-2xl font-serif font-bold text-brand-charcoal">Fulfillment &amp; Tracking</h2>
+            <p className="mt-2 text-brand-muted leading-relaxed font-medium">
+              Verify pickup codes, dispatch local deliveries, record tracking milestones, and issue refunds.
+            </p>
+            <div className="mt-8 flex items-center gap-2 text-sm font-bold text-brand-coffee">
+              Open Queue <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          <Link to="/owner/returns" className="rounded-[40px] border border-brand-border bg-white p-10 hover:border-brand-coffee transition-all group shadow-sm hover:shadow-xl">
+            <RotateCcw className="w-10 h-10 text-brand-coffee mb-8 group-hover:scale-110 transition-transform duration-500" />
+            <h2 className="text-2xl font-serif font-bold text-brand-charcoal">Returns &amp; Refunds</h2>
+            <p className="mt-2 text-brand-muted leading-relaxed font-medium">
+              Review return requests, inspect and restock returned items, and process customer refunds.
+            </p>
+            <div className="mt-8 flex items-center gap-2 text-sm font-bold text-brand-coffee">
+              Manage Returns <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 

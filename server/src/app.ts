@@ -43,6 +43,7 @@ import inquiryRoutes from './routes/inquiry.routes.js';
 import favoriteRoutes from './routes/favorite.routes.js';
 import giftCardRoutes from './routes/giftCard.routes.js';
 import storeRoutes from './routes/store.routes.js';
+import webhookRoutes from './routes/webhook.routes.js';
 
 const getCurrentDir = () => {
   if (typeof __dirname !== 'undefined') {
@@ -142,7 +143,14 @@ export async function createApp(httpServer?: http.Server) {
     exposedHeaders: ['Authorization', 'x-auth-token'],
   }));
   app.use(morgan('dev'));
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({
+    limit: '1mb',
+    verify: (req: any, _res, buf) => {
+      if (req.originalUrl && req.originalUrl.startsWith('/api/webhooks')) {
+        req.rawBody = buf.toString('utf8');
+      }
+    },
+  }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParser());
 
@@ -192,6 +200,7 @@ export async function createApp(httpServer?: http.Server) {
   app.use('/api/favorites', favoriteRoutes);
   app.use('/api/gift-cards', giftCardRoutes);
   app.use('/api/store', storeRoutes);
+  app.use('/api/webhooks', webhookRoutes);
 
   // SEO Routes (Robots and Sitemap)
   app.use('/', seoRoutes);

@@ -174,6 +174,69 @@ export function renderTemplate<T extends EmailTemplate>(
         text: `Gift card refund of ${p.refundedAmount} processed for ${p.cafeName}. Reason: ${p.reason}`,
       };
 
+    case EmailTemplate.ORDER_PLACED:
+      return {
+        subject: `Order ${p.orderNumber} placed at ${p.cafeName}`,
+        html: `<h2>Order Received</h2><p>Hi ${p.customerName || 'there'},</p><p>Thank you for ordering from <strong>${p.cafeName}</strong>. Order <strong>${p.orderNumber}</strong> (${p.fulfillmentMethod}) totaling <strong>${p.totalAmount}</strong> has been received.</p><p><a href="${p.orderUrl || '#'}">Track Your Order</a></p>`,
+        text: `Order ${p.orderNumber} placed at ${p.cafeName} (${p.totalAmount}). Track: ${p.orderUrl || ''}`,
+      };
+
+    case EmailTemplate.ORDER_PICKUP_SCHEDULED:
+      return {
+        subject: `Pickup scheduled for Order ${p.orderNumber} at ${p.cafeName}`,
+        html: `<h2>Pickup Window Confirmed</h2><p>Hi ${p.customerName || 'there'},</p><p>Your pickup for order <strong>${p.orderNumber}</strong> at <strong>${p.cafeName}</strong> is scheduled for <strong>${p.pickupWindowText}</strong>.</p>${p.pickupCodeHint ? `<p>Pickup verification code hint: <code>${p.pickupCodeHint}</code>. View your full verification code inside your order dashboard.</p>` : ''}<p><a href="${p.orderUrl || '#'}">View Order &amp; Pickup Code</a></p>`,
+        text: `Pickup scheduled for Order ${p.orderNumber} at ${p.cafeName}: ${p.pickupWindowText}. View your pickup code at ${p.orderUrl || ''}`,
+      };
+
+    case EmailTemplate.ORDER_READY_FOR_PICKUP:
+      return {
+        subject: `Order ${p.orderNumber} is ready for pickup at ${p.cafeName}!`,
+        html: `<h2>Ready for Pickup</h2><p>Hi ${p.customerName || 'there'},</p><p>Your order <strong>${p.orderNumber}</strong> from <strong>${p.cafeName}</strong> is ready for collection!</p>${p.pickupWindowText ? `<p>Scheduled window: <strong>${p.pickupWindowText}</strong></p>` : ''}<p>Please present your secure pickup verification code${p.pickupCodeHint ? ` (${p.pickupCodeHint})` : ''} at the counter. You can view your full code on your order detail page.</p><p><a href="${p.orderUrl || '#'}">Open Order &amp; Verification Code</a></p>`,
+        text: `Your order ${p.orderNumber} is ready for pickup at ${p.cafeName}. Open ${p.orderUrl || ''} for your verification code.`,
+      };
+
+    case EmailTemplate.ORDER_PICKED_UP:
+      return {
+        subject: `Pickup verified for Order ${p.orderNumber} (${p.cafeName})`,
+        html: `<h2>Order Picked Up</h2><p>Hi ${p.customerName || 'there'},</p><p>Your pickup for order <strong>${p.orderNumber}</strong> at <strong>${p.cafeName}</strong> was verified at ${p.verifiedAtText}.</p><p><a href="${p.orderUrl || '#'}">View Order Receipt</a></p>`,
+        text: `Pickup verified for Order ${p.orderNumber} at ${p.cafeName} (${p.verifiedAtText}).`,
+      };
+
+    case EmailTemplate.ORDER_DELIVERY_UPDATE:
+      return {
+        subject: `Delivery update for Order ${p.orderNumber}: ${p.statusLabel}`,
+        html: `<h2>Order Delivery Update</h2><p>Hi ${p.customerName || 'there'},</p><p>Status for your order <strong>${p.orderNumber}</strong> from <strong>${p.cafeName}</strong>: <strong>${p.statusLabel}</strong>.</p><p>${p.description || ''}</p><p><a href="${p.orderUrl || '#'}">Track Order</a></p>`,
+        text: `Order ${p.orderNumber} (${p.cafeName}): ${p.statusLabel}. ${p.description || ''}`,
+      };
+
+    case EmailTemplate.ORDER_DELIVERED:
+      return {
+        subject: `Order ${p.orderNumber} delivered (${p.cafeName})`,
+        html: `<h2>Order Delivered</h2><p>Hi ${p.customerName || 'there'},</p><p>Your order <strong>${p.orderNumber}</strong> from <strong>${p.cafeName}</strong> has been marked delivered (${p.deliveredAtText}).</p><p><a href="${p.orderUrl || '#'}">View Order Details</a></p>`,
+        text: `Order ${p.orderNumber} from ${p.cafeName} was delivered on ${p.deliveredAtText}.`,
+      };
+
+    case EmailTemplate.RETURN_REQUEST_RECEIVED_OWNER:
+      return {
+        subject: `New return request ${p.returnNumber} for Order ${p.orderNumber}`,
+        html: `<h2>New Customer Return Request</h2><p>Hi ${p.ownerName || 'there'},</p><p>A customer submitted return request <strong>${p.returnNumber}</strong> for order <strong>${p.orderNumber}</strong> at <strong>${p.cafeName}</strong>.</p><p><strong>Reason:</strong> ${p.reason}</p><p><a href="${p.returnsUrl || '#'}">Review Return Request</a></p>`,
+        text: `New return request ${p.returnNumber} for Order ${p.orderNumber} (${p.reason}). Review: ${p.returnsUrl || ''}`,
+      };
+
+    case EmailTemplate.RETURN_STATUS_UPDATED:
+      return {
+        subject: `Return ${p.returnNumber} status: ${p.status}`,
+        html: `<h2>Return Request Update</h2><p>Hi ${p.customerName || 'there'},</p><p>Your return request <strong>${p.returnNumber}</strong> (Order ${p.orderNumber} at <strong>${p.cafeName}</strong>) is now: <strong>${p.status}</strong>.</p>${p.notes ? `<p><strong>Details:</strong> ${p.notes}</p>` : ''}<p><a href="${p.orderUrl || '#'}">View Order &amp; Return Status</a></p>`,
+        text: `Return ${p.returnNumber} for Order ${p.orderNumber} is now ${p.status}. ${p.notes || ''}`,
+      };
+
+    case EmailTemplate.REFUND_STATUS_UPDATED:
+      return {
+        subject: `Refund ${p.refundNumber} (${p.amount}) status: ${p.status}`,
+        html: `<h2>Refund Update</h2><p>Hi ${p.customerName || 'there'},</p><p>Refund <strong>${p.refundNumber}</strong> of <strong>${p.amount}</strong> for Order <strong>${p.orderNumber}</strong> at <strong>${p.cafeName}</strong> is now: <strong>${p.status}</strong>.</p>${p.reason ? `<p><strong>Note:</strong> ${p.reason}</p>` : ''}<p><a href="${p.orderUrl || '#'}">View Order Details</a></p>`,
+        text: `Refund ${p.refundNumber} (${p.amount}) for Order ${p.orderNumber} is now ${p.status}. ${p.reason || ''}`,
+      };
+
     default:
       return {
         subject: 'Notification from CafeFinder',

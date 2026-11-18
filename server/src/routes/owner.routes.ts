@@ -7,6 +7,7 @@ import { LoyaltyController } from '../controllers/loyaltyController.js';
 import { ClaimController } from '../controllers/claimController.js';
 import { GiftCardController } from '../controllers/giftCardController.js';
 import { storeController } from '../controllers/storeController.js';
+import { fulfillmentController } from '../controllers/fulfillmentController.js';
 import { uploadOwnerPhoto, uploadMedia } from '../middleware/uploadMiddleware.js';
 import { submissionRateLimit, ownerActionRateLimit } from '../config/security.js';
 
@@ -124,4 +125,25 @@ router.put('/store/cafes/:cafeId/settings', ownerActionRateLimit, storeControlle
 router.get('/store/cafes/:cafeId/analytics', storeController.getOwnerStoreAnalytics);
 router.post('/store/cafes/:cafeId/categories', ownerActionRateLimit, storeController.createCategory);
 
+// Stage 46 Advanced Order Fulfillment, Pickup Scheduling, Delivery Zones & Customer Returns
+router.get('/store/cafes/:cafeId/pickup-windows', fulfillmentController.getPickupWindows);
+router.put('/store/cafes/:cafeId/pickup-windows', ownerActionRateLimit, fulfillmentController.replacePickupWindows);
+router.get('/store/cafes/:cafeId/delivery-zones', fulfillmentController.getDeliveryZones);
+router.post('/store/cafes/:cafeId/delivery-zones', ownerActionRateLimit, fulfillmentController.createDeliveryZone);
+router.patch('/store/delivery-zones/:zoneId', ownerActionRateLimit, fulfillmentController.updateDeliveryZone);
+router.delete('/store/delivery-zones/:zoneId', ownerActionRateLimit, fulfillmentController.deleteDeliveryZone);
+
+router.get('/store/cafes/:cafeId/fulfillment/queue', fulfillmentController.getFulfillmentQueue);
+router.post('/store/orders/:orderId/fulfillment/transition', ownerActionRateLimit, fulfillmentController.transitionFulfillmentStatus);
+router.post('/store/orders/:orderId/pickup/verify', ownerActionRateLimit, fulfillmentController.verifyPickupCode);
+router.post('/store/orders/:orderId/tracking-events', ownerActionRateLimit, fulfillmentController.addTrackingEvent);
+
+router.get('/store/cafes/:cafeId/returns', fulfillmentController.getOwnerReturns);
+router.patch('/store/returns/:returnId/status', ownerActionRateLimit, fulfillmentController.updateReturnStatus);
+router.post('/store/returns/:returnId/inspect', ownerActionRateLimit, fulfillmentController.inspectAndRestockReturn);
+router.post('/store/orders/:orderId/refunds', ownerActionRateLimit, fulfillmentController.initiateRefund);
+router.post('/store/refunds/:refundId/verify', ownerActionRateLimit, fulfillmentController.confirmManualRefund);
+router.get('/store/cafes/:cafeId/refunds', fulfillmentController.getOwnerRefunds);
+
 export default router;
+

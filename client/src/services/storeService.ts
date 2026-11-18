@@ -12,7 +12,21 @@ import {
   OrderPaymentStatus,
   OrderPaymentMethod,
   FulfillmentMethod,
+  FulfillmentStatus,
+  DeliveryTrackingEventType,
+  ReturnStatus,
+  ReturnReason,
+  ReturnInspectionOutcome,
+  RefundType,
   InventoryTransactionType,
+  PickupSlotsResponse,
+  CafePickupWindow,
+  CafeDeliveryZone,
+  DeliveryValidationResult,
+  CafeReturnRequest,
+  CafeOrderRefund,
+  CafeOrderTrackingEvent,
+  FulfillmentAnalyticsSummary,
 } from '../types/store';
 
 export const storeService = {
@@ -72,6 +86,32 @@ export const storeService = {
     return fetchApi<{ success: boolean; data: CafeStoreSettings }>(`/store/cafes/${cafeId}/settings`);
   },
 
+  getPickupSlots: async (cafeId: string, date: string) => {
+    return fetchApi<{ success: boolean; data: PickupSlotsResponse }>(
+      `/store/cafes/${cafeId}/pickup-slots?date=${encodeURIComponent(date)}`
+    );
+  },
+
+  validateDeliveryAddress: async (
+    cafeId: string,
+    input: {
+      city?: string;
+      barangay?: string;
+      postalCode?: string;
+      latitude?: number;
+      longitude?: number;
+      subtotal?: number;
+    }
+  ) => {
+    return fetchApi<{ success: boolean; data: DeliveryValidationResult }>(
+      `/store/cafes/${cafeId}/delivery/validate`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
   // =========================================================================
   // Customer Shopping Cart
   // =========================================================================
@@ -101,19 +141,25 @@ export const storeService = {
   },
 
   // =========================================================================
-  // Customer Checkout & Orders
+  // Customer Checkout, Orders & Returns
   // =========================================================================
 
   checkout: async (input: {
     cafeId: string;
     fulfillmentMethod: FulfillmentMethod;
+    pickupSlotStart?: string;
+    pickupSlotEnd?: string;
+    pickupInstructionsNote?: string;
     shippingAddress?: {
       recipientName: string;
       phone: string;
       addressLine1: string;
       addressLine2?: string;
       city: string;
+      barangay?: string;
       postalCode?: string;
+      latitude?: number;
+      longitude?: number;
       notes?: string;
     };
     paymentMethod: OrderPaymentMethod;
@@ -170,8 +216,50 @@ export const storeService = {
     });
   },
 
+  uploadReturnPhoto: async (file: File) => {
+    const formData = new FormData();
+    formData.append('image', file);
+    return fetchApi<{ success: boolean; data: { url: string; filename: string } }>(
+      '/store/returns/upload-photo',
+      {
+        method: 'POST',
+        body: formData,
+      }
+    );
+  },
+
+  createReturnRequest: async (
+    orderId: string,
+    input: {
+      reason: ReturnReason;
+      description: string;
+      items: Array<{ orderItemId: string; quantity: number }>;
+      photoUrls?: string[];
+      idempotencyKey?: string;
+    }
+  ) => {
+    return fetchApi<{ success: boolean; data: CafeReturnRequest }>(`/store/orders/${orderId}/returns`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  cancelCustomerReturn: async (returnId: string, reason?: string) => {
+    return fetchApi<{ success: boolean; data: CafeReturnRequest }>(`/store/returns/${returnId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  submitCustomerReturnTracking: async (returnId: string, trackingInfo: string) => {
+    return fetchApi<{ success: boolean; data: CafeReturnRequest }>(`/store/returns/${returnId}/tracking`, {
+      method: 'POST',
+      body: JSON.stringify({ trackingInfo }),
+    });
+  },
+
   // =========================================================================
-  // Owner Store Management
+  // Owner Store Management (Stage 45 + Stage 46)
   // =========================================================================
 
   getOwnerProducts: async (cafeId: string) => {
@@ -328,8 +416,305 @@ export const storeService = {
     });
   },
 
+  // Stage 46 Owner Pickup Windows, Delivery Zones & Fulfillment Queue
+  getPickupWindows: async (cafeId: string) => {
+    return fetchApi<{ success: boolean; data: CafePickupWindow[] }>(
+      `/owner/store/cafes/${cafeId}/pickup-windows`
+    );
+  },
+
+  replacePickupWindows: async (
+    cafeId: string,
+    windows: Array<{
+      dayOfWeek: number;
+      startTime: string;
+      endTime: string;
+      maxOrders?: number | null;
+      active?: boolean;
+    }>
+  ) => {
+    return fetchApi<{ success: boolean; data: CafePickupWindow[] }>(
+      `/owner/store/cafes/${cafeId}/pickup-windows`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ windows }),
+      }
+    );
+  },
+
+  getDeliveryZones: async (cafeId: string) => {
+    return fetchApi<{ success: boolean; data: CafeDeliveryZone[] }>(
+      `/owner/store/cafes/${cafeId}/delivery-zones`
+    );
+  },
+
+  createDeliveryZone: async (
+    cafeId: string,
+    input: {
+      name: string;
+      cities?: string[];
+      barangays?: string[];
+      postalCodes?: string[];
+      fee: number;
+      freeDeliveryThreshold?: number | null;
+      minOrderAmount?: number | null;
+      maxRadiusKm?: number | null;
+      estimatedMinutes?: number | null;
+      active?: boolean;
+      sortOrder?: number;
+    }
+  ) => {
+    return fetchApi<{ success: boolean; data: CafeDeliveryZone }>(
+      `/owner/store/cafes/${cafeId}/delivery-zones`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  updateDeliveryZone: async (zoneId: string, input: Partial<CafeDeliveryZone>) => {
+    return fetchApi<{ success: boolean; data: CafeDeliveryZone }>(
+      `/owner/store/delivery-zones/${zoneId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  deleteDeliveryZone: async (zoneId: string) => {
+    return fetchApi<{ success: boolean; data: { deleted: boolean; zoneId: string } }>(
+      `/owner/store/delivery-zones/${zoneId}`,
+      {
+        method: 'DELETE',
+      }
+    );
+  },
+
+  getFulfillmentQueue: async (
+    cafeId: string,
+    filters?: {
+      queue?:
+        | 'ALL'
+        | 'NEW_ORDERS'
+        | 'PREPARING'
+        | 'PICKUP_READY'
+        | 'DELIVERY_DISPATCH'
+        | 'IN_TRANSIT'
+        | 'COMPLETED'
+        | 'FAILED';
+      fulfillmentStatus?: FulfillmentStatus;
+      fulfillmentMethod?: FulfillmentMethod;
+      search?: string;
+      page?: number;
+      limit?: number;
+    }
+  ) => {
+    const params = new URLSearchParams();
+    if (filters?.queue) params.append('queue', filters.queue);
+    if (filters?.fulfillmentStatus) params.append('fulfillmentStatus', filters.fulfillmentStatus);
+    if (filters?.fulfillmentMethod) params.append('fulfillmentMethod', filters.fulfillmentMethod);
+    if (filters?.search) params.append('search', filters.search);
+    if (filters?.page) params.append('page', filters.page.toString());
+    if (filters?.limit) params.append('limit', filters.limit.toString());
+    const query = params.toString() ? `?${params.toString()}` : '';
+
+    return fetchApi<{
+      success: boolean;
+      data: {
+        orders: CafeOrder[];
+        counts: {
+          newOrders: number;
+          preparing: number;
+          pickupReady: number;
+          awaitingDispatch: number;
+          inTransit: number;
+          failed: number;
+          openReturns: number;
+          pendingRefunds: number;
+        };
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+      };
+    }>(`/owner/store/cafes/${cafeId}/fulfillment/queue${query}`);
+  },
+
+  transitionFulfillmentStatus: async (
+    orderId: string,
+    input: {
+      fulfillmentStatus: FulfillmentStatus;
+      description?: string;
+      location?: string;
+      internalNotes?: string;
+      trackingNumber?: string;
+      carrierName?: string;
+      cancelReason?: string;
+    }
+  ) => {
+    return fetchApi<{ success: boolean; data: CafeOrder }>(
+      `/owner/store/orders/${orderId}/fulfillment/transition`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  verifyPickupCode: async (orderId: string, input: { code: string; note?: string }) => {
+    return fetchApi<{ success: boolean; data: CafeOrder }>(
+      `/owner/store/orders/${orderId}/pickup/verify`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  addTrackingEvent: async (
+    orderId: string,
+    input: {
+      eventType: DeliveryTrackingEventType;
+      description: string;
+      location?: string;
+      internalNotes?: string;
+      isPublic?: boolean;
+    }
+  ) => {
+    return fetchApi<{ success: boolean; data: CafeOrderTrackingEvent }>(
+      `/owner/store/orders/${orderId}/tracking-events`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  // Stage 46 Owner Returns & Refunds
+  getOwnerReturns: async (
+    cafeId: string,
+    filters?: {
+      status?: ReturnStatus;
+      reason?: ReturnReason;
+      search?: string;
+      dateFrom?: string;
+      dateTo?: string;
+      page?: number;
+      limit?: number;
+    }
+  ) => {
+    const params = new URLSearchParams();
+    if (filters?.status) params.append('status', filters.status);
+    if (filters?.reason) params.append('reason', filters.reason);
+    if (filters?.search) params.append('search', filters.search);
+    if (filters?.dateFrom) params.append('dateFrom', filters.dateFrom);
+    if (filters?.dateTo) params.append('dateTo', filters.dateTo);
+    if (filters?.page) params.append('page', filters.page.toString());
+    if (filters?.limit) params.append('limit', filters.limit.toString());
+    const query = params.toString() ? `?${params.toString()}` : '';
+
+    return fetchApi<{
+      success: boolean;
+      data: {
+        returns: CafeReturnRequest[];
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+      };
+    }>(`/owner/store/cafes/${cafeId}/returns${query}`);
+  },
+
+  updateReturnStatus: async (
+    returnId: string,
+    input: {
+      status: ReturnStatus;
+      returnInstructions?: string;
+      internalNotes?: string;
+      publicNotes?: string;
+    }
+  ) => {
+    return fetchApi<{ success: boolean; data: CafeReturnRequest }>(
+      `/owner/store/returns/${returnId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  inspectAndRestockReturn: async (
+    returnId: string,
+    input: {
+      itemInspections: Array<{
+        returnItemId: string;
+        outcome: ReturnInspectionOutcome;
+        inspectedQuantity?: number;
+        conditionNotes?: string;
+        nonRestockableReason?: string;
+      }>;
+      internalNotes?: string;
+      acceptReturn?: boolean;
+    }
+  ) => {
+    return fetchApi<{
+      success: boolean;
+      data: {
+        returnRequest: CafeReturnRequest;
+        restockedCount: number;
+        nonRestockableCount: number;
+      };
+    }>(`/owner/store/returns/${returnId}/inspect`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  initiateRefund: async (
+    orderId: string,
+    input: {
+      returnRequestId?: string;
+      refundType: RefundType;
+      amount: number;
+      deliveryFeeRefunded?: number;
+      reason: string;
+      externalRefundRef?: string;
+      markAsManualVerified?: boolean;
+      idempotencyKey?: string;
+    }
+  ) => {
+    return fetchApi<{ success: boolean; data: CafeOrderRefund }>(
+      `/owner/store/orders/${orderId}/refunds`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  confirmManualRefund: async (
+    refundId: string,
+    input: { externalRefundRef?: string; notes?: string; markFailed?: boolean }
+  ) => {
+    return fetchApi<{ success: boolean; data: CafeOrderRefund }>(
+      `/owner/store/refunds/${refundId}/verify`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  getOwnerRefunds: async (cafeId: string) => {
+    return fetchApi<{ success: boolean; data: CafeOrderRefund[] }>(
+      `/owner/store/cafes/${cafeId}/refunds`
+    );
+  },
+
   // =========================================================================
-  // Admin Moderation
+  // Admin Moderation & Stage 46 Oversight
   // =========================================================================
 
   getAdminProducts: async (filters?: { status?: ProductStatus; search?: string; page?: number; limit?: number }) => {
@@ -368,4 +753,122 @@ export const storeService = {
       body: JSON.stringify({ status, reason }),
     });
   },
+
+  getAdminOrders: async (filters?: {
+    search?: string;
+    fulfillmentStatus?: FulfillmentStatus;
+    fulfillmentMethod?: FulfillmentMethod;
+    paymentStatus?: OrderPaymentStatus;
+    hasReturn?: boolean;
+    page?: number;
+    limit?: number;
+  }) => {
+    const params = new URLSearchParams();
+    if (filters?.search) params.append('search', filters.search);
+    if (filters?.fulfillmentStatus) params.append('fulfillmentStatus', filters.fulfillmentStatus);
+    if (filters?.fulfillmentMethod) params.append('fulfillmentMethod', filters.fulfillmentMethod);
+    if (filters?.paymentStatus) params.append('paymentStatus', filters.paymentStatus);
+    if (filters?.hasReturn) params.append('hasReturn', 'true');
+    if (filters?.page) params.append('page', filters.page.toString());
+    if (filters?.limit) params.append('limit', filters.limit.toString());
+    const query = params.toString() ? `?${params.toString()}` : '';
+
+    return fetchApi<{
+      success: boolean;
+      data: {
+        orders: CafeOrder[];
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+      };
+    }>(`/admin/orders${query}`);
+  },
+
+  getAdminOrderDetail: async (orderId: string) => {
+    return fetchApi<{ success: boolean; data: CafeOrder }>(`/admin/orders/${orderId}`);
+  },
+
+  getAdminFulfillmentAnalytics: async (cafeId?: string) => {
+    const query = cafeId ? `?cafeId=${encodeURIComponent(cafeId)}` : '';
+    return fetchApi<{ success: boolean; data: FulfillmentAnalyticsSummary }>(
+      `/admin/orders/analytics/summary${query}`
+    );
+  },
+
+  adminTransitionFulfillment: async (
+    orderId: string,
+    input: {
+      fulfillmentStatus: FulfillmentStatus;
+      description?: string;
+      location?: string;
+      internalNotes?: string;
+      trackingNumber?: string;
+      carrierName?: string;
+      cancelReason?: string;
+    }
+  ) => {
+    return fetchApi<{ success: boolean; data: CafeOrder }>(
+      `/admin/orders/${orderId}/fulfillment/transition`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  adminOverrideReturnDispute: async (
+    returnId: string,
+    input: {
+      status: ReturnStatus;
+      returnInstructions?: string;
+      internalNotes?: string;
+      publicNotes?: string;
+      adminDisputeNotes?: string;
+    }
+  ) => {
+    return fetchApi<{ success: boolean; data: CafeReturnRequest }>(
+      `/admin/returns/${returnId}/dispute`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  adminInitiateRefund: async (
+    orderId: string,
+    input: {
+      returnRequestId?: string;
+      refundType: RefundType;
+      amount: number;
+      deliveryFeeRefunded?: number;
+      reason: string;
+      externalRefundRef?: string;
+      markAsManualVerified?: boolean;
+      idempotencyKey?: string;
+    }
+  ) => {
+    return fetchApi<{ success: boolean; data: CafeOrderRefund }>(
+      `/admin/orders/${orderId}/refunds`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  adminConfirmManualRefund: async (
+    refundId: string,
+    input: { externalRefundRef?: string; notes?: string; markFailed?: boolean }
+  ) => {
+    return fetchApi<{ success: boolean; data: CafeOrderRefund }>(
+      `/admin/refunds/${refundId}/verify`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+  },
 };
+

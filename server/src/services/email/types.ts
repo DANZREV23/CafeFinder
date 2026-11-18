@@ -22,6 +22,15 @@ export enum EmailTemplate {
   GIFT_CARD_RECEIVED = 'GIFT_CARD_RECEIVED',
   GIFT_CARD_REDEEMED = 'GIFT_CARD_REDEEMED',
   GIFT_CARD_REFUNDED = 'GIFT_CARD_REFUNDED',
+  ORDER_PLACED = 'ORDER_PLACED',
+  ORDER_PICKUP_SCHEDULED = 'ORDER_PICKUP_SCHEDULED',
+  ORDER_READY_FOR_PICKUP = 'ORDER_READY_FOR_PICKUP',
+  ORDER_PICKED_UP = 'ORDER_PICKED_UP',
+  ORDER_DELIVERY_UPDATE = 'ORDER_DELIVERY_UPDATE',
+  ORDER_DELIVERED = 'ORDER_DELIVERED',
+  RETURN_REQUEST_RECEIVED_OWNER = 'RETURN_REQUEST_RECEIVED_OWNER',
+  RETURN_STATUS_UPDATED = 'RETURN_STATUS_UPDATED',
+  REFUND_STATUS_UPDATED = 'REFUND_STATUS_UPDATED',
 }
 
 export interface EmailOptions {
@@ -193,5 +202,78 @@ export interface EmailPayloads {
     refundedAmount: string;
     reason: string;
     dashboardUrl: string;
+  };
+  [EmailTemplate.ORDER_PLACED]: {
+    customerName: string;
+    cafeName: string;
+    orderNumber: string;
+    totalAmount: string;
+    fulfillmentMethod: string;
+    orderUrl: string;
+  };
+  [EmailTemplate.ORDER_PICKUP_SCHEDULED]: {
+    customerName: string;
+    cafeName: string;
+    orderNumber: string;
+    pickupWindowText: string;
+    pickupCodeHint?: string;
+    orderUrl: string;
+  };
+  [EmailTemplate.ORDER_READY_FOR_PICKUP]: {
+    customerName: string;
+    cafeName: string;
+    orderNumber: string;
+    pickupWindowText?: string;
+    pickupCodeHint?: string;
+    orderUrl: string;
+  };
+  [EmailTemplate.ORDER_PICKED_UP]: {
+    customerName: string;
+    cafeName: string;
+    orderNumber: string;
+    verifiedAtText: string;
+    orderUrl: string;
+  };
+  [EmailTemplate.ORDER_DELIVERY_UPDATE]: {
+    customerName: string;
+    cafeName: string;
+    orderNumber: string;
+    statusLabel: string;
+    description: string;
+    orderUrl: string;
+  };
+  [EmailTemplate.ORDER_DELIVERED]: {
+    customerName: string;
+    cafeName: string;
+    orderNumber: string;
+    deliveredAtText: string;
+    orderUrl: string;
+  };
+  [EmailTemplate.RETURN_REQUEST_RECEIVED_OWNER]: {
+    ownerName: string;
+    cafeName: string;
+    orderNumber: string;
+    returnNumber: string;
+    reason: string;
+    returnsUrl: string;
+  };
+  [EmailTemplate.RETURN_STATUS_UPDATED]: {
+    customerName: string;
+    cafeName: string;
+    orderNumber: string;
+    returnNumber: string;
+    status: string;
+    notes?: string;
+    orderUrl: string;
+  };
+  [EmailTemplate.REFUND_STATUS_UPDATED]: {
+    customerName: string;
+    cafeName: string;
+    orderNumber: string;
+    refundNumber: string;
+    amount: string;
+    status: string;
+    reason?: string;
+    orderUrl: string;
   };
 }

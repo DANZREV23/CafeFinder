@@ -125,7 +125,10 @@ const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const CustomerOrdersPage = lazy(() => import('./pages/CustomerOrdersPage'));
 const CustomerOrderDetailPage = lazy(() => import('./pages/CustomerOrderDetailPage'));
 const OwnerStorePage = lazy(() => import('./pages/OwnerStorePage'));
+const OwnerFulfillmentPage = lazy(() => import('./pages/OwnerFulfillmentPage'));
+const OwnerReturnsPage = lazy(() => import('./pages/OwnerReturnsPage'));
 const AdminStorePage = lazy(() => import('./pages/admin/AdminStorePage'));
+const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage'));
 const AdminSandboxPaymentsPage = lazy(() => import('./pages/admin/AdminSandboxPaymentsPage'));
 
 export default function App() {
@@ -289,9 +292,11 @@ export default function App() {
                 <Route path="/owner/gift-cards" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerGiftCardsPage /></RoleRoute>} />
                 <Route path="/owner/gift-cards/:tab" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerGiftCardsPage /></RoleRoute>} />
 
-                {/* Owner Online Store & Orders (Stage 45) */}
+                {/* Owner Online Store & Orders (Stage 45 & Stage 46) */}
                 <Route path="/owner/store" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerStorePage /></RoleRoute>} />
                 <Route path="/owner/cafes/:id/store" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerStorePage /></RoleRoute>} />
+                <Route path="/owner/fulfillment" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerFulfillmentPage /></RoleRoute>} />
+                <Route path="/owner/returns" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerReturnsPage /></RoleRoute>} />
                 
                 <Route path="/admin" element={
                   <RoleRoute allowedRoles={['ADMIN']}>
@@ -350,6 +355,7 @@ export default function App() {
                   <Route path="loyalty" element={<AdminLoyaltyPage />} />
                   <Route path="gift-cards" element={<AdminGiftCardsPage />} />
                   <Route path="store" element={<AdminStorePage />} />
+                  <Route path="orders" element={<AdminOrdersPage />} />
                   <Route path="sandbox-payments" element={<AdminSandboxPaymentsPage />} />
                 </Route>
                 

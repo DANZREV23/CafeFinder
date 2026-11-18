@@ -817,6 +817,24 @@ export class AdminController {
             };
           });
           break;
+        case 'fulfillment-maintenance':
+          executionId = await jobRunnerService.runJob('fulfillment-maintenance', async () => {
+            const { returnsRefundsService } = await import('../services/returnsRefundsService.js');
+            const res = await returnsRefundsService.runMaintenanceJobs();
+            const total =
+              res.expiredPickups +
+              res.flaggedOverdueOrders +
+              res.stuckReturnsFlagged +
+              res.incompleteDeliveriesFlagged +
+              res.cleanedTempUploads;
+            return {
+              processedCount: total,
+              successCount: total,
+              failureCount: 0,
+              message: `Expired pickups: ${res.expiredPickups}, overdue orders flagged: ${res.flaggedOverdueOrders}, stuck returns: ${res.stuckReturnsFlagged}, incomplete deliveries: ${res.incompleteDeliveriesFlagged}, cleaned temp return uploads: ${res.cleanedTempUploads}`,
+            };
+          });
+          break;
         default:
           return res.status(400).json({ success: false, error: { message: `Invalid job name: ${jobName}` } });
       }

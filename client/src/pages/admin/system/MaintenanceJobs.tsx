@@ -33,6 +33,7 @@ const JOB_CONFIG = [
   { id: 'repair-orphaned-reviews', label: 'Repair Orphaned Reviews', icon: ShieldCheck, color: 'amber', description: 'Remove reviews belonging to deleted cafes or users.' },
   { id: 'release-cleanup', label: 'Release Cleanup', icon: History, color: 'stone', description: 'Clean up old deployment release directories to save disk space.' },
   { id: 'certificate-monitoring', label: 'SSL Certificate Monitor', icon: ShieldCheck, color: 'stone', description: 'Check the status and expiration of the system SSL certificate.' },
+  { id: 'fulfillment-maintenance', label: 'Fulfillment & Returns Maintenance', icon: RefreshCw, color: 'amber', description: 'Expire uncollected pickup slots (>24h), flag overdue paid orders (>48h), detect stuck returns/deliveries, and clean temp return photos.' },
 ];
 
 export const MaintenanceJobs: React.FC = () => {

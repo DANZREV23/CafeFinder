@@ -167,6 +167,9 @@ export class StoreController {
       const {
         cafeId,
         fulfillmentMethod,
+        pickupSlotStart,
+        pickupSlotEnd,
+        pickupInstructionsNote,
         shippingAddress,
         paymentMethod,
         giftCardCode,
@@ -181,6 +184,9 @@ export class StoreController {
       const result = await storeService.checkoutOrder(userId, {
         cafeId,
         fulfillmentMethod: fulfillmentMethod as FulfillmentMethod,
+        pickupSlotStart,
+        pickupSlotEnd,
+        pickupInstructionsNote,
         shippingAddress,
         paymentMethod: paymentMethod as OrderPaymentMethod,
         giftCardCode,

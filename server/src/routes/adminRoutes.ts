@@ -216,5 +216,16 @@ router.delete('/cafes/:id/sandbox-payments/configs/:method', sandboxPaymentContr
 router.post('/cafes/:id/sandbox-payments/configs/generate', sandboxPaymentController.generateConfigs);
 router.post('/cafes/:id/sandbox-payments/generate', sandboxPaymentController.generatePayment);
 
+// Stage 46 Admin Order, Fulfillment, Returns & Dispute Oversight
+import { fulfillmentController } from '../controllers/fulfillmentController.js';
+router.get('/orders/analytics/summary', fulfillmentController.getAdminFulfillmentAnalytics);
+router.get('/orders', fulfillmentController.getAdminOrders);
+router.get('/orders/:orderId', fulfillmentController.getAdminOrderDetail);
+router.post('/orders/:orderId/fulfillment/transition', fulfillmentController.transitionFulfillmentStatus);
+router.patch('/returns/:returnId/dispute', fulfillmentController.adminOverrideReturnDispute);
+router.post('/orders/:orderId/refunds', fulfillmentController.initiateRefund);
+router.post('/refunds/:refundId/verify', fulfillmentController.confirmManualRefund);
+
 export default router;
+
 

@@ -73,11 +73,12 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
   - **In-Store Redemption**: Secure "Show Code / QR" modal reveals the voucher code and scannable visual code directly to the barista at the counter.
   - **Statement & Ledger History**: Inspect real-time balance deductions, transaction timestamps, and authoritative ledger statements.
   - **Payment Proof Submission**: Submit GCash or bank transfer transaction reference numbers/screenshots for pending orders awaiting cafe confirmation.
-- **Cafe Merchandise & Online Store (`/shop`, `/shop/:slug`, `/cart`, `/checkout`, `/dashboard/orders`)**:
+- **Cafe Merchandise, Fulfillment & Customer Returns (`/shop`, `/shop/:slug`, `/cart`, `/checkout`, `/dashboard/orders`)**:
   - **Curated Retail Catalog (`/shop`)**: Browse and filter cafe-sold retail merchandise—coffee beans, ground coffee, drip bags, bottled coffee, brewing equipment, drinkware, gift sets, and packaged snacks—published by verified cafes.
   - **Product Details & Variants (`/shop/:slug`)**: Inspect multi-image galleries, product specifications, variant options (size, weight, grind), live stock availability, and cafe pickup/delivery/shipping eligibility.
   - **Persistent Shopping Cart (`/cart`)**: Add/remove items, adjust quantities or variants, and automatically group multi-cafe items into a clean **one-checkout-per-cafe** workflow with server-recalculated prices and stock validation.
-  - **Secure Transactional Checkout & Order Tracking (`/checkout`, `/dashboard/orders`, `/dashboard/orders/:orderId`)**: Place orders with atomic inventory reservation, idempotency protection, fulfillment choice (`CAFE_PICKUP`, `LOCAL_DELIVERY`, `SHIPPING`), clear payment status tracking, and chronological status history.
+  - **Pickup Scheduling & Delivery Zone Checkout (`/checkout`)**: Book timezone-aware scheduled pickup slots (honoring preparation windows, cafe opening hours, 24/7 schedules, and slot capacities) or validate local delivery addresses against configured cafe zones, radius rules, and minimum/free-delivery thresholds.
+  - **Order Tracking, Secure Pickup Codes & Returns (`/dashboard/orders`, `/dashboard/orders/:orderId`)**: Track real-time `fulfillmentStatus` (`UNFULFILLED`, `PREPARING`, `READY_FOR_PICKUP`, `READY_FOR_DISPATCH`, `OUT_FOR_DELIVERY`, `SHIPPED`, `DELIVERED`, `PICKED_UP`, `FULFILLMENT_FAILED`, `CANCELLED`), reveal your unique `PK-XXXX-XXXX` pickup code safely, view public delivery tracking timelines, request itemized returns with photo evidence, track inspection results, and monitor refund confirmations.
 - **Community Cafe Submissions (`/submit-cafe`)**:
   - Submit newly opened cafes using a pin-drop map picker, **Open 24/7** schedule switch, operating hours schedule builder, and photo uploader, with clear 24/7 badge previews in submission review and details views.
 - **Ownership Claims (`/cafes/:slug/claim`)**:
@@ -117,11 +118,12 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
   - Centralized messaging inbox for all inquiries submitted by customers and visitors across your managed cafes.
   - Filter by cafe, category (General, Hours, Menu, Reservation, Event, Special, Wifi, Private Event, Amenities), and status (`NEW`, `READ`, `IN_PROGRESS`, `RESPONDED`, `CLOSED`).
   - Direct two-way reply interface with customer notification dispatch.
-- **Online Store, Inventory & Order Fulfillment (`/owner/store`, `/owner/cafes/:id/store`)**:
-  - **Full Product Catalog Edit & Create Modal**: Create and edit retail products (`CafeProduct`, `CafeProductCategory`, `CafeProductVariant`) with multi-image file uploads, external cover/gallery image URLs, cover image selector, alt-text editing, inline `+ New Category` creation, SKU, pricing & compare-at pricing, product status (`DRAFT`, `PUBLISHED`, `ARCHIVED`), short tagline & full description, weight & dimensions, stock quantity & low-stock alerts, inventory tracking toggle, pickup/shipping eligibility toggles, featured product toggle, and dynamic product variants.
+- **Online Store, Advanced Fulfillment & Customer Returns (`/owner/store`, `/owner/fulfillment`, `/owner/returns`)**:
+  - **Full Product Catalog Edit & Create Modal (`/owner/store`)**: Create and edit retail products (`CafeProduct`, `CafeProductCategory`, `CafeProductVariant`) with multi-image file uploads, external cover/gallery image URLs, cover image selector, alt-text editing, inline `+ New Category` creation, SKU, pricing & compare-at pricing, product status (`DRAFT`, `PUBLISHED`, `ARCHIVED`), short tagline & full description, weight & dimensions, stock quantity & low-stock alerts, inventory tracking toggle, pickup/shipping eligibility toggles, featured product toggle, and dynamic product variants.
+  - **Pickup Scheduling, Delivery Zones & Return Policy Config (`/owner/store`)**: Configure weekly `CafePickupWindow` schedules, preparation lead times, slot capacities, `Asia/Manila` timezone settings, multi-zone local delivery rules (cities, barangays, postal codes, Haversine km radius, fees, free-delivery thresholds, minimum orders), optional signed carrier webhook secrets (`CUSTOM_COURIER`), and cafe return windows/policies.
+  - **Owner Fulfillment & Pickup Verification Queue (`/owner/fulfillment`)**: Dedicated queue workflow (`New`, `Preparing`, `Pickup Ready`, `Ready for Dispatch`, `In Transit`, `Completed`, `Failed/Cancelled`) with strict state-transition enforcement, counter pickup code verification (`PK-XXXX-XXXX`, 5-attempt lockout, one-time use), delivery tracking updates (public updates vs. staff-only `internalNotes`), and refund initiation/confirmation.
+  - **Owner Return Review & Inventory Restocking (`/owner/returns`)**: Review itemized return requests and customer photos, approve/reject with return instructions, log item receipt, inspect returned quantities as `RESTOCKABLE` (idempotently restoring stock via `CafeInventoryTransaction`) or `NON_RESTOCKABLE` (requiring logged reason, no inventory change), and reconcile monetary/gift-card refunds.
   - Manage server-side inventory quantities, low-stock alerts, and auditable stock movement adjustments (`STOCK_RECEIVED`, `ORDER_RESERVED`, `ORDER_RELEASED`, `ORDER_FULFILLED`, `MANUAL_ADJUSTMENT`, `RETURNED`, `DAMAGED`).
-  - Configure cafe-specific fulfillment settings (pickup instructions, local delivery coverage, shipping fees, and preparation times).
-  - Process incoming customer orders, verify manual/provider payments, and advance controlled fulfillment state transitions.
 - **Customer Review Engagement**:
   - Post official owner responses to customer reviews.
 
@@ -168,6 +170,7 @@ CafeFinder Davao is a production-grade full-stack specialty coffee discovery, co
     - Generate simulated sandbox test transactions (`CafeSandboxPayment`) with custom/preset amounts, currency, unique reference codes (`SBX-EW-*`, `SBX-CD-*`, `SBX-OTC-*`), checkout tokens, and QRPh/3DS/OTC payloads.
     - Simulate payment lifecycle transitions (`PENDING`, `PAID`, `FAILED`) in one click, audited in `ActivityLog`. Disabled payment methods on a cafe are strictly blocked from sandbox generation until enabled.
   - **Store & Merchandise Catalog Moderation (`/admin/store`)**: Review, publish, reject, or archive retail products across participating cafes (`PATCH /api/admin/store/products/:productId/status`).
+  - **Admin Orders, Fulfillment & Return Dispute Oversight (`/admin/orders`)**: Inspect cross-platform orders, fulfillment pipelines, pickup verification records, tracking timelines, active return disputes, and refund ledgers (never exposing raw secret keys, hashes, or webhook secrets). Administrators can intervene on fulfillment transitions, override disputed return statuses with documented dispute notes, initiate refunds, or confirm manual refund transfers.
 - **Gift Cards Monetary Ledger Audit & Governance (`/admin/gift-cards`)**:
   - Perform authoritative verification comparing all ledger transactions against card balances.
   - Execute scheduled background jobs to expire past-due vouchers and record monetary expiration ledger entries (`expire-gift-cards`, `reconcile-gift-card-ledgers`).
@@ -233,17 +236,26 @@ The platform implements an authoritative monetary-value gift card and digital vo
 
 ---
 
-### 7. Recent Updates & Platform Highlights
+### 7. Stage 46 — Order Fulfillment, Delivery Tracking & Customer Returns
 
-- **Open 24/7 Discovery, Management & Moderation (`20261118000000_cafe_open_24_7`)**:
-  - Added `isOpen247` database column + index on `cafes` and `cafe_submissions`, idempotent startup schema sync for embedded `PGlite`, and initial 24/7 seeding/backfill for 24-hour cafes (`Espresso Lab Cafe`, `Green Coffee - Marfori`).
-  - Added clickable **Open 24/7** quick-filter pill on the homepage, checkbox & active filter chip on `/explore`, keyword search matching (`24/7`, `24 hours`, `24hrs`), live card/profile badges, 24-hour daily schedule displays, full Owner toggles & hours auto-fill, Community Submission toggles, and Admin Hours filtering & one-click flag controls.
-- **Homepage Parking Quick Filter**:
-  - Added clickable **Parking** pill on the homepage hero search bar linking directly to `/explore?amenities=parking`.
-- **Upgraded Owner Store Product Catalog Modal (`/owner/store`)**:
-  - Enhanced product creation & editing modal to support full multi-image uploads, cover image selection, external image URLs, alt-text, inline category creation, stock & low-stock controls, weight/dimensions, pickup/shipping flags, and full product variant editing.
-- **Consistent Top-of-Page Navigation (`ScrollToTop`)**:
-  - Added automatic viewport scroll-to-top on every route transition and lazy-loaded page mount, preserving smooth scrolling for hash anchors.
+- **Database Migration (`20261119000000_stage46_fulfillment_returns`)**:
+  - Extended `CafeStoreSettings` (pickup scheduling parameters, local delivery ETA/instructions/provider settings, webhook secret storage, return policy & refund settings), `CafeOrder` (independent `fulfillmentStatus`, pickup schedule & SHA-256/AES-256-GCM verification lock fields, immutable delivery snapshot & zone fields), `CafeOrderItem` (`returnedQuantity`, `refundedQuantity`), and `CafeInventoryTransaction` (`idempotencyKey`, `referenceType`, `referenceId`).
+  - Added models: `CafePickupWindow`, `CafeDeliveryZone`, `CafeOrderTrackingEvent`, `CafeReturnRequest`, `CafeReturnItem`, `CafeReturnStatusHistory`, `CafeOrderRefund`, `CafeOrderRefundHistory`, `DeliveryProviderWebhookEvent`, and `NotificationDeduplication`.
+- **Stage 46 API Endpoints**:
+  - `GET /api/shop/cafes/:cafeId/pickup-slots?date=YYYY-MM-DD`: Timezone-aware pickup slot availability honoring prep time, hours/24-7 flag, and slot capacity.
+  - `POST /api/shop/cafes/:cafeId/delivery/validate`: Server-authoritative local delivery zone/radius validation and fee quote.
+  - `POST /api/orders/:orderId/returns`, `POST /api/orders/:orderId/returns/upload-photo`: Customer return submission with photo uploads (`/uploads/returns/*`).
+  - `POST /api/returns/:returnId/cancel`, `POST /api/returns/:returnId/tracking`: Customer return cancellation & drop-off/shipment tracking.
+  - `GET/PUT /api/owner/store/cafes/:cafeId/pickup-windows`, `GET/POST/PATCH/DELETE /api/owner/store/cafes/:cafeId/delivery-zones`: Owner pickup window & delivery zone configuration.
+  - `GET /api/owner/store/cafes/:cafeId/fulfillment/orders`, `POST /api/owner/store/orders/:orderId/verify-pickup`, `PATCH /api/owner/store/orders/:orderId/fulfillment`, `POST /api/owner/store/orders/:orderId/tracking`: Owner fulfillment queue, secure pickup verification, state transitions, and public/internal tracking events.
+  - `GET /api/owner/store/cafes/:cafeId/returns`, `GET /api/owner/store/returns/:returnId`, `PATCH /api/owner/store/returns/:returnId/status`, `POST /api/owner/store/returns/:returnId/inspect`: Owner return review & conditional inventory restocking.
+  - `GET /api/owner/store/cafes/:cafeId/refunds`, `POST /api/owner/store/refunds`, `POST /api/owner/store/refunds/:refundId/confirm-manual`: Refund initiation, gift-card balance reversal, and manual transfer verification.
+  - `POST /api/webhooks/delivery/:provider`: Signed HMAC-SHA256 carrier webhook ingestion with duplicate replay protection.
+  - `GET /api/admin/orders`, `GET /api/admin/orders/:orderId`, `GET /api/admin/orders/analytics/summary`, `PATCH /api/admin/orders/:orderId/fulfillment`, `PATCH /api/admin/returns/:returnId/override`, `POST /api/admin/refunds`, `POST /api/admin/refunds/:refundId/confirm-manual`: Admin fulfillment & return dispute oversight.
+- **Automated Maintenance Job (`fulfillment-maintenance`)**:
+  - Scheduled job running every 15 minutes (and manually triggerable from `/admin/system`) that expires abandoned pickups (>24h past window), flags overdue paid unfulfilled orders (>48h), surfaces stuck returns/refunds (>7 days), flags stalled in-transit deliveries (>72h), and cleans orphaned temporary return upload files.
+- **Previous Highlights Retained**:
+  - **Open 24/7 Discovery, Management & Moderation (`20261118000000_cafe_open_24_7`)**, **Homepage Parking Quick Filter**, **Upgraded Owner Store Product Catalog Modal (`/owner/store`)**, and **Consistent Top-of-Page Navigation (`ScrollToTop`)**.
 
 ---
 
@@ -433,7 +445,8 @@ Choose the path matching your database setup:
   # - 20261112000000_cafe_store_merchandise
   # - 20261113000000_cafe_accepted_payments
   # - 20261117000000_cafe_sandbox_payments
-  # - 20261118000000_cafe_open_24_7)
+  # - 20261118000000_cafe_open_24_7
+  # - 20261119000000_stage46_fulfillment_returns)
   npx prisma migrate status
 
   # Apply all pending migrations non-destructively
@@ -446,7 +459,7 @@ Choose the path matching your database setup:
 
 - **Path B — Embedded Local PostgreSQL (`PGlite` on port `5445`):**
   1. Run `npm run db:generate` so the Prisma client matches the updated schema.
-  2. When the server restarts in Step 7, `server/src/config/localDbServer.ts` automatically runs idempotent `IF NOT EXISTS` schema updates for Stage 40–45 tables, `acceptedPayments` columns, `cafe_sandbox_payment_configs` / `cafe_sandbox_payments`, and the `isOpen247` columns/indexes on `cafes` and `cafe_submissions` without modifying existing user or cafe records. (If no 24/7 cafes exist yet, startup backfill safely enables `isOpen247` on matching seeded 24/7 listings.)
+  2. When the server restarts in Step 7, `server/src/config/localDbServer.ts` automatically runs idempotent `IF NOT EXISTS` schema updates for Stage 40–46 tables (fulfillment, pickup windows, delivery zones, tracking events, returns, refunds, webhooks, notification deduplication), `acceptedPayments` columns, `cafe_sandbox_payment_configs` / `cafe_sandbox_payments`, and the `isOpen247` columns/indexes without modifying existing user or cafe records.
 
 #### Step 6: Type-Check, Preflight Test, and Compile Production Bundles
 Verify code integrity before restarting the live process:
@@ -497,8 +510,8 @@ npm run test:smoke
 Then verify in the browser:
 1. Homepage hero quick-filter pills (**Parking**, **Open 24/7**, etc.) route properly to filtered `/explore` views, and page transitions consistently scroll to the top of the viewport.
 2. Public discovery (`/explore?isOpen247=true`, `/shop`, `/cafes/:slug`) loads existing cafes with `acceptedPayments` and `Open 24/7` badges/schedules intact.
-3. Owner portal (`/owner/cafes`, `/owner/cafes/:id`, `/owner/cafes/:id/hours`, `/owner/store`) supports toggling `Open 24/7`, toggling payment modes, and editing full product catalog details including product images and variants.
-4. Admin portal (`/admin/cafes`, `/admin/submissions`, `/admin/change-requests`, `/admin/sandbox-payments`, `/admin/store`) supports filtering/toggling `Open 24/7`, auto-generating sandbox setups, and simulating sandbox payments for enabled methods.
+3. Owner portal (`/owner/cafes`, `/owner/cafes/:id`, `/owner/store`, `/owner/fulfillment`, `/owner/returns`) supports toggling `Open 24/7`, configuring pickup windows/delivery zones/return policies, verifying `PK-XXXX-XXXX` pickup codes, managing tracking events, inspecting returns with conditional restocking, and issuing refunds.
+4. Admin portal (`/admin/cafes`, `/admin/orders`, `/admin/submissions`, `/admin/change-requests`, `/admin/sandbox-payments`, `/admin/store`) supports filtering/toggling `Open 24/7`, overseeing order fulfillment & return disputes, auto-generating sandbox setups, and simulating sandbox payments for enabled methods.
 5. Turn **Maintenance Mode** OFF in `/admin/system` if you enabled it in Step 1.
 
 ---
@@ -576,6 +589,7 @@ npm run rollback
 | `npx tsx server/src/scripts/seed-events-specials.ts` | Seeds upcoming cuppings, latte art throwdowns, workshops, and active specials | ✅ Yes |
 | `npx tsx server/src/scripts/seed-store.ts` | Seeds sample retail cafe store products, categories, and variants | ✅ Yes |
 | `npx tsx server/src/scripts/test-stage44-giftcards.ts` | Runs the full 11-step Stage 44 gift cards and monetary ledger lifecycle test suite | ✅ Yes |
+| `npx tsx server/src/scripts/test-stage46-fulfillment-returns.ts` | Runs the Stage 46 fulfillment, pickup verification, delivery zone, webhook, return inspection & refund suite | ✅ Yes |
 | `npx tsx server/src/scripts/test-loyalty.ts` | Runs the loyalty rewards and check-in visit test suite | ✅ Yes |
 | `npm run db:seed` | Wipes and populates fresh demonstration records | ⚠️ **Fresh installs only** |
 

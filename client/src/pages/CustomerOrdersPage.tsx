@@ -4,6 +4,7 @@ import {
   Package,
   Store,
   Truck,
+  Navigation,
   Clock,
   CheckCircle2,
   XCircle,
@@ -12,11 +13,12 @@ import {
   ShoppingBag,
   ChevronLeft,
   ChevronRight,
+  RotateCcw,
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { storeService } from '@/services/storeService';
-import { CafeOrder, CafeOrderStatus } from '@/types/store';
+import { CafeOrder, CafeOrderStatus, FulfillmentStatus } from '@/types/store';
 import toast from 'react-hot-toast';
 
 const STATUS_BADGES: Record<CafeOrderStatus, { label: string; className: string }> = {
@@ -31,6 +33,19 @@ const STATUS_BADGES: Record<CafeOrderStatus, { label: string; className: string 
   CANCELLED: { label: 'Cancelled', className: 'bg-rose-50 text-rose-700 border-rose-200' },
   REFUNDED: { label: 'Refunded', className: 'bg-stone-100 text-stone-700 border-stone-300' },
   FAILED: { label: 'Failed', className: 'bg-rose-100 text-rose-800 border-rose-300' },
+};
+
+const FULFILLMENT_LABELS: Record<FulfillmentStatus, string> = {
+  UNFULFILLED: 'Unfulfilled',
+  PREPARING: 'Preparing',
+  READY_FOR_PICKUP: 'Ready for Pickup',
+  READY_FOR_DISPATCH: 'Ready for Dispatch',
+  OUT_FOR_DELIVERY: 'Out for Delivery',
+  SHIPPED: 'Shipped',
+  DELIVERED: 'Delivered',
+  PICKED_UP: 'Picked Up',
+  FULFILLMENT_FAILED: 'Fulfillment Issue',
+  CANCELLED: 'Cancelled',
 };
 
 export default function CustomerOrdersPage() {
@@ -67,9 +82,10 @@ export default function CustomerOrdersPage() {
     { value: '', label: 'All Orders' },
     { value: 'PENDING_PAYMENT', label: 'Pending Payment' },
     { value: 'PAYMENT_CONFIRMED', label: 'Confirmed' },
-    { value: 'PROCESSING', label: 'Processing' },
+    { value: 'PROCESSING', label: 'Preparing' },
     { value: 'READY_FOR_PICKUP', label: 'Ready' },
-    { value: 'SHIPPED', label: 'Shipped' },
+    { value: 'SHIPPED', label: 'Shipped / Transit' },
+    { value: 'DELIVERED', label: 'Delivered' },
     { value: 'COMPLETED', label: 'Completed' },
     { value: 'CANCELLED', label: 'Cancelled' },
   ];
@@ -87,18 +103,18 @@ export default function CustomerOrdersPage() {
                 My Store Orders
               </h1>
               <p className="text-sm text-brand-muted">
-                Track your beans, brewing equipment, and merchandise orders from local cafes.
+                Track preparation, pickup verification codes, local deliveries, and return requests.
               </p>
             </div>
             <Link
               to="/shop"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-coffee hover:bg-brand-coffee-dark text-white text-sm font-bold transition shadow-xs"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-coffee hover:bg-brand-coffee-dark text-white text-sm font-bold transition shadow-xs whitespace-nowrap shrink-0"
             >
               <ShoppingBag className="w-4 h-4" /> Browse Cafe Store
             </Link>
           </div>
 
-          {/* Filter Pills */}
+          {/* Filter Tabs */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {filterTabs.map((tab) => (
               <button
@@ -151,6 +167,11 @@ export default function CustomerOrdersPage() {
                   label: order.status,
                   className: 'bg-stone-100 text-stone-800 border-stone-200',
                 };
+                const fulfillmentLabel = order.fulfillmentStatus
+                  ? FULFILLMENT_LABELS[order.fulfillmentStatus] || order.fulfillmentStatus
+                  : null;
+                const activeReturnsCount = order.returnRequests?.length ?? 0;
+
                 return (
                   <div
                     key={order.id}
@@ -167,39 +188,75 @@ export default function CustomerOrdersPage() {
                           >
                             {badge.label}
                           </span>
+                          {fulfillmentLabel && (
+                            <span className="text-xs font-semibold text-brand-charcoal">
+                              • Fulfillment: {fulfillmentLabel}
+                            </span>
+                          )}
                           <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-muted">
                             {order.fulfillmentMethod === 'CAFE_PICKUP' ? (
-                              <><Store className="w-3.5 h-3.5 text-brand-coffee" /> Store Pickup</>
+                              <>
+                                <Store className="w-3.5 h-3.5 text-brand-coffee" /> Store Pickup
+                              </>
+                            ) : order.fulfillmentMethod === 'LOCAL_DELIVERY' ? (
+                              <>
+                                <Navigation className="w-3.5 h-3.5 text-brand-coffee" /> Local Delivery
+                              </>
                             ) : (
-                              <><Truck className="w-3.5 h-3.5 text-brand-coffee" /> Shipping</>
+                              <>
+                                <Truck className="w-3.5 h-3.5 text-brand-coffee" /> Shipping
+                              </>
                             )}
                           </span>
                         </div>
                         <div className="text-xs text-brand-muted flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-brand-charcoal">{order.cafe?.name}</span>
                           <span>•</span>
-                          <span>
+                          <span className="tabular-nums">
                             {new Date(order.createdAt).toLocaleDateString('en-PH', {
                               month: 'short',
                               day: 'numeric',
                               year: 'numeric',
                             })}
                           </span>
+                          {order.pickupSlotStart && (
+                            <>
+                              <span>•</span>
+                              <span className="text-brand-charcoal font-medium tabular-nums">
+                                Pickup:{' '}
+                                {new Date(order.pickupSlotStart).toLocaleString('en-PH', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: 'numeric',
+                                  minute: '2-digit',
+                                  timeZone: order.pickupTimezone || 'Asia/Manila',
+                                })}
+                              </span>
+                            </>
+                          )}
+                          {order.deliveryZoneName && (
+                            <>
+                              <span>•</span>
+                              <span className="text-brand-charcoal font-medium">
+                                Zone: {order.deliveryZoneName}
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-4">
                         <div className="text-right">
                           <div className="text-xs text-brand-muted">Order Total</div>
-                          <div className="text-lg font-extrabold text-brand-charcoal">
+                          <div className="text-lg font-extrabold text-brand-charcoal tabular-nums">
                             ₱{order.totalAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
                           </div>
                         </div>
                         <Link
                           to={`/dashboard/orders/${order.id}`}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-cream hover:bg-brand-coffee hover:text-white text-brand-charcoal text-xs font-bold transition"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-cream hover:bg-brand-coffee hover:text-white text-brand-charcoal text-xs font-bold transition whitespace-nowrap shrink-0"
                         >
-                          <span>Details & Track</span>
+                          <span>Details &amp; Track</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </Link>
                       </div>
@@ -220,7 +277,18 @@ export default function CustomerOrdersPage() {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
+                        {activeReturnsCount > 0 && (
+                          <span className="inline-flex items-center gap-1 text-brand-coffee font-semibold">
+                            <RotateCcw className="w-3.5 h-3.5" /> {activeReturnsCount} return request
+                            {activeReturnsCount > 1 ? 's' : ''}
+                          </span>
+                        )}
+                        {(order.totalRefundedAmount ?? 0) > 0 && (
+                          <span className="text-emerald-700 font-semibold tabular-nums">
+                            Refunded: ₱{Number(order.totalRefundedAmount).toFixed(2)}
+                          </span>
+                        )}
                         {order.status === 'PENDING_PAYMENT' && (
                           <Link
                             to={`/dashboard/orders/${order.id}`}
@@ -229,7 +297,9 @@ export default function CustomerOrdersPage() {
                             <Clock className="w-3.5 h-3.5" /> Submit Payment Proof
                           </Link>
                         )}
-                        {order.status === 'COMPLETED' && (
+                        {(order.status === 'COMPLETED' ||
+                          order.fulfillmentStatus === 'PICKED_UP' ||
+                          order.fulfillmentStatus === 'DELIVERED') && (
                           <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
                             <CheckCircle2 className="w-3.5 h-3.5" /> Fulfilled
                           </span>
@@ -256,7 +326,7 @@ export default function CustomerOrdersPage() {
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
-                  <span className="text-sm font-semibold text-brand-charcoal">
+                  <span className="text-sm font-semibold text-brand-charcoal tabular-nums">
                     Page {page} of {totalPages}
                   </span>
                   <button

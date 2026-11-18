@@ -6,6 +6,8 @@ import {
   OrderPaymentStatus,
   OrderPaymentMethod,
   FulfillmentMethod,
+  FulfillmentStatus,
+  DeliveryTrackingEventType,
   Role,
   Prisma,
   CafeAnalyticsEventType,
@@ -20,6 +22,15 @@ import { emailService } from './email/email.service.js';
 import { notificationService } from './notificationService.js';
 import { LoyaltyService } from './loyaltyService.js';
 import { hashGiftCardCode } from '../utils/giftCardSecurity.js';
+import { fulfillmentService, normalizeFulfillmentMethodInput } from './fulfillmentService.js';
+import { fulfillmentNotificationService } from './fulfillmentNotificationService.js';
+import { EmailTemplate } from './email/types.js';
+import {
+  encryptPickupCode,
+  generatePickupCode,
+  getPickupCodeHint,
+  hashPickupCode,
+} from '../utils/orderSecurity.js';
 import crypto from 'crypto';
 
 const Decimal = Prisma.Decimal;
@@ -45,6 +56,33 @@ export class StoreService {
   // 1. STORE SETTINGS & CATEGORIES
   // =========================================================================
 
+  private serializeStoreSettings(settings: any, activeZones: any[] = []) {
+    const { deliveryWebhookSecret, ...safeSettings } = settings;
+    return {
+      ...safeSettings,
+      pickupEnabled: settings.allowPickup,
+      shippingEnabled: settings.allowShipping,
+      allowLocalDelivery: settings.allowLocalDelivery,
+      localDeliveryEnabled: settings.allowLocalDelivery,
+      defaultShippingFee: Number(settings.shippingFee),
+      shippingFee: Number(settings.shippingFee),
+      localDeliveryFee: settings.localDeliveryFee ? Number(settings.localDeliveryFee) : null,
+      deliveryRadiusKm: settings.deliveryRadiusKm ? Number(settings.deliveryRadiusKm) : null,
+      freeShippingThreshold: settings.freeShippingThreshold ? Number(settings.freeShippingThreshold) : null,
+      freeDeliveryThreshold: settings.freeDeliveryThreshold ? Number(settings.freeDeliveryThreshold) : null,
+      minOrderAmount: settings.minimumOrderAmount ? Number(settings.minimumOrderAmount) : null,
+      minimumOrderAmount: settings.minimumOrderAmount ? Number(settings.minimumOrderAmount) : null,
+      deliveryWebhookSecretConfigured: Boolean(deliveryWebhookSecret),
+      deliveryZones: activeZones.map((z) => ({
+        ...z,
+        fee: Number(z.fee),
+        freeDeliveryThreshold: z.freeDeliveryThreshold ? Number(z.freeDeliveryThreshold) : null,
+        minOrderAmount: z.minOrderAmount ? Number(z.minOrderAmount) : null,
+        maxRadiusKm: z.maxRadiusKm ? Number(z.maxRadiusKm) : null,
+      })),
+    };
+  }
+
   async getStoreSettings(cafeId: string) {
     let settings = await prisma.cafeStoreSettings.findUnique({
       where: { cafeId },
@@ -64,14 +102,12 @@ export class StoreService {
       });
     }
 
-    return {
-      ...settings,
-      pickupEnabled: settings.allowPickup,
-      shippingEnabled: settings.allowShipping,
-      defaultShippingFee: Number(settings.shippingFee),
-      freeShippingThreshold: settings.freeShippingThreshold ? Number(settings.freeShippingThreshold) : null,
-      minOrderAmount: settings.minimumOrderAmount ? Number(settings.minimumOrderAmount) : null,
-    };
+    const activeZones = await prisma.cafeDeliveryZone.findMany({
+      where: { cafeId, active: true },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    return this.serializeStoreSettings(settings, activeZones);
   }
 
   async updateStoreSettings(
@@ -83,12 +119,31 @@ export class StoreService {
       shippingEnabled?: boolean;
       allowPickup?: boolean;
       allowShipping?: boolean;
+      allowLocalDelivery?: boolean;
+      localDeliveryEnabled?: boolean;
       defaultShippingFee?: number;
       shippingFee?: number;
+      localDeliveryFee?: number | null;
+      deliveryRadiusKm?: number | null;
       freeShippingThreshold?: number | null;
+      freeDeliveryThreshold?: number | null;
       minOrderAmount?: number | null;
       minimumOrderAmount?: number | null;
       pickupInstructions?: string;
+      pickupSchedulingEnabled?: boolean;
+      pickupPrepMinutes?: number;
+      pickupSlotDurationMinutes?: number;
+      maxPickupsPerSlot?: number | null;
+      pickupAdvanceDays?: number;
+      pickupTimezone?: string;
+      deliveryEstimatedMinutes?: number | null;
+      deliveryInstructions?: string | null;
+      deliveryProviderType?: string;
+      deliveryWebhookSecret?: string | null;
+      returnsEnabled?: boolean;
+      returnWindowDays?: number;
+      returnPolicyText?: string | null;
+      allowDeliveryFeeRefund?: boolean;
       gcashNumber?: string;
       paymentInstructionsGcash?: string;
       bankAccountDetails?: string;
@@ -96,6 +151,14 @@ export class StoreService {
     }
   ) {
     await this.verifyOwnerAccess(ownerUserId, cafeId);
+
+    if (input.pickupTimezone) {
+      try {
+        Intl.DateTimeFormat('en-US', { timeZone: input.pickupTimezone });
+      } catch {
+        throw new AppError(`Invalid IANA timezone: ${input.pickupTimezone}`, 400);
+      }
+    }
 
     const updateData: Prisma.CafeStoreSettingsUpdateInput = {};
     if (input.storeEnabled !== undefined) updateData.storeEnabled = input.storeEnabled;
@@ -105,11 +168,23 @@ export class StoreService {
     if (input.allowShipping !== undefined) updateData.allowShipping = input.allowShipping;
     else if (input.shippingEnabled !== undefined) updateData.allowShipping = input.shippingEnabled;
 
+    if (input.allowLocalDelivery !== undefined) updateData.allowLocalDelivery = input.allowLocalDelivery;
+    else if (input.localDeliveryEnabled !== undefined) updateData.allowLocalDelivery = input.localDeliveryEnabled;
+
     if (input.shippingFee !== undefined) updateData.shippingFee = new Decimal(input.shippingFee);
     else if (input.defaultShippingFee !== undefined) updateData.shippingFee = new Decimal(input.defaultShippingFee);
 
+    if (input.localDeliveryFee !== undefined) {
+      updateData.localDeliveryFee = new Decimal(input.localDeliveryFee ?? 0);
+    }
+    if (input.deliveryRadiusKm !== undefined) {
+      updateData.deliveryRadiusKm = input.deliveryRadiusKm !== null ? new Decimal(input.deliveryRadiusKm) : null;
+    }
     if (input.freeShippingThreshold !== undefined) {
       updateData.freeShippingThreshold = input.freeShippingThreshold !== null ? new Decimal(input.freeShippingThreshold) : null;
+    }
+    if (input.freeDeliveryThreshold !== undefined) {
+      updateData.freeDeliveryThreshold = input.freeDeliveryThreshold !== null ? new Decimal(input.freeDeliveryThreshold) : null;
     }
     if (input.minimumOrderAmount !== undefined) {
       updateData.minimumOrderAmount = input.minimumOrderAmount !== null ? new Decimal(input.minimumOrderAmount) : null;
@@ -117,6 +192,38 @@ export class StoreService {
       updateData.minimumOrderAmount = input.minOrderAmount !== null ? new Decimal(input.minOrderAmount) : null;
     }
     if (input.pickupInstructions !== undefined) updateData.pickupInstructions = sanitizePlainText(input.pickupInstructions);
+    if (input.pickupSchedulingEnabled !== undefined) updateData.pickupSchedulingEnabled = input.pickupSchedulingEnabled;
+    if (input.pickupPrepMinutes !== undefined) updateData.pickupPrepMinutes = Math.max(0, Math.round(input.pickupPrepMinutes));
+    if (input.pickupSlotDurationMinutes !== undefined) {
+      updateData.pickupSlotDurationMinutes = Math.max(15, Math.min(180, Math.round(input.pickupSlotDurationMinutes)));
+    }
+    if (input.maxPickupsPerSlot !== undefined) {
+      updateData.maxPickupsPerSlot = input.maxPickupsPerSlot !== null ? Math.max(1, Math.round(input.maxPickupsPerSlot)) : null;
+    }
+    if (input.pickupAdvanceDays !== undefined) updateData.pickupAdvanceDays = Math.max(1, Math.min(30, Math.round(input.pickupAdvanceDays)));
+    if (input.pickupTimezone !== undefined) updateData.pickupTimezone = sanitizePlain(input.pickupTimezone);
+    if (input.deliveryEstimatedMinutes !== undefined) {
+      updateData.deliveryEstimatedMinutes = input.deliveryEstimatedMinutes !== null ? Math.max(5, Math.round(input.deliveryEstimatedMinutes)) : null;
+    }
+    if (input.deliveryInstructions !== undefined) {
+      updateData.deliveryInstructions = input.deliveryInstructions ? sanitizePlainText(input.deliveryInstructions) : null;
+    }
+    if (input.deliveryProviderType !== undefined) {
+      updateData.deliveryProviderType = sanitizePlain(input.deliveryProviderType.toUpperCase()) || 'MANUAL';
+    }
+    if (input.deliveryWebhookSecret !== undefined) {
+      if (input.deliveryWebhookSecret === null) {
+        updateData.deliveryWebhookSecret = null;
+      } else if (input.deliveryWebhookSecret.trim()) {
+        updateData.deliveryWebhookSecret = input.deliveryWebhookSecret.trim();
+      }
+    }
+    if (input.returnsEnabled !== undefined) updateData.returnsEnabled = input.returnsEnabled;
+    if (input.returnWindowDays !== undefined) updateData.returnWindowDays = Math.max(0, Math.min(90, Math.round(input.returnWindowDays)));
+    if (input.returnPolicyText !== undefined) {
+      updateData.returnPolicyText = input.returnPolicyText ? sanitizePlainText(input.returnPolicyText) : null;
+    }
+    if (input.allowDeliveryFeeRefund !== undefined) updateData.allowDeliveryFeeRefund = input.allowDeliveryFeeRefund;
     if (input.gcashNumber !== undefined) updateData.gcashNumber = sanitizePlain(input.gcashNumber);
     if (input.paymentInstructionsGcash !== undefined) updateData.paymentInstructionsGcash = sanitizePlainText(input.paymentInstructionsGcash);
     if (input.bankAccountDetails !== undefined) updateData.bankAccountDetails = sanitizePlainText(input.bankAccountDetails);
@@ -126,14 +233,32 @@ export class StoreService {
       where: { cafeId },
       update: updateData,
       create: {
-        cafeId,
+        cafe: { connect: { id: cafeId } },
         storeEnabled: input.storeEnabled ?? true,
         allowPickup: input.allowPickup ?? input.pickupEnabled ?? true,
         allowShipping: input.allowShipping ?? input.shippingEnabled ?? true,
+        allowLocalDelivery: input.allowLocalDelivery ?? input.localDeliveryEnabled ?? false,
         shippingFee: new Decimal(input.shippingFee ?? input.defaultShippingFee ?? 100),
+        localDeliveryFee: new Decimal(input.localDeliveryFee ?? 0),
+        deliveryRadiusKm: input.deliveryRadiusKm !== undefined && input.deliveryRadiusKm !== null ? new Decimal(input.deliveryRadiusKm) : null,
         freeShippingThreshold: input.freeShippingThreshold ? new Decimal(input.freeShippingThreshold) : null,
+        freeDeliveryThreshold: input.freeDeliveryThreshold ? new Decimal(input.freeDeliveryThreshold) : null,
         minimumOrderAmount: input.minimumOrderAmount || input.minOrderAmount ? new Decimal(input.minimumOrderAmount || input.minOrderAmount!) : null,
         pickupInstructions: input.pickupInstructions ? sanitizePlainText(input.pickupInstructions) : undefined,
+        pickupSchedulingEnabled: input.pickupSchedulingEnabled ?? false,
+        pickupPrepMinutes: input.pickupPrepMinutes ?? 30,
+        pickupSlotDurationMinutes: input.pickupSlotDurationMinutes ?? 30,
+        maxPickupsPerSlot: input.maxPickupsPerSlot ?? null,
+        pickupAdvanceDays: input.pickupAdvanceDays ?? 7,
+        pickupTimezone: input.pickupTimezone || 'Asia/Manila',
+        deliveryEstimatedMinutes: input.deliveryEstimatedMinutes ?? null,
+        deliveryInstructions: input.deliveryInstructions ? sanitizePlainText(input.deliveryInstructions) : undefined,
+        deliveryProviderType: input.deliveryProviderType ? sanitizePlain(input.deliveryProviderType.toUpperCase()) : 'MANUAL',
+        deliveryWebhookSecret: input.deliveryWebhookSecret?.trim() || undefined,
+        returnsEnabled: input.returnsEnabled ?? true,
+        returnWindowDays: input.returnWindowDays ?? 7,
+        returnPolicyText: input.returnPolicyText ? sanitizePlainText(input.returnPolicyText) : undefined,
+        allowDeliveryFeeRefund: input.allowDeliveryFeeRefund ?? false,
         gcashNumber: input.gcashNumber ? sanitizePlain(input.gcashNumber) : undefined,
         paymentInstructionsGcash: input.paymentInstructionsGcash ? sanitizePlainText(input.paymentInstructionsGcash) : undefined,
         bankAccountDetails: input.bankAccountDetails ? sanitizePlainText(input.bankAccountDetails) : undefined,
@@ -141,14 +266,12 @@ export class StoreService {
       },
     });
 
-    return {
-      ...updated,
-      pickupEnabled: updated.allowPickup,
-      shippingEnabled: updated.allowShipping,
-      defaultShippingFee: Number(updated.shippingFee),
-      freeShippingThreshold: updated.freeShippingThreshold ? Number(updated.freeShippingThreshold) : null,
-      minOrderAmount: updated.minimumOrderAmount ? Number(updated.minimumOrderAmount) : null,
-    };
+    const activeZones = await prisma.cafeDeliveryZone.findMany({
+      where: { cafeId, active: true },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    return this.serializeStoreSettings(updated, activeZones);
   }
 
   async getCategories(cafeId?: string) {
@@ -1099,9 +1222,12 @@ export class StoreService {
           items: [],
           subtotal: new Decimal(0),
           requiresShipping: false,
-          pickupAvailable: true,
+          pickupAvailable: settings.pickupEnabled,
+          localDeliveryAvailable: settings.allowLocalDelivery,
+          shippingAvailable: settings.shippingEnabled,
           defaultShippingFee: settings.defaultShippingFee,
           freeShippingThreshold: settings.freeShippingThreshold,
+          freeDeliveryThreshold: settings.freeDeliveryThreshold,
           shippingFee: 0,
           estimatedTotal: 0,
           storeSettings: settings,
@@ -1280,13 +1406,19 @@ export class StoreService {
     input: {
       cafeId: string;
       fulfillmentMethod: FulfillmentMethod | string;
+      pickupSlotStart?: string;
+      pickupSlotEnd?: string;
+      pickupInstructionsNote?: string;
       shippingAddress?: {
         recipientName: string;
         phone: string;
         addressLine1: string;
         addressLine2?: string;
         city: string;
+        barangay?: string;
         postalCode?: string;
+        latitude?: number;
+        longitude?: number;
         notes?: string;
       };
       paymentMethod: OrderPaymentMethod | string;
@@ -1304,13 +1436,7 @@ export class StoreService {
     });
     if (!cafe) throw new AppError('Cafe not found', 404);
 
-    // Normalize legacy/alias enum strings if passed
-    const fulfillmentMethod: FulfillmentMethod =
-      input.fulfillmentMethod === 'PICKUP'
-        ? FulfillmentMethod.CAFE_PICKUP
-        : input.fulfillmentMethod === 'DELIVERY'
-        ? FulfillmentMethod.LOCAL_DELIVERY
-        : (input.fulfillmentMethod as FulfillmentMethod);
+    const fulfillmentMethod = normalizeFulfillmentMethodInput(String(input.fulfillmentMethod));
 
     const paymentMethod: OrderPaymentMethod =
       input.paymentMethod === 'GCASH'
@@ -1329,16 +1455,15 @@ export class StoreService {
     }
 
     if (fulfillmentMethod === FulfillmentMethod.CAFE_PICKUP && !storeSettings.pickupEnabled) {
-      throw new AppError('Pickup is not currently offered by this cafe', 400);
+      throw new AppError('Customer pickup is not currently offered by this cafe', 400);
     }
-    if (
-      (fulfillmentMethod === FulfillmentMethod.SHIPPING || fulfillmentMethod === FulfillmentMethod.LOCAL_DELIVERY) &&
-      !storeSettings.shippingEnabled
-    ) {
-      throw new AppError('Shipping and delivery are not currently offered by this cafe', 400);
+    if (fulfillmentMethod === FulfillmentMethod.LOCAL_DELIVERY && !storeSettings.allowLocalDelivery) {
+      throw new AppError('Local delivery is not currently offered by this cafe', 400);
+    }
+    if (fulfillmentMethod === FulfillmentMethod.SHIPPING && !storeSettings.shippingEnabled) {
+      throw new AppError('Shipping is not currently offered by this cafe', 400);
     }
 
-    // Validate shipping address if shipping/delivery is chosen
     if (fulfillmentMethod !== FulfillmentMethod.CAFE_PICKUP) {
       if (!input.shippingAddress?.recipientName || !input.shippingAddress?.phone || !input.shippingAddress?.addressLine1 || !input.shippingAddress?.city) {
         throw new AppError('Recipient name, phone number, address line, and city are required for delivery/shipping', 400);
@@ -1519,9 +1644,95 @@ export class StoreService {
         throw new AppError(`Minimum order amount for this cafe is ₱${storeSettings.minOrderAmount.toFixed(2)}`, 400);
       }
 
-      // 3. Compute shipping fee
+      // 3. Authoritative backend computation for Pickup Schedule, Local Delivery Zones, or Shipping
       let shippingFee = new Decimal(0);
-      if (fulfillmentMethod !== FulfillmentMethod.CAFE_PICKUP) {
+      let deliveryFee = new Decimal(0);
+      let pickupSlotStart: Date | null = null;
+      let pickupSlotEnd: Date | null = null;
+      let pickupTimezone: string | null = null;
+      let pickupCodePlain: string | null = null;
+      let pickupCodeHashVal: string | null = null;
+      let pickupCodeHintVal: string | null = null;
+      let encryptedPickupCodeVal: string | null = null;
+      let deliveryZoneId: string | null = null;
+      let deliveryZoneName: string | null = null;
+      let deliveryAddressSnapshot: any = undefined;
+      let deliveryLat: number | null = null;
+      let deliveryLng: number | null = null;
+      let estimatedDeliveryAt: Date | null = null;
+      let deliveryInstructionsSnap: string | null = null;
+      let deliveryProvider: string | null = null;
+
+      if (fulfillmentMethod === FulfillmentMethod.CAFE_PICKUP) {
+        for (const item of cart.items) {
+          if (!item.product.availableForPickup) {
+            throw new AppError(`"${item.product.name}" is not available for cafe pickup`, 400);
+          }
+        }
+        if (storeSettings.pickupSchedulingEnabled && !input.pickupSlotStart) {
+          throw new AppError('Please select an available pickup time slot', 400);
+        }
+        if (input.pickupSlotStart) {
+          const validatedSlot = await fulfillmentService.validateSelectedPickupSlot(
+            tx,
+            input.cafeId,
+            input.pickupSlotStart,
+            input.pickupSlotEnd
+          );
+          pickupSlotStart = validatedSlot.slotStart;
+          pickupSlotEnd = validatedSlot.slotEnd;
+          pickupTimezone = validatedSlot.timezone;
+        } else {
+          pickupTimezone = storeSettings.pickupTimezone || 'Asia/Manila';
+        }
+        pickupCodePlain = generatePickupCode();
+        pickupCodeHashVal = hashPickupCode(pickupCodePlain);
+        pickupCodeHintVal = getPickupCodeHint(pickupCodePlain);
+        encryptedPickupCodeVal = encryptPickupCode(pickupCodePlain);
+      } else if (fulfillmentMethod === FulfillmentMethod.LOCAL_DELIVERY) {
+        const delivCheck = await fulfillmentService.validateDeliveryAddress(input.cafeId, {
+          city: input.shippingAddress?.city,
+          barangay: input.shippingAddress?.barangay,
+          postalCode: input.shippingAddress?.postalCode,
+          latitude: input.shippingAddress?.latitude,
+          longitude: input.shippingAddress?.longitude,
+          subtotal: calculatedSubtotal.toNumber(),
+        });
+        if (!delivCheck.supported) {
+          throw new AppError(delivCheck.reason || 'Delivery address is outside configured delivery zones', 400);
+        }
+        deliveryFee = new Decimal((delivCheck.deliveryFee ?? 0).toFixed(2));
+        shippingFee = deliveryFee;
+        deliveryZoneId = delivCheck.zoneId || null;
+        deliveryZoneName = delivCheck.zoneName || null;
+        deliveryLat = input.shippingAddress?.latitude !== undefined ? Number(input.shippingAddress.latitude) : null;
+        deliveryLng = input.shippingAddress?.longitude !== undefined ? Number(input.shippingAddress.longitude) : null;
+        estimatedDeliveryAt = delivCheck.estimatedDeliveryAt ? new Date(delivCheck.estimatedDeliveryAt) : null;
+        deliveryInstructionsSnap = input.shippingAddress?.notes
+          ? sanitizePlainText(input.shippingAddress.notes)
+          : delivCheck.deliveryInstructions || null;
+        deliveryProvider = storeSettings.deliveryProviderType || 'MANUAL';
+        deliveryAddressSnapshot = {
+          recipientName: sanitizePlainText(input.shippingAddress!.recipientName),
+          phone: sanitizePlain(input.shippingAddress!.phone),
+          addressLine1: sanitizePlainText(input.shippingAddress!.addressLine1),
+          addressLine2: input.shippingAddress?.addressLine2 ? sanitizePlainText(input.shippingAddress.addressLine2) : null,
+          city: sanitizePlainText(input.shippingAddress!.city),
+          barangay: input.shippingAddress?.barangay ? sanitizePlainText(input.shippingAddress.barangay) : null,
+          postalCode: input.shippingAddress?.postalCode ? sanitizePlain(input.shippingAddress.postalCode) : null,
+          latitude: deliveryLat,
+          longitude: deliveryLng,
+          zoneId: deliveryZoneId,
+          zoneName: deliveryZoneName,
+          distanceKm: delivCheck.distanceKm ?? null,
+          deliveryFee: Number(deliveryFee),
+        };
+      } else {
+        for (const item of cart.items) {
+          if (!item.product.requiresShipping) {
+            throw new AppError(`"${item.product.name}" is only available for pickup/local delivery`, 400);
+          }
+        }
         if (storeSettings.freeShippingThreshold && calculatedSubtotal.greaterThanOrEqualTo(storeSettings.freeShippingThreshold)) {
           shippingFee = new Decimal(0);
         } else {
@@ -1607,7 +1818,7 @@ export class StoreService {
 
       const orderNumber = generateOrderNumber();
       const formattedAddress = input.shippingAddress
-        ? [input.shippingAddress.addressLine1, input.shippingAddress.addressLine2]
+        ? [input.shippingAddress.addressLine1, input.shippingAddress.addressLine2, input.shippingAddress.barangay]
             .filter(Boolean)
             .map((part) => sanitizePlainText(part!))
             .join(', ')
@@ -1620,11 +1831,13 @@ export class StoreService {
           cafeId: input.cafeId,
           userId,
           status: initialOrderStatus,
+          fulfillmentStatus: FulfillmentStatus.UNFULFILLED,
           fulfillmentMethod,
           paymentStatus: initialPaymentStatus,
           paymentMethod,
           subtotal: calculatedSubtotal,
           shippingFee,
+          deliveryFee,
           discountAmount,
           totalAmount,
           currency: 'PHP',
@@ -1637,6 +1850,21 @@ export class StoreService {
           shippingCity: input.shippingAddress?.city ? sanitizePlainText(input.shippingAddress.city) : null,
           shippingPostalCode: input.shippingAddress?.postalCode ? sanitizePlain(input.shippingAddress.postalCode) : null,
           customerNote: input.customerNotes ? sanitizePlainText(input.customerNotes) : null,
+          pickupSlotStart,
+          pickupSlotEnd,
+          pickupTimezone,
+          pickupInstructionsNote: input.pickupInstructionsNote ? sanitizePlainText(input.pickupInstructionsNote) : null,
+          pickupCodeHash: pickupCodeHashVal,
+          pickupCodeHint: pickupCodeHintVal,
+          encryptedPickupCode: encryptedPickupCodeVal,
+          deliveryZoneId,
+          deliveryZoneName,
+          deliveryAddressSnapshot,
+          deliveryLat,
+          deliveryLng,
+          estimatedDeliveryAt,
+          deliveryInstructions: deliveryInstructionsSnap,
+          deliveryProvider,
           paidAt: initialPaymentStatus === OrderPaymentStatus.PAID ? new Date() : null,
           idempotencyKey: input.idempotencyKey || undefined,
         },
@@ -1652,13 +1880,28 @@ export class StoreService {
         });
       }
 
-      // 7. Initial status history
+      // 7. Initial status history & public tracking event
       await tx.cafeOrderStatusHistory.create({
         data: {
           orderId: order.id,
           toStatus: initialOrderStatus,
           notes: `Order created via ${paymentMethod} (${fulfillmentMethod})`,
           changedByUserId: userId,
+        },
+      });
+
+      await tx.cafeOrderTrackingEvent.create({
+        data: {
+          orderId: order.id,
+          eventType: pickupSlotStart
+            ? DeliveryTrackingEventType.PICKUP_SCHEDULED
+            : DeliveryTrackingEventType.ORDER_PREPARING,
+          description: pickupSlotStart
+            ? `Order placed with scheduled pickup (${new Date(pickupSlotStart).toLocaleString('en-PH', { timeZone: pickupTimezone || 'Asia/Manila' })})`
+            : `Order placed via ${fulfillmentMethod.replace(/_/g, ' ')}`,
+          actorUserId: userId,
+          actorName: user.name,
+          isPublic: true,
         },
       });
 
@@ -1693,7 +1936,61 @@ export class StoreService {
         },
       });
 
-      return { order };
+      return {
+        order: {
+          ...order,
+          pickupCode: pickupCodePlain,
+        },
+        isDuplicate: false,
+      };
+    }).then(async (txResult) => {
+      if (!txResult.isDuplicate) {
+        const clientBase = process.env.CLIENT_URL || 'http://localhost:3000';
+        const ord = txResult.order;
+        try {
+          await fulfillmentNotificationService.notifyUserIdempotent({
+            idempotencyKey: `order-placed:${ord.id}`,
+            userId,
+            email: ord.customerEmail,
+            title: `Order Confirmed (${ord.orderNumber})`,
+            message: `Your order ${ord.orderNumber} at ${cafe.name} has been placed.`,
+            notificationType: 'ORDER_PLACED',
+            link: `/dashboard/orders/${ord.id}`,
+            template: EmailTemplate.ORDER_PLACED,
+            payload: {
+              customerName: ord.customerName,
+              cafeName: cafe.name,
+              orderNumber: ord.orderNumber,
+              totalAmount: `₱${Number(ord.totalAmount).toFixed(2)}`,
+              fulfillmentMethod: ord.fulfillmentMethod.replace(/_/g, ' '),
+              orderUrl: `${clientBase}/dashboard/orders/${ord.id}`,
+            },
+          });
+          if (ord.pickupSlotStart) {
+            await fulfillmentNotificationService.notifyUserIdempotent({
+              idempotencyKey: `order-pickup-scheduled:${ord.id}`,
+              userId,
+              email: ord.customerEmail,
+              title: `Pickup Scheduled (${ord.orderNumber})`,
+              message: `Your pickup at ${cafe.name} is scheduled for ${new Date(ord.pickupSlotStart).toLocaleString('en-PH', { timeZone: ord.pickupTimezone || 'Asia/Manila' })}.`,
+              notificationType: 'ORDER_PICKUP_SCHEDULED',
+              link: `/dashboard/orders/${ord.id}`,
+              template: EmailTemplate.ORDER_PICKUP_SCHEDULED,
+              payload: {
+                customerName: ord.customerName,
+                cafeName: cafe.name,
+                orderNumber: ord.orderNumber,
+                pickupWindowText: new Date(ord.pickupSlotStart).toLocaleString('en-PH', { timeZone: ord.pickupTimezone || 'Asia/Manila' }),
+                pickupCodeHint: ord.pickupCodeHint || undefined,
+                orderUrl: `${clientBase}/dashboard/orders/${ord.id}`,
+              },
+            });
+          }
+        } catch (notifErr) {
+          console.warn('[StoreService]: Non-fatal checkout notification error:', notifErr);
+        }
+      }
+      return txResult;
     });
   }
 
@@ -1759,6 +2056,24 @@ export class StoreService {
           },
         },
       };
+
+      if (targetStatus === CafeOrderStatus.PROCESSING) updateData.fulfillmentStatus = FulfillmentStatus.PREPARING;
+      else if (targetStatus === CafeOrderStatus.READY_FOR_PICKUP) updateData.fulfillmentStatus = FulfillmentStatus.READY_FOR_PICKUP;
+      else if (targetStatus === CafeOrderStatus.READY_TO_SHIP) updateData.fulfillmentStatus = FulfillmentStatus.READY_FOR_DISPATCH;
+      else if (targetStatus === CafeOrderStatus.SHIPPED) {
+        updateData.fulfillmentStatus =
+          order.fulfillmentMethod === FulfillmentMethod.LOCAL_DELIVERY
+            ? FulfillmentStatus.OUT_FOR_DELIVERY
+            : FulfillmentStatus.SHIPPED;
+      } else if (targetStatus === CafeOrderStatus.DELIVERED) updateData.fulfillmentStatus = FulfillmentStatus.DELIVERED;
+      else if (targetStatus === CafeOrderStatus.COMPLETED) {
+        updateData.fulfillmentStatus =
+          order.fulfillmentMethod === FulfillmentMethod.CAFE_PICKUP
+            ? FulfillmentStatus.PICKED_UP
+            : FulfillmentStatus.DELIVERED;
+      } else if (targetStatus === CafeOrderStatus.CANCELLED) {
+        updateData.fulfillmentStatus = FulfillmentStatus.CANCELLED;
+      }
 
       if (input.trackingNumber) updateData.trackingNumber = sanitizePlain(input.trackingNumber);
       if (input.shippingCarrier) updateData.carrierName = sanitizePlainText(input.shippingCarrier);
@@ -2015,6 +2330,8 @@ export class StoreService {
           cafe: { select: { id: true, name: true, slug: true, city: true, phone: true } },
           items: true,
           payments: { orderBy: { createdAt: 'desc' }, take: 1 },
+          returnRequests: { select: { id: true, returnNumber: true, status: true } },
+          refunds: { select: { id: true, refundNumber: true, status: true, amount: true, currency: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -2029,16 +2346,28 @@ export class StoreService {
         orderNumber: o.orderNumber,
         cafe: o.cafe,
         status: o.status,
+        fulfillmentStatus: o.fulfillmentStatus,
         fulfillmentMethod: o.fulfillmentMethod,
         paymentStatus: o.paymentStatus,
         paymentMethod: o.paymentMethod,
         subtotal: Number(o.subtotal),
         shippingFee: Number(o.shippingFee),
+        deliveryFee: Number(o.deliveryFee),
         discountAmount: Number(o.discountAmount),
         totalAmount: Number(o.totalAmount),
+        totalRefundedAmount: Number(o.totalRefundedAmount),
         currency: o.currency,
         trackingNumber: o.trackingNumber,
         shippingCarrier: o.carrierName,
+        pickupSlotStart: o.pickupSlotStart,
+        pickupSlotEnd: o.pickupSlotEnd,
+        pickupTimezone: o.pickupTimezone,
+        pickupCodeHint: o.pickupCodeHint,
+        pickupVerifiedAt: o.pickupVerifiedAt,
+        deliveryZoneName: o.deliveryZoneName,
+        estimatedDeliveryAt: o.estimatedDeliveryAt,
+        returnRequests: o.returnRequests,
+        refunds: o.refunds.map((rf) => ({ ...rf, amount: Number(rf.amount) })),
         itemsCount: o.items.reduce((sum, item) => sum + item.quantity, 0),
         items: o.items.map((it) => ({
           id: it.id,
@@ -2046,6 +2375,7 @@ export class StoreService {
           productName: it.productName,
           variantName: it.variantName,
           quantity: it.quantity,
+          returnedQuantity: it.returnedQuantity,
           unitPrice: Number(it.unitPrice),
           totalPrice: Number(it.lineTotal),
         })),
@@ -2070,7 +2400,15 @@ export class StoreService {
             city: true,
             address: true,
             phone: true,
-            storeSettings: { select: { pickupInstructions: true } },
+            storeSettings: {
+              select: {
+                pickupInstructions: true,
+                returnsEnabled: true,
+                returnWindowDays: true,
+                returnPolicyText: true,
+                deliveryInstructions: true,
+              },
+            },
           },
         },
         items: {
@@ -2080,6 +2418,40 @@ export class StoreService {
         },
         payments: { orderBy: { createdAt: 'desc' } },
         statusHistory: { orderBy: { createdAt: 'asc' } },
+        trackingEvents: {
+          where: { isPublic: true },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            eventType: true,
+            description: true,
+            location: true,
+            actorName: true,
+            isPublic: true,
+            createdAt: true,
+          },
+        },
+        returnRequests: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            items: {
+              include: {
+                orderItem: { select: { id: true, productName: true, variantName: true } },
+              },
+            },
+            statusHistory: {
+              where: { internalOnly: false },
+              orderBy: { createdAt: 'asc' },
+            },
+            refunds: {
+              include: { history: { orderBy: { createdAt: 'asc' } } },
+            },
+          },
+        },
+        refunds: {
+          orderBy: { createdAt: 'desc' },
+          include: { history: { orderBy: { createdAt: 'asc' } } },
+        },
       },
     });
 
@@ -2089,6 +2461,64 @@ export class StoreService {
     if (order.userId !== userId && user?.role !== Role.ADMIN) {
       throw new AppError('Not authorized to view this order', 403);
     }
+
+    const pickupCode =
+      order.userId === userId
+        ? fulfillmentService.getCustomerSafePickupCode(order, userId)
+        : null;
+
+    // Calculate return eligibility and remaining returnable qty per item
+    const storePolicy = order.cafe?.storeSettings;
+    const returnsEnabled = storePolicy?.returnsEnabled ?? true;
+    const returnWindowDays = storePolicy?.returnWindowDays ?? 7;
+    const referenceDate = order.completedAt || order.pickupVerifiedAt || order.updatedAt;
+    const deadlineDate = new Date(referenceDate.getTime() + returnWindowDays * 24 * 60 * 60 * 1000);
+    const isCompletedStatus =
+      order.status === CafeOrderStatus.DELIVERED ||
+      order.status === CafeOrderStatus.COMPLETED ||
+      order.fulfillmentStatus === FulfillmentStatus.DELIVERED ||
+      order.fulfillmentStatus === FulfillmentStatus.PICKED_UP;
+    const withinWindow = Date.now() <= deadlineDate.getTime();
+
+    const activeClaimedByItem = new Map<string, number>();
+    for (const rr of order.returnRequests) {
+      if (rr.status !== 'CANCELLED' && rr.status !== 'REJECTED') {
+        for (const ri of rr.items) {
+          activeClaimedByItem.set(ri.orderItemId, (activeClaimedByItem.get(ri.orderItemId) || 0) + ri.quantity);
+        }
+      }
+    }
+
+    const itemsWithReturnable = order.items.map((it) => {
+      const claimed = Math.max(activeClaimedByItem.get(it.id) || 0, it.returnedQuantity);
+      const remainingReturnable = Math.max(0, it.quantity - claimed);
+      return {
+        id: it.id,
+        productId: it.productId,
+        productName: it.productName,
+        productSlug: it.product?.slug,
+        coverImage: it.product?.images[0]?.url || (it.product?.images[0] as any)?.imageUrl || null,
+        variantName: it.variantName,
+        sku: it.productSku,
+        quantity: it.quantity,
+        returnedQuantity: it.returnedQuantity,
+        refundedQuantity: it.refundedQuantity,
+        remainingReturnableQuantity: remainingReturnable,
+        unitPrice: Number(it.unitPrice),
+        totalPrice: Number(it.lineTotal),
+      };
+    });
+
+    const hasReturnableItems = itemsWithReturnable.some((it) => it.remainingReturnableQuantity > 0);
+    let returnEligibilityReason: string | null = null;
+    if (!returnsEnabled) returnEligibilityReason = 'Returns are disabled by this cafe';
+    else if (!isCompletedStatus) returnEligibilityReason = 'Returns are available after order pickup or delivery';
+    else if (!withinWindow) returnEligibilityReason = `The ${returnWindowDays}-day return window has expired`;
+    else if (!hasReturnableItems) returnEligibilityReason = 'All items in this order have already been returned or have active return requests';
+
+    const canCancel =
+      (order.status === CafeOrderStatus.PENDING_PAYMENT || order.status === CafeOrderStatus.PAYMENT_CONFIRMED) &&
+      order.fulfillmentStatus === FulfillmentStatus.UNFULFILLED;
 
     return {
       id: order.id,
@@ -2102,13 +2532,16 @@ export class StoreService {
         phone: order.cafe.phone,
       } : undefined,
       status: order.status,
+      fulfillmentStatus: order.fulfillmentStatus,
       fulfillmentMethod: order.fulfillmentMethod,
       paymentStatus: order.paymentStatus,
       paymentMethod: order.paymentMethod,
       subtotal: Number(order.subtotal),
       shippingFee: Number(order.shippingFee),
+      deliveryFee: Number(order.deliveryFee),
       discountAmount: Number(order.discountAmount),
       totalAmount: Number(order.totalAmount),
+      totalRefundedAmount: Number(order.totalRefundedAmount),
       currency: order.currency,
       shippingRecipient: order.customerName,
       shippingPhone: order.customerPhone,
@@ -2117,27 +2550,29 @@ export class StoreService {
       shippingCity: order.shippingCity,
       shippingPostalCode: order.shippingPostalCode,
       pickupInstructions: order.cafe?.storeSettings?.pickupInstructions || null,
+      pickupSlotStart: order.pickupSlotStart,
+      pickupSlotEnd: order.pickupSlotEnd,
+      pickupTimezone: order.pickupTimezone,
+      pickupInstructionsNote: order.pickupInstructionsNote,
+      pickupCodeHint: order.pickupCodeHint,
+      pickupCode,
+      pickupVerifiedAt: order.pickupVerifiedAt,
+      deliveryZoneName: order.deliveryZoneName,
+      deliveryAddressSnapshot: order.deliveryAddressSnapshot,
+      deliveryInstructions: order.deliveryInstructions || order.cafe?.storeSettings?.deliveryInstructions || null,
+      estimatedDeliveryAt: order.estimatedDeliveryAt,
+      deliveryProvider: order.deliveryProvider,
       customerNotes: order.customerNote,
       trackingNumber: order.trackingNumber,
       shippingCarrier: order.carrierName,
+      canCancel,
       createdAt: order.createdAt,
       confirmedAt: order.paidAt || order.processedAt,
       shippedAt: order.shippedAt,
       completedAt: order.completedAt,
       cancelledAt: order.cancelledAt,
       cancelReason: order.cancelReason,
-      items: order.items.map((it) => ({
-        id: it.id,
-        productId: it.productId,
-        productName: it.productName,
-        productSlug: it.product?.slug,
-        coverImage: it.product?.images[0]?.url || (it.product?.images[0] as any)?.imageUrl || null,
-        variantName: it.variantName,
-        sku: it.productSku,
-        quantity: it.quantity,
-        unitPrice: Number(it.unitPrice),
-        totalPrice: Number(it.lineTotal),
-      })),
+      items: itemsWithReturnable,
       payments: order.payments.map((p) => ({
         id: p.id,
         amount: Number(p.amount),
@@ -2157,6 +2592,69 @@ export class StoreService {
         notes: sh.notes,
         createdAt: sh.createdAt,
       })),
+      trackingEvents: order.trackingEvents,
+      returnRequests: order.returnRequests.map((rr) => ({
+        id: rr.id,
+        returnNumber: rr.returnNumber,
+        status: rr.status,
+        reason: rr.reason,
+        description: rr.description,
+        photoUrls: rr.photoUrls,
+        returnInstructions: rr.returnInstructions,
+        customerTrackingInfo: rr.customerTrackingInfo,
+        createdAt: rr.createdAt,
+        updatedAt: rr.updatedAt,
+        completedAt: rr.completedAt,
+        cancelledAt: rr.cancelledAt,
+        items: rr.items.map((ri) => ({
+          id: ri.id,
+          orderItemId: ri.orderItemId,
+          productName: ri.orderItem.productName,
+          variantName: ri.orderItem.variantName,
+          quantity: ri.quantity,
+          unitPriceSnapshot: Number(ri.unitPriceSnapshot),
+          inspectionOutcome: ri.inspectionOutcome,
+          inspectedQuantity: ri.inspectedQuantity,
+          conditionNotes: ri.conditionNotes,
+        })),
+        statusHistory: rr.statusHistory,
+        refunds: rr.refunds.map((rf) => ({
+          id: rf.id,
+          refundNumber: rf.refundNumber,
+          refundType: rf.refundType,
+          status: rf.status,
+          amount: Number(rf.amount),
+          deliveryFeeRefunded: Number(rf.deliveryFeeRefunded),
+          currency: rf.currency,
+          reason: rf.reason,
+          externalRefundRef: rf.externalRefundRef,
+          createdAt: rf.createdAt,
+          confirmedAt: rf.confirmedAt,
+          history: rf.history,
+        })),
+      })),
+      refunds: order.refunds.map((rf) => ({
+        id: rf.id,
+        refundNumber: rf.refundNumber,
+        refundType: rf.refundType,
+        status: rf.status,
+        amount: Number(rf.amount),
+        deliveryFeeRefunded: Number(rf.deliveryFeeRefunded),
+        currency: rf.currency,
+        reason: rf.reason,
+        externalRefundRef: rf.externalRefundRef,
+        createdAt: rf.createdAt,
+        confirmedAt: rf.confirmedAt,
+        history: rf.history,
+      })),
+      returnEligibility: {
+        eligible: returnsEnabled && isCompletedStatus && withinWindow && hasReturnableItems,
+        returnsEnabled,
+        returnWindowDays,
+        deadline: isCompletedStatus ? deadlineDate.toISOString() : null,
+        returnPolicyText: storePolicy?.returnPolicyText || null,
+        reason: returnEligibilityReason,
+      },
     };
   }
 
@@ -2215,9 +2713,12 @@ export class StoreService {
     if (!order) throw new AppError('Order not found', 404);
     if (order.userId !== userId) throw new AppError('Not authorized', 403);
 
-    // Customer can only cancel if not yet preparing or shipped
-    if (order.status !== CafeOrderStatus.PENDING_PAYMENT && order.status !== CafeOrderStatus.PAYMENT_CONFIRMED) {
-      throw new AppError('Cannot cancel an order that is already being prepared or has shipped', 400);
+    // Customer can only cancel if not yet preparing or fulfilled
+    if (
+      (order.status !== CafeOrderStatus.PENDING_PAYMENT && order.status !== CafeOrderStatus.PAYMENT_CONFIRMED) ||
+      order.fulfillmentStatus !== FulfillmentStatus.UNFULFILLED
+    ) {
+      throw new AppError('Cannot cancel an order that is already being prepared, ready, or dispatched', 400);
     }
 
     const cancelReason = reason ? sanitizePlainText(reason) : 'Cancelled by customer';
@@ -2343,6 +2844,8 @@ export class StoreService {
           user: { select: { id: true, name: true, email: true } },
           items: true,
           payments: { orderBy: { createdAt: 'desc' }, take: 1 },
+          returnRequests: { select: { id: true, returnNumber: true, status: true } },
+          refunds: { select: { id: true, refundNumber: true, status: true, amount: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -2365,12 +2868,15 @@ export class StoreService {
           email: o.customerEmail,
         },
         status: o.status,
+        fulfillmentStatus: o.fulfillmentStatus,
         fulfillmentMethod: o.fulfillmentMethod,
         paymentStatus: o.paymentStatus,
         paymentMethod: o.paymentMethod,
         subtotal: Number(o.subtotal),
         shippingFee: Number(o.shippingFee),
+        deliveryFee: Number(o.deliveryFee),
         totalAmount: Number(o.totalAmount),
+        totalRefundedAmount: Number(o.totalRefundedAmount),
         currency: o.currency,
         shippingRecipient: o.customerName,
         shippingPhone: o.customerPhone,
@@ -2378,9 +2884,18 @@ export class StoreService {
         shippingAddressLine2: null,
         shippingCity: o.shippingCity,
         shippingPostalCode: o.shippingPostalCode,
+        pickupSlotStart: o.pickupSlotStart,
+        pickupSlotEnd: o.pickupSlotEnd,
+        pickupTimezone: o.pickupTimezone,
+        pickupCodeHint: o.pickupCodeHint,
+        pickupVerifiedAt: o.pickupVerifiedAt,
+        deliveryZoneName: o.deliveryZoneName,
+        estimatedDeliveryAt: o.estimatedDeliveryAt,
         customerNotes: o.customerNote,
         trackingNumber: o.trackingNumber,
         shippingCarrier: o.carrierName,
+        returnRequests: o.returnRequests,
+        refunds: o.refunds.map((rf) => ({ ...rf, amount: Number(rf.amount) })),
         itemsCount: o.items.reduce((sum, item) => sum + item.quantity, 0),
         items: o.items.map((it) => ({
           id: it.id,
@@ -2389,6 +2904,7 @@ export class StoreService {
           variantName: it.variantName,
           sku: it.productSku,
           quantity: it.quantity,
+          returnedQuantity: it.returnedQuantity,
           unitPrice: Number(it.unitPrice),
           totalPrice: Number(it.lineTotal),
         })),
@@ -2476,6 +2992,7 @@ export class StoreService {
     const outOfStockCount = products.filter((p) => p.stockQuantity === 0).length;
 
     const avgOrderValue = completedOrdersCount > 0 ? totalGrossSales.toNumber() / completedOrdersCount : 0;
+    const fulfillmentAndReturns = await fulfillmentService.getFulfillmentAndReturnsAnalytics(cafeId);
 
     return {
       currency: 'PHP',
@@ -2492,6 +3009,7 @@ export class StoreService {
         pickup: pickupCount,
         shipping: shippingCount,
       },
+      fulfillmentAndReturns,
       recentInventoryTransactions: inventorySummary.map((t) => ({
         id: t.id,
         productName: t.product.name,

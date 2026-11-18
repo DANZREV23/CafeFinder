@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Store,
   Truck,
+  Navigation,
   CreditCard,
   Gift,
   Banknote,
@@ -13,14 +14,41 @@ import {
   AlertCircle,
   CheckCircle2,
   MapPin,
+  Calendar,
+  Clock,
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { storeService } from '@/services/storeService';
-import { CafeStoreSettings, FulfillmentMethod, OrderPaymentMethod } from '@/types/store';
+import {
+  CafeStoreSettings,
+  DeliveryValidationResult,
+  FulfillmentMethod,
+  OrderPaymentMethod,
+  PickupSlot,
+  PickupSlotsResponse,
+} from '@/types/store';
 import toast from 'react-hot-toast';
+
+function formatLocalDateInput(date: Date, timeZone = 'Asia/Manila'): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // Fallback below
+  }
+  return date.toISOString().slice(0, 10);
+}
 
 export default function CheckoutPage() {
   const [searchParams] = useSearchParams();
@@ -46,13 +74,28 @@ export default function CheckoutPage() {
   const [giftCardCode, setGiftCardCode] = useState('');
   const [customerNotes, setCustomerNotes] = useState('');
 
-  // Shipping address fields
+  // Stage 46: Pickup scheduling state
+  const [pickupDate, setPickupDate] = useState(() => formatLocalDateInput(new Date()));
+  const [slotsData, setSlotsData] = useState<PickupSlotsResponse | null>(null);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [selectedSlot, setSelectedSlot] = useState<PickupSlot | null>(null);
+  const [pickupInstructionsNote, setPickupInstructionsNote] = useState('');
+
+  // Shipping & Local Delivery address fields
   const [recipientName, setRecipientName] = useState(user?.name || '');
   const [phone, setPhone] = useState('');
   const [addressLine1, setAddressLine1] = useState('');
   const [addressLine2, setAddressLine2] = useState('');
   const [city, setCity] = useState('Davao City');
+  const [barangay, setBarangay] = useState('');
   const [postalCode, setPostalCode] = useState('8000');
+  const [latitudeInput, setLatitudeInput] = useState('');
+  const [longitudeInput, setLongitudeInput] = useState('');
+  const [showCoordinates, setShowCoordinates] = useState(false);
+
+  // Stage 46: Local delivery validation state
+  const [deliveryValidation, setDeliveryValidation] = useState<DeliveryValidationResult | null>(null);
+  const [validatingDelivery, setValidatingDelivery] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [idempotencyKey] = useState(() => `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
@@ -74,13 +117,21 @@ export default function CheckoutPage() {
       .then((res) => {
         if (res.success && res.data) {
           setSettings(res.data);
-          // Default fulfillment method based on store capabilities
+          const tz = res.data.pickupTimezone || 'Asia/Manila';
+          setPickupDate(formatLocalDateInput(new Date(), tz));
+
           const canPickup = res.data.pickupEnabled && activeGroup.pickupAvailable;
+          const canLocalDelivery = Boolean(
+            res.data.allowLocalDelivery ?? res.data.localDeliveryEnabled ?? activeGroup.localDeliveryAvailable
+          );
           const canShip = res.data.shippingEnabled;
-          if (!canPickup && canShip) {
-            setFulfillmentMethod('SHIPPING');
-          } else {
+
+          if (canPickup) {
             setFulfillmentMethod('CAFE_PICKUP');
+          } else if (canLocalDelivery) {
+            setFulfillmentMethod('LOCAL_DELIVERY');
+          } else if (canShip) {
+            setFulfillmentMethod('SHIPPING');
           }
         }
       })
@@ -88,12 +139,85 @@ export default function CheckoutPage() {
       .finally(() => setLoadingSettings(false));
   }, [activeGroup?.cafeId]);
 
-  // If switching to SHIPPING, Cash on Pickup cannot stay selected
+  // If switching away from CAFE_PICKUP, Cash on Pickup cannot stay selected
   useEffect(() => {
     if (fulfillmentMethod !== 'CAFE_PICKUP' && paymentMethod === 'MANUAL_OVER_THE_COUNTER') {
       setPaymentMethod('GCASH_QR_MANUAL');
     }
   }, [fulfillmentMethod, paymentMethod]);
+
+  // Load pickup slots whenever CAFE_PICKUP + pickupSchedulingEnabled + date changes
+  useEffect(() => {
+    if (!activeGroup || fulfillmentMethod !== 'CAFE_PICKUP' || !settings?.pickupSchedulingEnabled || !pickupDate) {
+      return;
+    }
+    let cancelled = false;
+    setLoadingSlots(true);
+    setSelectedSlot(null);
+    storeService
+      .getPickupSlots(activeGroup.cafeId, pickupDate)
+      .then((res) => {
+        if (!cancelled && res.success && res.data) {
+          setSlotsData(res.data);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSlotsData(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSlots(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeGroup?.cafeId, fulfillmentMethod, settings?.pickupSchedulingEnabled, pickupDate]);
+
+  // Validate local delivery address whenever relevant fields change
+  const runDeliveryValidation = async () => {
+    if (!activeGroup) return;
+    setValidatingDelivery(true);
+    try {
+      const lat = latitudeInput.trim() ? Number(latitudeInput.trim()) : undefined;
+      const lng = longitudeInput.trim() ? Number(longitudeInput.trim()) : undefined;
+      const res = await storeService.validateDeliveryAddress(activeGroup.cafeId, {
+        city: city.trim() || undefined,
+        barangay: barangay.trim() || undefined,
+        postalCode: postalCode.trim() || undefined,
+        latitude: lat !== undefined && Number.isFinite(lat) ? lat : undefined,
+        longitude: lng !== undefined && Number.isFinite(lng) ? lng : undefined,
+        subtotal: activeGroup.subtotal,
+      });
+      if (res.success && res.data) {
+        setDeliveryValidation(res.data);
+      }
+    } catch (err: any) {
+      setDeliveryValidation({
+        supported: false,
+        reason: err?.message || 'Unable to validate delivery address for this cafe.',
+      });
+    } finally {
+      setValidatingDelivery(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!activeGroup || fulfillmentMethod !== 'LOCAL_DELIVERY') {
+      return;
+    }
+    const timer = setTimeout(() => {
+      runDeliveryValidation();
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [
+    activeGroup?.cafeId,
+    activeGroup?.subtotal,
+    fulfillmentMethod,
+    city,
+    barangay,
+    postalCode,
+    latitudeInput,
+    longitudeInput,
+  ]);
 
   if (cartLoading && !cart) {
     return (
@@ -129,10 +253,19 @@ export default function CheckoutPage() {
   }
 
   const pickupAllowed = (settings?.pickupEnabled ?? true) && activeGroup.pickupAvailable;
-  const shippingAllowed = settings?.shippingEnabled ?? true;
+  const localDeliveryAllowed = Boolean(
+    settings?.allowLocalDelivery ?? settings?.localDeliveryEnabled ?? activeGroup.localDeliveryAvailable ?? false
+  );
+  const shippingAllowed = settings?.shippingEnabled ?? activeGroup.shippingAvailable ?? true;
 
-  const computedShippingFee = (() => {
+  const computedFulfillmentFee = (() => {
     if (fulfillmentMethod === 'CAFE_PICKUP') return 0;
+    if (fulfillmentMethod === 'LOCAL_DELIVERY') {
+      if (deliveryValidation?.supported && typeof deliveryValidation.deliveryFee === 'number') {
+        return deliveryValidation.deliveryFee;
+      }
+      return 0;
+    }
     const threshold = settings?.freeShippingThreshold ?? activeGroup.freeShippingThreshold;
     if (threshold !== null && threshold !== undefined && activeGroup.subtotal >= threshold) {
       return 0;
@@ -140,9 +273,25 @@ export default function CheckoutPage() {
     return settings?.defaultShippingFee ?? activeGroup.defaultShippingFee ?? 100;
   })();
 
-  const computedTotal = activeGroup.subtotal + computedShippingFee;
-  const minOrderAmount = settings?.minOrderAmount ?? null;
+  const computedTotal = activeGroup.subtotal + computedFulfillmentFee;
+  const minOrderAmount =
+    fulfillmentMethod === 'LOCAL_DELIVERY' && deliveryValidation?.minOrderAmount !== undefined
+      ? deliveryValidation.minOrderAmount ?? settings?.minOrderAmount ?? null
+      : settings?.minOrderAmount ?? null;
   const belowMinOrder = minOrderAmount !== null && activeGroup.subtotal < minOrderAmount;
+
+  const pickupSlotRequired = fulfillmentMethod === 'CAFE_PICKUP' && Boolean(settings?.pickupSchedulingEnabled);
+  const missingRequiredPickupSlot = pickupSlotRequired && !selectedSlot;
+  const localDeliveryUnsupported =
+    fulfillmentMethod === 'LOCAL_DELIVERY' && (!deliveryValidation || !deliveryValidation.supported);
+
+  const tz = settings?.pickupTimezone || 'Asia/Manila';
+  const minPickupDate = formatLocalDateInput(new Date(), tz);
+  const maxAdvanceDays = settings?.pickupAdvanceDays ?? 7;
+  const maxPickupDate = formatLocalDateInput(
+    new Date(Date.now() + maxAdvanceDays * 24 * 60 * 60 * 1000),
+    tz
+  );
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,11 +300,26 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (fulfillmentMethod === 'CAFE_PICKUP' && !pickupAllowed) {
+      toast.error('Store pickup is not available for this order.');
+      return;
+    }
+
+    if (missingRequiredPickupSlot) {
+      toast.error('Please select a pickup date and time window.');
+      return;
+    }
+
     if (fulfillmentMethod !== 'CAFE_PICKUP') {
       if (!recipientName.trim() || !phone.trim() || !addressLine1.trim() || !city.trim()) {
-        toast.error('Please fill in all required shipping address fields');
+        toast.error('Please fill in all required address fields');
         return;
       }
+    }
+
+    if (fulfillmentMethod === 'LOCAL_DELIVERY' && localDeliveryUnsupported) {
+      toast.error(deliveryValidation?.reason || 'Please validate a supported local delivery address first.');
+      return;
     }
 
     if (paymentMethod === 'GIFT_CARD' && !giftCardCode.trim()) {
@@ -163,11 +327,22 @@ export default function CheckoutPage() {
       return;
     }
 
+    const lat = latitudeInput.trim() ? Number(latitudeInput.trim()) : undefined;
+    const lng = longitudeInput.trim() ? Number(longitudeInput.trim()) : undefined;
+
     setSubmitting(true);
     try {
       const res = await storeService.checkout({
         cafeId: activeGroup.cafeId,
         fulfillmentMethod,
+        pickupSlotStart:
+          fulfillmentMethod === 'CAFE_PICKUP' && selectedSlot ? selectedSlot.slotStart : undefined,
+        pickupSlotEnd:
+          fulfillmentMethod === 'CAFE_PICKUP' && selectedSlot ? selectedSlot.slotEnd : undefined,
+        pickupInstructionsNote:
+          fulfillmentMethod === 'CAFE_PICKUP' && pickupInstructionsNote.trim()
+            ? pickupInstructionsNote.trim()
+            : undefined,
         shippingAddress:
           fulfillmentMethod !== 'CAFE_PICKUP'
             ? {
@@ -176,7 +351,10 @@ export default function CheckoutPage() {
                 addressLine1: addressLine1.trim(),
                 addressLine2: addressLine2.trim() || undefined,
                 city: city.trim(),
+                barangay: barangay.trim() || undefined,
                 postalCode: postalCode.trim() || undefined,
+                latitude: lat !== undefined && Number.isFinite(lat) ? lat : undefined,
+                longitude: lng !== undefined && Number.isFinite(lng) ? lng : undefined,
               }
             : undefined,
         paymentMethod,
@@ -215,7 +393,7 @@ export default function CheckoutPage() {
               Checkout — {activeGroup.cafeName}
             </h1>
             <p className="text-sm text-brand-muted">
-              Complete your order directly with {activeGroup.cafeName}. Stock and prices are validated on the server.
+              Complete your order directly with {activeGroup.cafeName}. Stock, pickup windows, and delivery fees are validated on the server.
             </p>
           </div>
 
@@ -238,7 +416,7 @@ export default function CheckoutPage() {
                   Fulfillment Option
                 </h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <button
                     type="button"
                     disabled={!pickupAllowed}
@@ -249,16 +427,49 @@ export default function CheckoutPage() {
                         : 'border-brand-border bg-white hover:border-brand-coffee/50'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="font-bold text-sm text-brand-charcoal flex items-center gap-2">
-                        <Store className="w-4 h-4 text-brand-coffee" /> Store Pickup
+                    <div className="flex items-center justify-between mb-1 gap-2">
+                      <span className="font-bold text-sm text-brand-charcoal flex items-center gap-1.5">
+                        <Store className="w-4 h-4 text-brand-coffee shrink-0" /> Store Pickup
                       </span>
-                      <span className="text-xs font-extrabold text-emerald-700">Free</span>
+                      <span className="text-xs font-extrabold text-emerald-700 shrink-0">Free</span>
                     </div>
                     <p className="text-xs text-brand-muted">
                       {pickupAllowed
-                        ? settings?.pickupInstructions || 'Collect at the cafe counter once ready.'
-                        : 'Unavailable for one or more items.'}
+                        ? settings?.pickupSchedulingEnabled
+                          ? `Scheduled pickup (${settings.pickupPrepMinutes ?? 30}m prep)`
+                          : settings?.pickupInstructions || 'Collect at the cafe counter once ready.'
+                        : 'Unavailable for this order.'}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!localDeliveryAllowed}
+                    onClick={() => setFulfillmentMethod('LOCAL_DELIVERY')}
+                    className={`p-4 rounded-2xl border text-left transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                      fulfillmentMethod === 'LOCAL_DELIVERY'
+                        ? 'border-brand-coffee bg-amber-50/70 ring-1 ring-brand-coffee'
+                        : 'border-brand-border bg-white hover:border-brand-coffee/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1 gap-2">
+                      <span className="font-bold text-sm text-brand-charcoal flex items-center gap-1.5">
+                        <Navigation className="w-4 h-4 text-brand-coffee shrink-0" /> Local Delivery
+                      </span>
+                      <span className="text-xs font-bold text-brand-charcoal shrink-0 tabular-nums">
+                        {deliveryValidation?.supported && typeof deliveryValidation.deliveryFee === 'number'
+                          ? deliveryValidation.deliveryFee === 0
+                            ? 'Free'
+                            : `₱${deliveryValidation.deliveryFee.toFixed(0)}`
+                          : 'Zone Rate'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-brand-muted">
+                      {localDeliveryAllowed
+                        ? settings?.deliveryEstimatedMinutes
+                          ? `Cafe dispatch (~${settings.deliveryEstimatedMinutes} mins)`
+                          : 'Same-day local delivery to supported zones.'
+                        : 'Local delivery disabled by cafe.'}
                     </p>
                   </button>
 
@@ -267,16 +478,16 @@ export default function CheckoutPage() {
                     disabled={!shippingAllowed}
                     onClick={() => setFulfillmentMethod('SHIPPING')}
                     className={`p-4 rounded-2xl border text-left transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                      fulfillmentMethod !== 'CAFE_PICKUP'
+                      fulfillmentMethod === 'SHIPPING'
                         ? 'border-brand-coffee bg-amber-50/70 ring-1 ring-brand-coffee'
                         : 'border-brand-border bg-white hover:border-brand-coffee/50'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="font-bold text-sm text-brand-charcoal flex items-center gap-2">
-                        <Truck className="w-4 h-4 text-brand-coffee" /> Local Shipping
+                    <div className="flex items-center justify-between mb-1 gap-2">
+                      <span className="font-bold text-sm text-brand-charcoal flex items-center gap-1.5">
+                        <Truck className="w-4 h-4 text-brand-coffee shrink-0" /> Shipping
                       </span>
-                      <span className="text-xs font-extrabold text-brand-charcoal">
+                      <span className="text-xs font-extrabold text-brand-charcoal shrink-0 tabular-nums">
                         ₱{(settings?.defaultShippingFee ?? activeGroup.defaultShippingFee ?? 100).toFixed(0)}
                       </span>
                     </div>
@@ -284,18 +495,130 @@ export default function CheckoutPage() {
                       {shippingAllowed
                         ? settings?.freeShippingThreshold
                           ? `Free shipping on orders ₱${settings.freeShippingThreshold.toFixed(0)}+`
-                          : 'Delivered to your doorstep.'
-                        : 'Shipping disabled by this cafe.'}
+                          : 'Delivered via courier.'
+                        : 'Shipping disabled by cafe.'}
                     </p>
                   </button>
                 </div>
 
-                {/* Shipping Address Form */}
+                {/* Pickup Scheduling Section */}
+                {fulfillmentMethod === 'CAFE_PICKUP' && pickupAllowed && (
+                  <div className="pt-4 border-t border-brand-border space-y-4">
+                    {settings?.pickupSchedulingEnabled ? (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-charcoal flex items-center gap-1.5">
+                              <Calendar className="w-4 h-4 text-brand-coffee" /> Schedule Pickup Time Window *
+                            </h3>
+                            <p className="text-xs text-brand-muted mt-0.5">
+                              Timezone: {tz} • Minimum prep time: {settings.pickupPrepMinutes ?? 30} minutes
+                            </p>
+                          </div>
+                          <div>
+                            <label htmlFor="pickup-date" className="sr-only">
+                              Pickup Date
+                            </label>
+                            <input
+                              id="pickup-date"
+                              type="date"
+                              min={minPickupDate}
+                              max={maxPickupDate}
+                              value={pickupDate}
+                              onChange={(e) => setPickupDate(e.target.value)}
+                              className="px-3.5 py-2 rounded-xl border border-brand-border text-sm font-semibold text-brand-charcoal focus:outline-none focus:ring-2 focus:ring-brand-coffee/30 focus:border-brand-coffee"
+                            />
+                          </div>
+                        </div>
+
+                        {loadingSlots ? (
+                          <div className="flex items-center gap-2 py-4 text-xs text-brand-muted">
+                            <Loader2 className="w-4 h-4 animate-spin text-brand-coffee" />
+                            Checking cafe opening hours & available pickup windows...
+                          </div>
+                        ) : slotsData && (!slotsData.pickupEnabled || slotsData.slots.length === 0) ? (
+                          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                            {slotsData.reason || 'No pickup windows are available on this date. Please choose another date.'}
+                          </div>
+                        ) : slotsData ? (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                            {slotsData.slots.map((slot) => {
+                              const isSelected = selectedSlot?.slotStart === slot.slotStart;
+                              return (
+                                <button
+                                  key={slot.slotStart}
+                                  type="button"
+                                  disabled={!slot.available}
+                                  onClick={() => setSelectedSlot(slot)}
+                                  className={`px-3 py-2.5 rounded-xl border text-left transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                                    isSelected
+                                      ? 'border-brand-coffee bg-brand-coffee text-white'
+                                      : 'border-brand-border bg-white text-brand-charcoal hover:border-brand-coffee/60'
+                                  }`}
+                                >
+                                  <div className="text-xs font-bold flex items-center gap-1.5 tabular-nums">
+                                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{slot.label}</span>
+                                  </div>
+                                  <div
+                                    className={`text-[11px] mt-0.5 tabular-nums ${
+                                      isSelected ? 'text-amber-100' : 'text-brand-muted'
+                                    }`}
+                                  >
+                                    {!slot.available
+                                      ? 'Full / Closed'
+                                      : slot.remainingCapacity !== null
+                                      ? `${slot.remainingCapacity} spot${slot.remainingCapacity === 1 ? '' : 's'} left`
+                                      : 'Available'}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : null}
+
+                        <div>
+                          <label className="block text-xs font-bold text-brand-charcoal mb-1.5">
+                            Pickup Instructions / Arrival Note (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={pickupInstructionsNote}
+                            onChange={(e) => setPickupInstructionsNote(e.target.value)}
+                            placeholder="e.g. Will send courier / blue jacket / call upon arrival"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-brand-border text-sm text-brand-charcoal focus:outline-none focus:ring-2 focus:ring-brand-coffee/30 focus:border-brand-coffee"
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="p-3.5 rounded-xl bg-brand-cream/60 border border-brand-border text-xs text-brand-charcoal">
+                        You will receive a secure pickup verification code once your order is confirmed. Present that code at the counter when picking up your order.
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Shipping / Local Delivery Address Form */}
                 {fulfillmentMethod !== 'CAFE_PICKUP' && (
                   <div className="pt-4 border-t border-brand-border space-y-4">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-brand-charcoal flex items-center gap-1.5">
-                      <MapPin className="w-4 h-4 text-brand-coffee" /> Delivery Address
-                    </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-brand-charcoal flex items-center gap-1.5">
+                        <MapPin className="w-4 h-4 text-brand-coffee" />{' '}
+                        {fulfillmentMethod === 'LOCAL_DELIVERY' ? 'Local Delivery Address' : 'Shipping Address'}
+                      </h3>
+                      {fulfillmentMethod === 'LOCAL_DELIVERY' && (
+                        <button
+                          type="button"
+                          onClick={runDeliveryValidation}
+                          disabled={validatingDelivery}
+                          className="text-xs font-bold text-brand-coffee hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          {validatingDelivery && <Loader2 className="w-3 h-3 animate-spin" />}
+                          Re-check Delivery Zone
+                        </button>
+                      )}
+                    </div>
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-bold text-brand-charcoal mb-1.5">
@@ -334,22 +657,36 @@ export default function CheckoutPage() {
                         required
                         value={addressLine1}
                         onChange={(e) => setAddressLine1(e.target.value)}
-                        placeholder="House no., street, subdivision or barangay"
+                        placeholder="House no., street, subdivision"
                         className="w-full px-3.5 py-2.5 rounded-xl border border-brand-border text-sm text-brand-charcoal focus:outline-none focus:ring-2 focus:ring-brand-coffee/30 focus:border-brand-coffee"
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-bold text-brand-charcoal mb-1.5">
-                        Landmark / Delivery Notes (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={addressLine2}
-                        onChange={(e) => setAddressLine2(e.target.value)}
-                        placeholder="Near gate, floor, landmarks"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-brand-border text-sm text-brand-charcoal focus:outline-none focus:ring-2 focus:ring-brand-coffee/30 focus:border-brand-coffee"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-brand-charcoal mb-1.5">
+                          Barangay / District
+                        </label>
+                        <input
+                          type="text"
+                          value={barangay}
+                          onChange={(e) => setBarangay(e.target.value)}
+                          placeholder="e.g. Poblacion, Matina, Buhangin"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-brand-border text-sm text-brand-charcoal focus:outline-none focus:ring-2 focus:ring-brand-coffee/30 focus:border-brand-coffee"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-brand-charcoal mb-1.5">
+                          Landmark / Gate Notes (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          value={addressLine2}
+                          onChange={(e) => setAddressLine2(e.target.value)}
+                          placeholder="Near gate, floor, landmarks"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-brand-border text-sm text-brand-charcoal focus:outline-none focus:ring-2 focus:ring-brand-coffee/30 focus:border-brand-coffee"
+                        />
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -379,6 +716,97 @@ export default function CheckoutPage() {
                         />
                       </div>
                     </div>
+
+                    {fulfillmentMethod === 'LOCAL_DELIVERY' && (
+                      <div className="space-y-3">
+                        <button
+                          type="button"
+                          onClick={() => setShowCoordinates((s) => !s)}
+                          className="text-xs font-semibold text-brand-muted hover:text-brand-coffee cursor-pointer"
+                        >
+                          {showCoordinates ? 'Hide optional GPS coordinates' : '+ Provide optional GPS coordinates for radius-based zones'}
+                        </button>
+
+                        {showCoordinates && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-xl bg-brand-cream/40 border border-brand-border">
+                            <div>
+                              <label className="block text-xs font-bold text-brand-charcoal mb-1">
+                                Latitude
+                              </label>
+                              <input
+                                type="number"
+                                step="any"
+                                value={latitudeInput}
+                                onChange={(e) => setLatitudeInput(e.target.value)}
+                                placeholder="e.g. 7.0731"
+                                className="w-full px-3 py-2 rounded-lg border border-brand-border text-sm bg-white text-brand-charcoal"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-brand-charcoal mb-1">
+                                Longitude
+                              </label>
+                              <input
+                                type="number"
+                                step="any"
+                                value={longitudeInput}
+                                onChange={(e) => setLongitudeInput(e.target.value)}
+                                placeholder="e.g. 125.6128"
+                                className="w-full px-3 py-2 rounded-lg border border-brand-border text-sm bg-white text-brand-charcoal"
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Authoritative backend validation result */}
+                        {validatingDelivery ? (
+                          <div className="p-3.5 rounded-xl bg-brand-cream/40 border border-brand-border text-xs text-brand-muted flex items-center gap-2">
+                            <Loader2 className="w-4 h-4 animate-spin text-brand-coffee" />
+                            Validating local delivery coverage and fee...
+                          </div>
+                        ) : deliveryValidation ? (
+                          deliveryValidation.supported ? (
+                            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 space-y-1">
+                              <div className="font-bold flex items-center justify-between gap-2">
+                                <span className="flex items-center gap-1.5">
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                                  Supported Zone: {deliveryValidation.zoneName}
+                                </span>
+                                <span className="tabular-nums font-extrabold">
+                                  {deliveryValidation.deliveryFee === 0
+                                    ? 'Free Delivery'
+                                    : `₱${Number(deliveryValidation.deliveryFee ?? 0).toFixed(2)}`}
+                                </span>
+                              </div>
+                              <div className="text-emerald-800 flex flex-wrap gap-3 tabular-nums">
+                                {deliveryValidation.estimatedMinutes && (
+                                  <span>Est. delivery: ~{deliveryValidation.estimatedMinutes} mins</span>
+                                )}
+                                {typeof deliveryValidation.distanceKm === 'number' && (
+                                  <span>Distance: {deliveryValidation.distanceKm.toFixed(1)} km</span>
+                                )}
+                                {deliveryValidation.freeDeliveryThreshold && (
+                                  <span>
+                                    Free delivery at ₱{deliveryValidation.freeDeliveryThreshold.toFixed(0)}+
+                                  </span>
+                                )}
+                              </div>
+                              {deliveryValidation.deliveryInstructions && (
+                                <p className="text-emerald-900 pt-1">{deliveryValidation.deliveryInstructions}</p>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1">
+                              <div className="font-bold flex items-center gap-1.5">
+                                <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" />
+                                Local Delivery Unavailable for This Address
+                              </div>
+                              <p>{deliveryValidation.reason || 'Address does not match an active local delivery zone.'}</p>
+                            </div>
+                          )
+                        ) : null}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -559,7 +987,7 @@ export default function CheckoutPage() {
                           <div className="text-xs text-brand-muted">{item.variantName}</div>
                         )}
                       </div>
-                      <span className="font-bold text-brand-charcoal shrink-0">
+                      <span className="font-bold text-brand-charcoal shrink-0 tabular-nums">
                         ₱{item.totalPrice.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
                       </span>
                     </div>
@@ -569,18 +997,35 @@ export default function CheckoutPage() {
                 <div className="pt-4 border-t border-brand-border space-y-2.5 text-sm">
                   <div className="flex justify-between text-brand-muted">
                     <span>Items Subtotal</span>
-                    <span className="font-semibold text-brand-charcoal">
+                    <span className="font-semibold text-brand-charcoal tabular-nums">
                       ₱{activeGroup.subtotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
                   <div className="flex justify-between text-brand-muted">
-                    <span>{fulfillmentMethod === 'CAFE_PICKUP' ? 'Store Pickup Fee' : 'Shipping Fee'}</span>
-                    <span className="font-semibold text-brand-charcoal">
-                      {computedShippingFee === 0
+                    <span>
+                      {fulfillmentMethod === 'CAFE_PICKUP'
+                        ? 'Store Pickup Fee'
+                        : fulfillmentMethod === 'LOCAL_DELIVERY'
+                        ? 'Local Delivery Fee'
+                        : 'Shipping Fee'}
+                    </span>
+                    <span className="font-semibold text-brand-charcoal tabular-nums">
+                      {fulfillmentMethod === 'LOCAL_DELIVERY' && !deliveryValidation?.supported
+                        ? 'Validate address'
+                        : computedFulfillmentFee === 0
                         ? 'Free'
-                        : `₱${computedShippingFee.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
+                        : `₱${computedFulfillmentFee.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
                     </span>
                   </div>
+
+                  {selectedSlot && fulfillmentMethod === 'CAFE_PICKUP' && (
+                    <div className="flex justify-between text-xs text-brand-muted pt-1">
+                      <span>Pickup Window</span>
+                      <span className="font-semibold text-brand-charcoal tabular-nums">
+                        {pickupDate} • {selectedSlot.label}
+                      </span>
+                    </div>
+                  )}
 
                   {belowMinOrder && (
                     <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold">
@@ -590,7 +1035,7 @@ export default function CheckoutPage() {
 
                   <div className="pt-3 border-t border-brand-border flex justify-between items-baseline">
                     <span className="text-base font-bold text-brand-charcoal">Total Payable</span>
-                    <span className="text-2xl font-extrabold text-brand-coffee-dark">
+                    <span className="text-2xl font-extrabold text-brand-coffee-dark tabular-nums">
                       ₱{computedTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
@@ -598,13 +1043,19 @@ export default function CheckoutPage() {
 
                 <button
                   type="submit"
-                  disabled={submitting || belowMinOrder || (settings !== null && !settings.storeEnabled)}
-                  className="w-full py-4 px-6 rounded-xl bg-brand-coffee hover:bg-brand-coffee-dark disabled:bg-stone-200 disabled:text-stone-500 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                  disabled={
+                    submitting ||
+                    belowMinOrder ||
+                    missingRequiredPickupSlot ||
+                    localDeliveryUnsupported ||
+                    (settings !== null && !settings.storeEnabled)
+                  }
+                  className="w-full py-4 px-6 rounded-xl bg-brand-coffee hover:bg-brand-coffee-dark disabled:bg-stone-200 disabled:text-stone-500 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                 >
                   {submitting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Reserving Stock & Placing Order...</span>
+                      <span>Reserving Stock &amp; Placing Order...</span>
                     </>
                   ) : (
                     <>
@@ -617,7 +1068,7 @@ export default function CheckoutPage() {
                 <div className="flex items-start gap-2.5 text-[11px] text-brand-muted pt-1">
                   <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                   <span>
-                    Inventory is reserved atomically at checkout. Complete your store order to earn loyalty points from participating cafes.
+                    Inventory, pickup capacity, and delivery charges are validated authoritatively on the server at checkout.
                   </span>
                 </div>
               </div>

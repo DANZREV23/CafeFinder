@@ -18,6 +18,10 @@ export class SchedulerService {
             const { storeService } = await import('./storeService.js');
             await storeService.expireStalePendingOrders(48);
           } catch (_) {}
+          try {
+            const { returnsRefundsService } = await import('./returnsRefundsService.js');
+            await returnsRefundsService.runMaintenanceJobs();
+          } catch (_) {}
           return { processedCount: 1, successCount: 1, failureCount: 0 };
         });
       } catch (err) {
