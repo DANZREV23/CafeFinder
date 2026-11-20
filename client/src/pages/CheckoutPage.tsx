@@ -16,12 +16,15 @@ import {
   MapPin,
   Calendar,
   Clock,
+  Tag,
+  X,
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { storeService } from '@/services/storeService';
+import { promotionMarketingService } from '@/services/promotionMarketingService';
 import {
   CafeStoreSettings,
   DeliveryValidationResult,
@@ -30,6 +33,7 @@ import {
   PickupSlot,
   PickupSlotsResponse,
 } from '@/types/store';
+import { CheckoutPromotionQuote } from '@/types/promotions';
 import toast from 'react-hot-toast';
 
 function formatLocalDateInput(date: Date, timeZone = 'Asia/Manila'): string {
@@ -96,6 +100,13 @@ export default function CheckoutPage() {
   // Stage 46: Local delivery validation state
   const [deliveryValidation, setDeliveryValidation] = useState<DeliveryValidationResult | null>(null);
   const [validatingDelivery, setValidatingDelivery] = useState(false);
+
+  // Stage 48: Promotional coupon quote state
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCouponCode, setAppliedCouponCode] = useState('');
+  const [promoQuote, setPromoQuote] = useState<CheckoutPromotionQuote | null>(null);
+  const [validatingPromo, setValidatingPromo] = useState(false);
+  const [promoError, setPromoError] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [idempotencyKey] = useState(() => `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
@@ -273,7 +284,67 @@ export default function CheckoutPage() {
     return settings?.defaultShippingFee ?? activeGroup.defaultShippingFee ?? 100;
   })();
 
-  const computedTotal = activeGroup.subtotal + computedFulfillmentFee;
+  useEffect(() => {
+    if (!activeGroup || !appliedCouponCode) {
+      return;
+    }
+    let cancelled = false;
+    setValidatingPromo(true);
+    setPromoError('');
+    promotionMarketingService
+      .validateCheckoutPromotion({
+        cafeId: activeGroup.cafeId,
+        couponCode: appliedCouponCode,
+        fulfillmentMethod,
+        shippingFeeOverride: computedFulfillmentFee,
+        paymentMethod,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        if (res.success && res.data) {
+          setPromoQuote(res.data);
+          if (!res.data.valid) {
+            setPromoError(res.data.reason || 'Coupon code is not eligible for this order.');
+          } else {
+            setPromoError('');
+          }
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPromoQuote(null);
+          setPromoError(err?.message || 'Unable to validate coupon code.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setValidatingPromo(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeGroup?.cafeId, activeGroup?.subtotal, appliedCouponCode, fulfillmentMethod, computedFulfillmentFee, paymentMethod]);
+
+  const handleApplyCoupon = () => {
+    const clean = couponInput.trim().toUpperCase().replace(/\s+/g, '');
+    if (!clean) {
+      toast.error('Enter a promotional coupon code first');
+      return;
+    }
+    setPromoError('');
+    setAppliedCouponCode(clean);
+  };
+
+  const handleClearCoupon = () => {
+    setCouponInput('');
+    setAppliedCouponCode('');
+    setPromoQuote(null);
+    setPromoError('');
+  };
+
+  const appliedProductDiscount = promoQuote?.valid ? promoQuote.productDiscountAmount : 0;
+  const appliedDeliveryDiscount = promoQuote?.valid ? promoQuote.deliveryDiscountAmount : 0;
+  const appliedTotalDiscount = promoQuote?.valid ? promoQuote.totalDiscountAmount : 0;
+  const computedTotal = Math.max(0, activeGroup.subtotal + computedFulfillmentFee - appliedTotalDiscount);
   const minOrderAmount =
     fulfillmentMethod === 'LOCAL_DELIVERY' && deliveryValidation?.minOrderAmount !== undefined
       ? deliveryValidation.minOrderAmount ?? settings?.minOrderAmount ?? null
@@ -359,6 +430,11 @@ export default function CheckoutPage() {
             : undefined,
         paymentMethod,
         giftCardCode: paymentMethod === 'GIFT_CARD' ? giftCardCode.trim().toUpperCase() : undefined,
+        couponCode: promoQuote?.valid && promoQuote.coupon ? promoQuote.coupon.code : undefined,
+        campaignId:
+          promoQuote?.valid && promoQuote.campaign && !promoQuote.coupon
+            ? promoQuote.campaign.id
+            : undefined,
         customerNotes: customerNotes.trim() || undefined,
         idempotencyKey,
       });
@@ -994,6 +1070,63 @@ export default function CheckoutPage() {
                   ))}
                 </div>
 
+                {/* Promotional Coupon Code */}
+                <div className="pt-4 border-t border-brand-border space-y-2.5">
+                  <label htmlFor="checkout-coupon-input" className="text-xs font-bold uppercase tracking-wider text-brand-charcoal flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5 text-brand-coffee" /> Promotional Coupon Code
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="checkout-coupon-input"
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                      placeholder="e.g. BREW20"
+                      className="flex-1 px-3.5 py-2 rounded-xl border border-brand-border text-sm font-mono uppercase text-brand-charcoal focus:outline-none focus:ring-2 focus:ring-brand-coffee/30"
+                    />
+                    {appliedCouponCode ? (
+                      <button
+                        type="button"
+                        onClick={handleClearCoupon}
+                        className="px-3.5 py-2 rounded-xl border border-brand-border text-xs font-bold text-brand-charcoal hover:bg-brand-cream inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      >
+                        <X className="w-3.5 h-3.5" /> Remove
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={validatingPromo}
+                        onClick={handleApplyCoupon}
+                        className="px-4 py-2 rounded-xl bg-brand-charcoal hover:bg-stone-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      >
+                        {validatingPromo ? 'Checking...' : 'Apply'}
+                      </button>
+                    )}
+                  </div>
+                  {appliedCouponCode && promoQuote?.valid && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+                      <div className="font-bold flex items-center justify-between gap-2">
+                        <span>{promoQuote.campaign?.name || promoQuote.coupon?.code} applied</span>
+                        <span className="tabular-nums">
+                          -₱{promoQuote.totalDiscountAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      {promoQuote.compatibilityNotes.length > 0 && (
+                        <ul className="text-[11px] text-emerald-800 space-y-0.5">
+                          {promoQuote.compatibilityNotes.map((note, idx) => (
+                            <li key={idx}>{note}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                  {promoError && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
+                      {promoError}
+                    </div>
+                  )}
+                </div>
+
                 <div className="pt-4 border-t border-brand-border space-y-2.5 text-sm">
                   <div className="flex justify-between text-brand-muted">
                     <span>Items Subtotal</span>
@@ -1017,6 +1150,24 @@ export default function CheckoutPage() {
                         : `₱${computedFulfillmentFee.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}
                     </span>
                   </div>
+
+                  {appliedProductDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-700 font-semibold">
+                      <span>Promotional Discount</span>
+                      <span className="tabular-nums">
+                        -₱{appliedProductDiscount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  )}
+
+                  {appliedDeliveryDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-700 font-semibold">
+                      <span>Free Delivery Promo</span>
+                      <span className="tabular-nums">
+                        -₱{appliedDeliveryDiscount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  )}
 
                   {selectedSlot && fulfillmentMethod === 'CAFE_PICKUP' && (
                     <div className="flex justify-between text-xs text-brand-muted pt-1">

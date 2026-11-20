@@ -237,6 +237,83 @@ export function renderTemplate<T extends EmailTemplate>(
         text: `Refund ${p.refundNumber} (${p.amount}) for Order ${p.orderNumber} is now ${p.status}. ${p.reason || ''}`,
       };
 
+    case EmailTemplate.SUPPORT_CASE_CREATED:
+      return {
+        subject: `[${p.caseNumber}] Support Case Received: ${p.subject}`,
+        html: `<h2>Support Case Created</h2><p>Hi ${p.recipientName || 'there'},</p><p>Your support request <strong>${p.caseNumber}</strong> (${p.category}, Priority: <strong>${p.priority}</strong>) has been logged.</p><p><strong>Subject:</strong> ${p.subject}</p><p><a href="${p.caseUrl || '#'}">View Support Case</a></p>`,
+        text: `Support Case ${p.caseNumber} (${p.category}, ${p.priority}) received: ${p.subject}. View: ${p.caseUrl || ''}`,
+      };
+
+    case EmailTemplate.SUPPORT_CASE_ASSIGNED:
+      return {
+        subject: `[${p.caseNumber}] Support Case Assigned (${p.priority})`,
+        html: `<h2>Support Case Assigned</h2><p>Hi ${p.recipientName || 'there'},</p><p>Support case <strong>${p.caseNumber}</strong> (${p.category}, Priority: <strong>${p.priority}</strong>) has been assigned for review.</p><p><strong>Subject:</strong> ${p.subject}</p><p><a href="${p.caseUrl || '#'}">Open Case Portal</a></p>`,
+        text: `Support case ${p.caseNumber} (${p.priority}) assigned: ${p.subject}. Open: ${p.caseUrl || ''}`,
+      };
+
+    case EmailTemplate.SUPPORT_CASE_MESSAGE_RECEIVED:
+      return {
+        subject: `[${p.caseNumber}] New Update on Your Support Case`,
+        html: `<h2>New Support Case Message</h2><p>Hi ${p.recipientName || 'there'},</p><p><strong>${p.senderLabel || 'Support Team'}</strong> posted a new reply on case <strong>${p.caseNumber}</strong> (${p.subject}).</p><p>Sign in to view the full conversation securely.</p><p><a href="${p.caseUrl || '#'}">View Conversation</a></p>`,
+        text: `${p.senderLabel || 'Support Team'} posted a reply on support case ${p.caseNumber}. View securely at ${p.caseUrl || ''}`,
+      };
+
+    case EmailTemplate.SUPPORT_CASE_ESCALATED:
+      return {
+        subject: `[${p.caseNumber}] Case Escalated (${p.priority})`,
+        html: `<h2>Support Case Escalated</h2><p>Hi ${p.recipientName || 'there'},</p><p>Support case <strong>${p.caseNumber}</strong> (${p.subject}) has been escalated for specialist review.</p><p><a href="${p.caseUrl || '#'}">Inspect Support Case</a></p>`,
+        text: `Support case ${p.caseNumber} escalated (${p.priority}). Inspect: ${p.caseUrl || ''}`,
+      };
+
+    case EmailTemplate.SUPPORT_CASE_RESOLVED:
+      return {
+        subject: `[${p.caseNumber}] Support Case Resolved: ${p.outcomeLabel}`,
+        html: `<h2>Support Case Resolved</h2><p>Hi ${p.recipientName || 'there'},</p><p>Support case <strong>${p.caseNumber}</strong> (${p.subject}) has been marked <strong>Resolved</strong>.</p><p><strong>Outcome:</strong> ${p.outcomeLabel}</p>${p.resolutionSummary ? `<p><strong>Summary:</strong> ${p.resolutionSummary}</p>` : ''}<p><a href="${p.caseUrl || '#'}">Review Resolution</a></p>`,
+        text: `Support case ${p.caseNumber} resolved (${p.outcomeLabel}). ${p.resolutionSummary || ''} Review: ${p.caseUrl || ''}`,
+      };
+
+    case EmailTemplate.SUPPORT_CASE_REOPENED:
+      return {
+        subject: `[${p.caseNumber}] Support Case Reopened`,
+        html: `<h2>Support Case Reopened</h2><p>Hi ${p.recipientName || 'there'},</p><p>Support case <strong>${p.caseNumber}</strong> (${p.subject}) has been reopened for further review.</p><p><a href="${p.caseUrl || '#'}">Open Case</a></p>`,
+        text: `Support case ${p.caseNumber} reopened: ${p.caseUrl || ''}`,
+      };
+
+    case EmailTemplate.SUPPORT_CASE_SLA_BREACH:
+      return {
+        subject: `[SLA Alert] ${p.caseNumber} (${p.priority}) ${p.breachType}`,
+        html: `<h2>Support SLA Alert</h2><p>Hi ${p.recipientName || 'there'},</p><p>Case <strong>${p.caseNumber}</strong> (${p.priority}) requires immediate attention: <strong>${p.breachType}</strong>.</p><p><a href="${p.caseUrl || '#'}">Open Case Queue</a></p>`,
+        text: `SLA Alert for ${p.caseNumber} (${p.priority}): ${p.breachType}. Open: ${p.caseUrl || ''}`,
+      };
+
+    case EmailTemplate.PROMO_CAMPAIGN_ACTIVATED:
+      return {
+        subject: `Promotional Campaign Active: ${p.campaignName} (${p.cafeName})`,
+        html: `<h2>Campaign Is Now Live</h2><p>Hi ${p.ownerName || 'there'},</p><p>Your promotional campaign <strong>${p.campaignName}</strong> for <strong>${p.cafeName}</strong> is now <strong>ACTIVE</strong> (${p.startAtText} – ${p.endAtText}).</p><p><a href="${p.manageUrl || '#'}">View Campaign Performance</a></p>`,
+        text: `Campaign "${p.campaignName}" for ${p.cafeName} is now ACTIVE (${p.startAtText} – ${p.endAtText}). Manage: ${p.manageUrl || ''}`,
+      };
+
+    case EmailTemplate.PROMO_CAMPAIGN_EXPIRED:
+      return {
+        subject: `Campaign Ended: ${p.campaignName} (${p.cafeName})`,
+        html: `<h2>Promotional Campaign Completed</h2><p>Hi ${p.ownerName || 'there'},</p><p>Your promotional campaign <strong>${p.campaignName}</strong> for <strong>${p.cafeName}</strong> has ended according to schedule with <strong>${p.redeemedCount ?? 0}</strong> verified redemptions.</p><p><a href="${p.manageUrl || '#'}">Review Campaign Analytics</a></p>`,
+        text: `Campaign "${p.campaignName}" for ${p.cafeName} has ended with ${p.redeemedCount ?? 0} redemptions. Analytics: ${p.manageUrl || ''}`,
+      };
+
+    case EmailTemplate.PROMO_COUPON_REDEEMED:
+      return {
+        subject: `Coupon ${p.couponCode} Redeemed on Order ${p.orderNumber}`,
+        html: `<h2>Coupon Redemption Confirmed</h2><p>Hi ${p.ownerName || 'there'},</p><p>Coupon <strong>${p.couponCode}</strong> from campaign <strong>${p.campaignName}</strong> was redeemed on verified order <strong>${p.orderNumber}</strong> (${p.cafeName}) with a discount of <strong>${p.discountAmount}</strong>.</p><p><a href="${p.manageUrl || '#'}">View Promotion Analytics</a></p>`,
+        text: `Coupon ${p.couponCode} (${p.campaignName}) was redeemed on Order ${p.orderNumber} (${p.discountAmount}). View: ${p.manageUrl || ''}`,
+      };
+
+    case EmailTemplate.PROMO_CAMPAIGN_MODERATED:
+      return {
+        subject: `Admin Notice: Campaign "${p.campaignName}" ${p.actionLabel}`,
+        html: `<h2>Campaign Moderation Update</h2><p>Hi ${p.ownerName || 'there'},</p><p>An administrator updated your campaign <strong>${p.campaignName}</strong> (${p.cafeName}): <strong>${p.actionLabel}</strong>.</p>${p.reason ? `<p><strong>Notes:</strong> ${p.reason}</p>` : ''}<p><a href="${p.manageUrl || '#'}">Manage Promotions</a></p>`,
+        text: `Admin updated campaign "${p.campaignName}" (${p.cafeName}): ${p.actionLabel}. ${p.reason || ''} Manage: ${p.manageUrl || ''}`,
+      };
+
     default:
       return {
         subject: 'Notification from CafeFinder',

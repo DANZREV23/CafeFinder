@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { HeroSearch } from '../components/home/HeroSearch';
 import { RecommendedForYou } from '../components/home/RecommendedForYou';
 import { TrendingCafes } from '../components/home/TrendingCafes';
+import { PromotionalBanner } from '../components/promotions/PromotionalBanner';
 import { TimeSensitiveDiscovery } from '../components/home/TimeSensitiveDiscovery';
 import { CuratedLists } from '../components/home/CuratedLists';
 import { VibeExplorer } from '../components/home/VibeExplorer';
@@ -32,6 +33,13 @@ const HomePage: React.FC = () => {
         <RecommendedForYou />
 
         <TrendingCafes />
+
+        <PromotionalBanner
+          featuredOnly
+          limit={3}
+          title="Featured Cafe Promotions"
+          subtitle="Seasonal discounts, bundles, and verified coupon codes from participating cafes."
+        />
         
         <TimeSensitiveDiscovery />
         

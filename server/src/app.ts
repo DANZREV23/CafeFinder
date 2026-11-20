@@ -44,6 +44,8 @@ import favoriteRoutes from './routes/favorite.routes.js';
 import giftCardRoutes from './routes/giftCard.routes.js';
 import storeRoutes from './routes/store.routes.js';
 import webhookRoutes from './routes/webhook.routes.js';
+import supportRoutes from './routes/support.routes.js';
+import promotionRoutes from './routes/promotion.routes.js';
 
 const getCurrentDir = () => {
   if (typeof __dirname !== 'undefined') {
@@ -201,6 +203,8 @@ export async function createApp(httpServer?: http.Server) {
   app.use('/api/gift-cards', giftCardRoutes);
   app.use('/api/store', storeRoutes);
   app.use('/api/webhooks', webhookRoutes);
+  app.use('/api/support', supportRoutes);
+  app.use('/api/promotions', promotionRoutes);
 
   // SEO Routes (Robots and Sitemap)
   app.use('/', seoRoutes);

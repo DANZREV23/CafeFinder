@@ -24,6 +24,7 @@ import { LoyaltyService } from './loyaltyService.js';
 import { hashGiftCardCode } from '../utils/giftCardSecurity.js';
 import { fulfillmentService, normalizeFulfillmentMethodInput } from './fulfillmentService.js';
 import { fulfillmentNotificationService } from './fulfillmentNotificationService.js';
+import { discountEngineService, DiscountCalculationResult, DiscountCartItemInput } from './discountEngineService.js';
 import { EmailTemplate } from './email/types.js';
 import {
   encryptPickupCode,
@@ -1423,6 +1424,8 @@ export class StoreService {
       };
       paymentMethod: OrderPaymentMethod | string;
       giftCardCode?: string;
+      couponCode?: string;
+      campaignId?: string;
       customerNotes?: string;
       idempotencyKey?: string;
     }
@@ -1504,12 +1507,15 @@ export class StoreService {
 
       // 2. Validate and lock stock for each item
       let calculatedSubtotal = new Decimal(0);
+      const discountCartItems: DiscountCartItemInput[] = [];
       const orderItemsToCreate: Array<{
         productId: string;
         variantId: string | null;
         productName: string;
         variantName: string | null;
         productSku: string | null;
+        originalUnitPrice: Decimal;
+        discountAmount: Decimal;
         unitPrice: Decimal;
         quantity: number;
         lineTotal: Decimal;
@@ -1571,12 +1577,23 @@ export class StoreService {
             },
           });
 
+          discountCartItems.push({
+            productId: lockedVariant.productId,
+            variantId: lockedVariant.id,
+            categoryId: lockedVariant.product.categoryId,
+            productName: lockedVariant.product.name,
+            unitPrice: price,
+            quantity: item.quantity,
+          });
+
           orderItemsToCreate.push({
             productId: lockedVariant.productId,
             variantId: lockedVariant.id,
             productName: lockedVariant.product.name,
             variantName: lockedVariant.name,
             productSku: lockedVariant.sku,
+            originalUnitPrice: price,
+            discountAmount: new Decimal(0),
             unitPrice: price,
             quantity: item.quantity,
             lineTotal,
@@ -1625,12 +1642,23 @@ export class StoreService {
             },
           });
 
+          discountCartItems.push({
+            productId: lockedProduct.id,
+            variantId: null,
+            categoryId: lockedProduct.categoryId,
+            productName: lockedProduct.name,
+            unitPrice: price,
+            quantity: item.quantity,
+          });
+
           orderItemsToCreate.push({
             productId: lockedProduct.id,
             variantId: null,
             productName: lockedProduct.name,
             variantName: null,
             productSku: lockedProduct.sku,
+            originalUnitPrice: price,
+            discountAmount: new Decimal(0),
             unitPrice: price,
             quantity: item.quantity,
             lineTotal,
@@ -1690,14 +1718,18 @@ export class StoreService {
         pickupCodeHintVal = getPickupCodeHint(pickupCodePlain);
         encryptedPickupCodeVal = encryptPickupCode(pickupCodePlain);
       } else if (fulfillmentMethod === FulfillmentMethod.LOCAL_DELIVERY) {
-        const delivCheck = await fulfillmentService.validateDeliveryAddress(input.cafeId, {
-          city: input.shippingAddress?.city,
-          barangay: input.shippingAddress?.barangay,
-          postalCode: input.shippingAddress?.postalCode,
-          latitude: input.shippingAddress?.latitude,
-          longitude: input.shippingAddress?.longitude,
-          subtotal: calculatedSubtotal.toNumber(),
-        });
+        const delivCheck = await fulfillmentService.validateDeliveryAddress(
+          input.cafeId,
+          {
+            city: input.shippingAddress?.city,
+            barangay: input.shippingAddress?.barangay,
+            postalCode: input.shippingAddress?.postalCode,
+            latitude: input.shippingAddress?.latitude,
+            longitude: input.shippingAddress?.longitude,
+            subtotal: calculatedSubtotal.toNumber(),
+          },
+          tx
+        );
         if (!delivCheck.supported) {
           throw new AppError(delivCheck.reason || 'Delivery address is outside configured delivery zones', 400);
         }
@@ -1741,6 +1773,53 @@ export class StoreService {
       }
 
       let discountAmount = new Decimal(0);
+      let promotionDiscountAmount = new Decimal(0);
+      let deliveryDiscountAmount = new Decimal(0);
+      let appliedCampaignId: string | null = null;
+      let appliedCouponId: string | null = null;
+      let appliedCouponCode: string | null = null;
+      let promotionSnapshotJson: any = undefined;
+      let promoEvaluation: DiscountCalculationResult | null = null;
+
+      if (input.couponCode?.trim() || input.campaignId?.trim()) {
+        promoEvaluation = await discountEngineService.evaluatePromotion(tx, {
+          cafeId: input.cafeId,
+          userId,
+          items: discountCartItems,
+          subtotal: calculatedSubtotal,
+          shippingFee,
+          fulfillmentMethod,
+          couponCode: input.couponCode,
+          campaignId: input.campaignId,
+          isUsingGiftCard: paymentMethod === OrderPaymentMethod.GIFT_CARD,
+          logAttemptEvent: true,
+        });
+
+        if (!promoEvaluation.valid) {
+          throw new AppError(
+            promoEvaluation.reason || 'Applied coupon or promotion is not valid for this order',
+            400
+          );
+        }
+
+        promotionDiscountAmount = promoEvaluation.productDiscountAmount;
+        deliveryDiscountAmount = promoEvaluation.deliveryDiscountAmount;
+        discountAmount = promoEvaluation.totalDiscountAmount;
+        appliedCampaignId = promoEvaluation.campaign?.id || null;
+        appliedCouponId = promoEvaluation.coupon?.id || null;
+        appliedCouponCode = promoEvaluation.coupon?.normalizedCode || null;
+        promotionSnapshotJson = promoEvaluation.snapshotJson || undefined;
+
+        for (const itDisc of promoEvaluation.itemDiscounts) {
+          const matched = orderItemsToCreate.find(
+            (oi) => oi.productId === itDisc.productId && (oi.variantId || null) === (itDisc.variantId || null)
+          );
+          if (matched) {
+            matched.discountAmount = itDisc.discountAmount;
+          }
+        }
+      }
+
       let giftCardDeduction = new Decimal(0);
       let giftCardRecordId: string | null = null;
 
@@ -1764,7 +1843,7 @@ export class StoreService {
           throw new AppError('This gift card has expired', 400);
         }
 
-        const totalPayableBeforeCard = calculatedSubtotal.plus(shippingFee);
+        const totalPayableBeforeCard = Decimal.max(0, calculatedSubtotal.plus(shippingFee).minus(discountAmount));
         const cardBalance = new Decimal(card.currentBalance.toString());
 
         if (cardBalance.lessThan(totalPayableBeforeCard)) {
@@ -1777,32 +1856,33 @@ export class StoreService {
         giftCardDeduction = totalPayableBeforeCard;
         const remainingCardBalance = cardBalance.minus(giftCardDeduction);
 
-        await tx.cafeGiftCard.update({
-          where: { id: card.id },
-          data: {
-            currentBalance: remainingCardBalance,
-            status: remainingCardBalance.isZero() ? GiftCardStatus.FULLY_REDEEMED : GiftCardStatus.PARTIALLY_REDEEMED,
-          },
-        });
+        if (giftCardDeduction.greaterThan(0)) {
+          await tx.cafeGiftCard.update({
+            where: { id: card.id },
+            data: {
+              currentBalance: remainingCardBalance,
+              status: remainingCardBalance.isZero() ? GiftCardStatus.FULLY_REDEEMED : GiftCardStatus.PARTIALLY_REDEEMED,
+            },
+          });
+
+          await tx.cafeGiftCardTransaction.create({
+            data: {
+              giftCardId: card.id,
+              type: GiftCardTransactionType.REDEMPTION,
+              amount: giftCardDeduction.negated(),
+              balanceAfter: remainingCardBalance,
+              currency: 'PHP',
+              referenceType: 'STORE_ONLINE_ORDER',
+              description: `Online store checkout redemption for cafe ${cafe.name}`,
+              createdByUserId: userId,
+            },
+          });
+        }
 
         giftCardRecordId = card.id;
-
-        // Create transaction entry on gift card ledger
-        await tx.cafeGiftCardTransaction.create({
-          data: {
-            giftCardId: card.id,
-            type: GiftCardTransactionType.REDEMPTION,
-            amount: giftCardDeduction.negated(),
-            balanceAfter: remainingCardBalance,
-            currency: 'PHP',
-            referenceType: 'STORE_ONLINE_ORDER',
-            description: `Online store checkout redemption for cafe ${cafe.name}`,
-            createdByUserId: userId,
-          },
-        });
       }
 
-      const totalAmount = calculatedSubtotal.plus(shippingFee).minus(discountAmount);
+      const totalAmount = Decimal.max(0, calculatedSubtotal.plus(shippingFee).minus(discountAmount));
 
       // Determine initial order and payment status
       let initialOrderStatus: CafeOrderStatus = CafeOrderStatus.PENDING_PAYMENT;
@@ -1839,6 +1919,12 @@ export class StoreService {
           shippingFee,
           deliveryFee,
           discountAmount,
+          promotionDiscountAmount,
+          deliveryDiscountAmount,
+          appliedCampaignId,
+          appliedCouponId,
+          appliedCouponCode,
+          promotionSnapshotJson,
           totalAmount,
           currency: 'PHP',
           customerName: input.shippingAddress?.recipientName
@@ -1869,6 +1955,19 @@ export class StoreService {
           idempotencyKey: input.idempotencyKey || undefined,
         },
       });
+
+      // 5b. Reserve or confirm promotional coupon/campaign redemption atomically
+      let createdRedemption: any = null;
+      if (promoEvaluation && promoEvaluation.valid) {
+        createdRedemption = await discountEngineService.createRedemptionInTx(tx, {
+          evaluation: promoEvaluation,
+          orderId: order.id,
+          cafeId: input.cafeId,
+          userId,
+          initialPaymentPaid: initialPaymentStatus === OrderPaymentStatus.PAID,
+          orderNumber,
+        });
+      }
 
       // 6. Create Order Items
       for (const itemData of orderItemsToCreate) {
@@ -1942,8 +2041,29 @@ export class StoreService {
           pickupCode: pickupCodePlain,
         },
         isDuplicate: false,
+        instantRedeemedCampaign:
+          createdRedemption && initialPaymentStatus === OrderPaymentStatus.PAID && promoEvaluation?.campaign
+            ? {
+                redemptionId: createdRedemption.id,
+                campaignName: promoEvaluation.campaign.name,
+                couponCode: promoEvaluation.coupon?.code || null,
+                totalDiscountAmount: discountAmount,
+              }
+            : null,
       };
-    }).then(async (txResult) => {
+    }).then(async (txResult: any) => {
+      if (!txResult.isDuplicate && txResult.instantRedeemedCampaign) {
+        await discountEngineService.notifyOwnerOnRedemption({
+          id: txResult.instantRedeemedCampaign.redemptionId,
+          coupon: txResult.instantRedeemedCampaign.couponCode
+            ? { code: txResult.instantRedeemedCampaign.couponCode }
+            : null,
+          campaign: { name: txResult.instantRedeemedCampaign.campaignName },
+          order: { orderNumber: txResult.order.orderNumber },
+          cafe: cafe as any,
+          totalDiscountAmount: txResult.instantRedeemedCampaign.totalDiscountAmount,
+        });
+      }
       if (!txResult.isDuplicate) {
         const clientBase = process.env.CLIENT_URL || 'http://localhost:3000';
         const ord = txResult.order;
@@ -2150,6 +2270,12 @@ export class StoreService {
             }
           }
         }
+        await discountEngineService.releaseOrReverseOrderRedemptionsInTx(
+          tx,
+          orderId,
+          input.cancelReason || 'Order cancelled',
+          'CANCEL'
+        );
       }
 
       // If completed: record ORDER_FULFILLED in inventory transactions
@@ -2276,6 +2402,13 @@ export class StoreService {
             },
           },
         });
+        const confirmedRedemptions = await discountEngineService.confirmOrderRedemptionsInTx(tx, orderId);
+
+        const updatedOrd = await tx.cafeOrder.findUnique({
+          where: { id: orderId },
+          include: { items: true, payments: true, statusHistory: { orderBy: { createdAt: 'desc' } } },
+        });
+        return { updatedOrd, confirmedRedemptions };
       } else {
         await tx.cafeOrderPayment.update({
           where: { id: latestPayment.id },
@@ -2300,12 +2433,18 @@ export class StoreService {
             },
           },
         });
-      }
 
-      return tx.cafeOrder.findUnique({
-        where: { id: orderId },
-        include: { items: true, payments: true, statusHistory: { orderBy: { createdAt: 'desc' } } },
-      });
+        const updatedOrd = await tx.cafeOrder.findUnique({
+          where: { id: orderId },
+          include: { items: true, payments: true, statusHistory: { orderBy: { createdAt: 'desc' } } },
+        });
+        return { updatedOrd, confirmedRedemptions: [] };
+      }
+    }).then(async ({ updatedOrd, confirmedRedemptions }) => {
+      for (const r of confirmedRedemptions) {
+        await discountEngineService.notifyOwnerOnRedemption(r);
+      }
+      return updatedOrd;
     });
   }
 
@@ -2354,6 +2493,12 @@ export class StoreService {
         shippingFee: Number(o.shippingFee),
         deliveryFee: Number(o.deliveryFee),
         discountAmount: Number(o.discountAmount),
+        promotionDiscountAmount: Number(o.promotionDiscountAmount),
+        deliveryDiscountAmount: Number(o.deliveryDiscountAmount),
+        appliedCampaignId: o.appliedCampaignId,
+        appliedCouponId: o.appliedCouponId,
+        appliedCouponCode: o.appliedCouponCode,
+        promotionSnapshotJson: o.promotionSnapshotJson,
         totalAmount: Number(o.totalAmount),
         totalRefundedAmount: Number(o.totalRefundedAmount),
         currency: o.currency,
@@ -2376,6 +2521,8 @@ export class StoreService {
           variantName: it.variantName,
           quantity: it.quantity,
           returnedQuantity: it.returnedQuantity,
+          originalUnitPrice: it.originalUnitPrice ? Number(it.originalUnitPrice) : Number(it.unitPrice),
+          discountAmount: Number(it.discountAmount),
           unitPrice: Number(it.unitPrice),
           totalPrice: Number(it.lineTotal),
         })),
@@ -2504,6 +2651,8 @@ export class StoreService {
         returnedQuantity: it.returnedQuantity,
         refundedQuantity: it.refundedQuantity,
         remainingReturnableQuantity: remainingReturnable,
+        originalUnitPrice: it.originalUnitPrice ? Number(it.originalUnitPrice) : Number(it.unitPrice),
+        discountAmount: Number(it.discountAmount),
         unitPrice: Number(it.unitPrice),
         totalPrice: Number(it.lineTotal),
       };
@@ -2540,6 +2689,12 @@ export class StoreService {
       shippingFee: Number(order.shippingFee),
       deliveryFee: Number(order.deliveryFee),
       discountAmount: Number(order.discountAmount),
+      promotionDiscountAmount: Number(order.promotionDiscountAmount),
+      deliveryDiscountAmount: Number(order.deliveryDiscountAmount),
+      appliedCampaignId: order.appliedCampaignId,
+      appliedCouponId: order.appliedCouponId,
+      appliedCouponCode: order.appliedCouponCode,
+      promotionSnapshotJson: order.promotionSnapshotJson,
       totalAmount: Number(order.totalAmount),
       totalRefundedAmount: Number(order.totalRefundedAmount),
       currency: order.currency,
@@ -2875,6 +3030,10 @@ export class StoreService {
         subtotal: Number(o.subtotal),
         shippingFee: Number(o.shippingFee),
         deliveryFee: Number(o.deliveryFee),
+        discountAmount: Number(o.discountAmount),
+        promotionDiscountAmount: Number(o.promotionDiscountAmount),
+        deliveryDiscountAmount: Number(o.deliveryDiscountAmount),
+        appliedCouponCode: o.appliedCouponCode,
         totalAmount: Number(o.totalAmount),
         totalRefundedAmount: Number(o.totalRefundedAmount),
         currency: o.currency,
@@ -3182,6 +3341,14 @@ export class StoreService {
               failureReason: 'Expired payment session',
             },
           });
+
+          // 3. Release any RESERVED promotional coupon/campaign usage
+          await discountEngineService.releaseOrReverseOrderRedemptionsInTx(
+            tx,
+            order.id,
+            `Expired unpaid order after ${hoursThreshold}h`,
+            'CANCEL'
+          );
         });
         expiredCount++;
       } catch (err) {

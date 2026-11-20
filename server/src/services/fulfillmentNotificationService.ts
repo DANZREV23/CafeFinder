@@ -14,17 +14,32 @@ export class FulfillmentNotificationService {
     channel: 'IN_APP' | 'EMAIL' | 'BOTH',
     recipient: string
   ): Promise<boolean> {
+    const normalizedKey = idempotencyKey.slice(0, 190);
     try {
+      const existing = await prisma.notificationDeduplication.findUnique({
+        where: { idempotencyKey: normalizedKey },
+        select: { id: true },
+      });
+      if (existing) {
+        return false;
+      }
+
       await prisma.notificationDeduplication.create({
         data: {
-          idempotencyKey: idempotencyKey.slice(0, 190),
+          idempotencyKey: normalizedKey,
           channel,
           recipient: recipient.slice(0, 190),
         },
       });
       return true;
     } catch (err: any) {
-      if (err?.code === 'P2002') {
+      const msg = String(err?.message || '').toLowerCase();
+      if (
+        err?.code === 'P2002' ||
+        err?.code === '23505' ||
+        msg.includes('duplicate key') ||
+        msg.includes('unique constraint')
+      ) {
         return false;
       }
       logger.warn('[FulfillmentNotificationService]: Deduplication check error:', err?.message || err);

@@ -226,6 +226,30 @@ router.patch('/returns/:returnId/dispute', fulfillmentController.adminOverrideRe
 router.post('/orders/:orderId/refunds', fulfillmentController.initiateRefund);
 router.post('/refunds/:refundId/verify', fulfillmentController.confirmManualRefund);
 
+// Stage 47 Admin Customer Support, Order Disputes & Resolution Center
+import { supportController } from '../controllers/supportController.js';
+router.get('/support/analytics', supportController.getAdminAnalytics);
+router.get('/support/sla', supportController.getSlaConfigurations);
+router.put('/support/sla/:priority', supportController.updateSlaConfiguration);
+router.get('/support/cases', supportController.listAdminCases);
+router.get('/support/cases/:caseId', supportController.getAdminCaseById);
+router.post('/support/cases/:caseId/assign', supportController.assignAdminCase);
+router.post('/support/cases/:caseId/messages', supportController.addAdminMessage);
+router.patch('/support/cases/:caseId', supportController.adminUpdateCase);
+router.post('/support/cases/:caseId/resolve', supportController.recordResolution);
+router.delete('/support/cases/:caseId', supportController.deleteSupportCase);
+
+// Stage 48 Admin Promotional Campaigns, Coupons, Stacking Policies & Redemptions
+import { promotionMarketingController } from '../controllers/promotionMarketingController.js';
+router.get('/promotions/campaigns', promotionMarketingController.getAdminCampaigns);
+router.post('/promotions/campaigns', promotionMarketingController.createPlatformCampaign);
+router.patch('/promotions/campaigns/:campaignId/moderate', promotionMarketingController.moderateCampaign);
+router.get('/promotions/coupons', promotionMarketingController.getAdminCoupons);
+router.patch('/promotions/coupons/:couponId/status', promotionMarketingController.adminUpdateCouponStatus);
+router.get('/promotions/policies', promotionMarketingController.getPromotionPolicies);
+router.put('/promotions/policies', promotionMarketingController.updatePromotionPolicies);
+router.get('/promotions/redemptions', promotionMarketingController.getAdminRedemptions);
+
 export default router;
 
 

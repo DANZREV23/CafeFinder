@@ -16,7 +16,7 @@ export function getLocalPgDataDir(): string {
 
 export const LOCAL_PG_PORT = 5445;
 export const LOCAL_PG_HOST = '127.0.0.1';
-export const LOCAL_DATABASE_URL = `postgresql://postgres:postgres@127.0.0.1:${LOCAL_PG_PORT}/cloud_sql_development_database?sslmode=disable&connect_timeout=15&connection_limit=5&pool_timeout=20&statement_cache_size=0`;
+export const LOCAL_DATABASE_URL = `postgresql://postgres:postgres@127.0.0.1:${LOCAL_PG_PORT}/cloud_sql_development_database?sslmode=disable&pgbouncer=true&connect_timeout=15&connection_limit=5&pool_timeout=20&statement_cache_size=0`;
 
 const IDENT_TO_MESSAGE_NAME: Record<number, string> = {
   ['B'.charCodeAt(0)]: 'Bind',
@@ -113,7 +113,11 @@ function buildStartupResponse(): Buffer {
   return Buffer.concat([authOk, params, backendKey, ready]);
 }
 
-function buildErrorResponse(message: string, code = 'XX000'): Buffer {
+function buildErrorResponse(
+  message: string,
+  code = 'XX000',
+  txStatus: 'I' | 'T' | 'E' = 'I'
+): Buffer {
   const fields = [
     { type: 'S', value: 'ERROR' },
     { type: 'V', value: 'ERROR' },
@@ -142,7 +146,7 @@ function buildErrorResponse(message: string, code = 'XX000'): Buffer {
   const ready = Buffer.alloc(6);
   ready.write('Z', 0);
   ready.writeUInt32BE(5, 1);
-  ready.write('I', 5);
+  ready.write(txStatus, 5);
 
   return Buffer.concat([errBuf, ready]);
 }
@@ -186,12 +190,134 @@ function findCompleteBatchBoundary(buffer: Buffer): number {
 }
 
 /**
+ * Namespaces non-empty prepared statement names per TCP socket inside a PostgreSQL v3
+ * wire batch ('P'=Parse, 'B'=Bind, 'D'=Describe 'S', 'C'=Close 'S') so concurrent
+ * Prisma pool connections and processes never overwrite or close each other's statements.
+ */
+function rewriteBatchStatementsForSocket(batchBuffer: Buffer, socketPrefix: string): Buffer {
+  const prefixBuf = Buffer.from(socketPrefix, 'utf8');
+  const frames: Buffer[] = [];
+  let changed = false;
+  let offset = 0;
+
+  while (offset < batchBuffer.length) {
+    if (offset + 5 > batchBuffer.length) {
+      frames.push(batchBuffer.subarray(offset));
+      break;
+    }
+    const typeByte = batchBuffer[offset];
+    if (!IDENT_TO_MESSAGE_NAME[typeByte]) {
+      frames.push(batchBuffer.subarray(offset));
+      break;
+    }
+    const msgLen = batchBuffer.readUInt32BE(offset + 1);
+    const totalLen = 1 + msgLen;
+    if (msgLen < 4 || offset + totalLen > batchBuffer.length) {
+      frames.push(batchBuffer.subarray(offset));
+      break;
+    }
+
+    const frameEnd = offset + totalLen;
+    let rewrittenFrame: Buffer | null = null;
+
+    if (typeByte === 0x50 /* 'P' Parse */) {
+      const stmtEnd = batchBuffer.indexOf(0, offset + 5);
+      if (stmtEnd > offset + 5 && stmtEnd < frameEnd) {
+        const payloadAfterStmt = batchBuffer.subarray(stmtEnd, frameEnd);
+        const stmtName = batchBuffer.subarray(offset + 5, stmtEnd);
+        const newPayloadLen = prefixBuf.length + stmtName.length + payloadAfterStmt.length;
+        const out = Buffer.allocUnsafe(5 + newPayloadLen);
+        out[0] = typeByte;
+        out.writeUInt32BE(4 + newPayloadLen, 1);
+        prefixBuf.copy(out, 5);
+        stmtName.copy(out, 5 + prefixBuf.length);
+        payloadAfterStmt.copy(out, 5 + prefixBuf.length + stmtName.length);
+        rewrittenFrame = out;
+      }
+    } else if (typeByte === 0x42 /* 'B' Bind */) {
+      const portalEnd = batchBuffer.indexOf(0, offset + 5);
+      if (portalEnd >= offset + 5 && portalEnd + 1 < frameEnd) {
+        const stmtEnd = batchBuffer.indexOf(0, portalEnd + 1);
+        if (stmtEnd > portalEnd + 1 && stmtEnd < frameEnd) {
+          const beforeStmt = batchBuffer.subarray(offset + 5, portalEnd + 1);
+          const stmtName = batchBuffer.subarray(portalEnd + 1, stmtEnd);
+          const afterStmt = batchBuffer.subarray(stmtEnd, frameEnd);
+          const newPayloadLen =
+            beforeStmt.length + prefixBuf.length + stmtName.length + afterStmt.length;
+          const out = Buffer.allocUnsafe(5 + newPayloadLen);
+          out[0] = typeByte;
+          out.writeUInt32BE(4 + newPayloadLen, 1);
+          beforeStmt.copy(out, 5);
+          prefixBuf.copy(out, 5 + beforeStmt.length);
+          stmtName.copy(out, 5 + beforeStmt.length + prefixBuf.length);
+          afterStmt.copy(out, 5 + beforeStmt.length + prefixBuf.length + stmtName.length);
+          rewrittenFrame = out;
+        }
+      }
+    } else if (
+      (typeByte === 0x44 /* 'D' Describe */ || typeByte === 0x43 /* 'C' Close */) &&
+      offset + 6 < frameEnd &&
+      batchBuffer[offset + 5] === 0x53 /* 'S' Statement */
+    ) {
+      const nameEnd = batchBuffer.indexOf(0, offset + 6);
+      if (nameEnd > offset + 6 && nameEnd < frameEnd) {
+        const stmtName = batchBuffer.subarray(offset + 6, nameEnd);
+        const afterName = batchBuffer.subarray(nameEnd, frameEnd);
+        const newPayloadLen = 1 + prefixBuf.length + stmtName.length + afterName.length;
+        const out = Buffer.allocUnsafe(5 + newPayloadLen);
+        out[0] = typeByte;
+        out.writeUInt32BE(4 + newPayloadLen, 1);
+        out[5] = 0x53;
+        prefixBuf.copy(out, 6);
+        stmtName.copy(out, 6 + prefixBuf.length);
+        afterName.copy(out, 6 + prefixBuf.length + stmtName.length);
+        rewrittenFrame = out;
+      }
+    }
+
+    if (rewrittenFrame) {
+      changed = true;
+      frames.push(rewrittenFrame);
+    } else {
+      frames.push(batchBuffer.subarray(offset, frameEnd));
+    }
+    offset = frameEnd;
+  }
+
+  return changed ? Buffer.concat(frames) : batchBuffer;
+}
+
+function extractReadyForQueryStatus(resBuffer: Buffer): 'I' | 'T' | 'E' | null {
+  let offset = 0;
+  let lastStatus: 'I' | 'T' | 'E' | null = null;
+  while (offset + 5 <= resBuffer.length) {
+    const typeByte = resBuffer[offset];
+    const msgLen = resBuffer.readUInt32BE(offset + 1);
+    if (msgLen < 4 || offset + 1 + msgLen > resBuffer.length) break;
+    if (typeByte === 0x5a /* 'Z' ReadyForQuery */ && msgLen === 5 && offset + 5 < resBuffer.length) {
+      const ch = String.fromCharCode(resBuffer[offset + 5]);
+      if (ch === 'I' || ch === 'T' || ch === 'E') {
+        lastStatus = ch;
+      }
+    }
+    offset += 1 + msgLen;
+  }
+  return lastStatus;
+}
+
+/**
  * Creates a PostgreSQL wire-protocol TCP server around a single PGlite instance
- * with strict batch serialization so concurrent sockets never interleave extended-query
- * protocol frames (Parse/Bind/Describe/Execute/Sync), even across fragmented TCP packets.
+ * with strict batch + transaction serialization and per-socket prepared-statement
+ * namespacing so concurrent sockets never interleave transactions or collide on
+ * prepared statement names.
  */
 function createSerializedPgliteServer(db: any): net.Server {
   let dbQueue: Promise<void> = Promise.resolve();
+  let nextSocketId = 0;
+  let activeTxSocket: net.Socket | null = null;
+  let currentTxStatus: 'I' | 'T' | 'E' = 'I';
+  let txWaiters: Array<() => void> = [];
+  let txWatchdogTimer: NodeJS.Timeout | null = null;
 
   const runExclusive = <T>(fn: () => Promise<T>): Promise<T> => {
     const next = dbQueue.then(fn, fn);
@@ -199,27 +325,91 @@ function createSerializedPgliteServer(db: any): net.Server {
     return next;
   };
 
+  const releaseTxLock = () => {
+    if (txWatchdogTimer) {
+      clearTimeout(txWatchdogTimer);
+      txWatchdogTimer = null;
+    }
+    activeTxSocket = null;
+    currentTxStatus = 'I';
+    if (txWaiters.length > 0) {
+      const waiters = txWaiters;
+      txWaiters = [];
+      for (const wake of waiters) {
+        wake();
+      }
+    }
+  };
+
+  const armTxWatchdog = (ownerSocket: net.Socket) => {
+    if (txWatchdogTimer) clearTimeout(txWatchdogTimer);
+    txWatchdogTimer = setTimeout(() => {
+      if (activeTxSocket === ownerSocket) {
+        void runExclusive(async () => {
+          if (activeTxSocket === ownerSocket) {
+            try {
+              await db.exec('ROLLBACK;');
+            } catch (_) {}
+            releaseTxLock();
+          }
+        });
+      }
+    }, 30000);
+    if (typeof txWatchdogTimer.unref === 'function') {
+      txWatchdogTimer.unref();
+    }
+  };
+
+  const waitForTxOwnership = async (socket: net.Socket): Promise<void> => {
+    while (activeTxSocket !== null && activeTxSocket !== socket && !socket.destroyed) {
+      await new Promise<void>((resolve) => {
+        txWaiters.push(resolve);
+      });
+    }
+  };
+
   return net.createServer((socket) => {
     socket.setNoDelay(true);
+    const socketPrefix = `p${++nextSocketId}_`;
     let clientBuffer: Buffer = Buffer.alloc(0);
+    let socketQueue: Promise<void> = Promise.resolve();
+
+    const enqueueSocketTask = (fn: () => Promise<void>) => {
+      const next = socketQueue.then(fn, fn);
+      socketQueue = next.then(() => undefined, () => undefined);
+      return next;
+    };
+
+    const cleanupDroppedTxIfOwned = () => {
+      if (activeTxSocket === socket) {
+        void runExclusive(async () => {
+          if (activeTxSocket === socket) {
+            try {
+              await db.exec('ROLLBACK;');
+            } catch (_) {}
+            releaseTxLock();
+          }
+        });
+      }
+    };
 
     socket.on('data', (data: Buffer) => {
       clientBuffer = Buffer.concat([clientBuffer, data]);
 
       const boundaryEnd = findCompleteBatchBoundary(clientBuffer);
       if (boundaryEnd === 0) {
-        // Wait for more TCP data until a Sync/Flush/Query boundary arrives
         return;
       }
 
       const batchBuffer = Buffer.from(clientBuffer.subarray(0, boundaryEnd));
       clientBuffer = Buffer.from(clientBuffer.subarray(boundaryEnd));
 
-      void runExclusive(async () => {
+      void enqueueSocketTask(async () => {
         if (socket.destroyed) return;
 
         const firstMsg = parseWireMessage(batchBuffer);
         if (firstMsg.name === 'CancelRequest' || firstMsg.name === 'Terminate') {
+          cleanupDroppedTxIfOwned();
           socket.end();
           return;
         }
@@ -234,24 +424,95 @@ function createSerializedPgliteServer(db: any): net.Server {
           return;
         }
 
-        try {
-          const res = await db.execProtocol(batchBuffer);
-          if (res?.data?.byteLength > 0 && !socket.destroyed) {
-            socket.write(Buffer.from(res.data));
-          }
-        } catch (err: any) {
-          console.error('[LocalPostgres]: Error executing batch protocol:', err);
-          if (!socket.destroyed) {
-            socket.write(buildErrorResponse(err instanceof Error ? err.message : 'Protocol execution error'));
-          }
+        const rewrittenBatch = rewriteBatchStatementsForSocket(batchBuffer, socketPrefix);
+
+        while (!socket.destroyed) {
+          await waitForTxOwnership(socket);
+          if (socket.destroyed) return;
+
+          const executed = await runExclusive(async () => {
+            if (socket.destroyed) return true;
+
+            if (activeTxSocket !== null && activeTxSocket !== socket) {
+              return false;
+            }
+
+            try {
+              const res = await db.execProtocol(rewrittenBatch);
+              const resBuf = res?.data?.byteLength > 0 ? Buffer.from(res.data) : null;
+              const rqStatus = resBuf ? extractReadyForQueryStatus(resBuf) : null;
+
+              if (rqStatus === 'T') {
+                activeTxSocket = socket;
+                currentTxStatus = 'T';
+                armTxWatchdog(socket);
+              } else if (rqStatus === 'E') {
+                if (activeTxSocket === socket) {
+                  currentTxStatus = 'E';
+                  armTxWatchdog(socket);
+                } else {
+                  try {
+                    await db.exec('ROLLBACK;');
+                  } catch (_) {}
+                  currentTxStatus = 'I';
+                }
+              } else if (rqStatus === 'I') {
+                if (activeTxSocket === socket) {
+                  releaseTxLock();
+                } else {
+                  currentTxStatus = 'I';
+                }
+              }
+
+              if (resBuf && !socket.destroyed) {
+                socket.write(resBuf);
+              }
+            } catch (err: any) {
+              console.error('[LocalPostgres]: Error executing batch protocol:', err?.message || err);
+              const pgCode =
+                typeof err?.code === 'string' && err.code.length === 5 ? err.code : 'XX000';
+              let reportedStatus: 'I' | 'T' | 'E' = 'I';
+
+              if (activeTxSocket === socket) {
+                currentTxStatus = 'E';
+                reportedStatus = 'E';
+                armTxWatchdog(socket);
+              } else {
+                try {
+                  await db.exec('ROLLBACK;');
+                } catch (_) {}
+                currentTxStatus = 'I';
+                reportedStatus = 'I';
+              }
+
+              if (!socket.destroyed) {
+                socket.write(
+                  buildErrorResponse(
+                    err instanceof Error ? err.message : 'Protocol execution error',
+                    pgCode,
+                    reportedStatus
+                  )
+                );
+              }
+            }
+
+            return true;
+          });
+
+          if (executed) break;
         }
       }).catch((err) => {
         console.error('[LocalPostgres]: Unhandled buffer error:', err);
+        cleanupDroppedTxIfOwned();
         if (!socket.destroyed) socket.end();
       });
     });
 
+    socket.on('close', cleanupDroppedTxIfOwned);
+    socket.on('end', cleanupDroppedTxIfOwned);
+
     socket.on('error', (err: any) => {
+      cleanupDroppedTxIfOwned();
       if (err?.code !== 'ECONNRESET' && err?.code !== 'EPIPE') {
         console.error('[LocalPostgres]: Socket error:', err.message || err);
       }
@@ -832,6 +1093,38 @@ export async function startLocalPostgresServer(): Promise<string> {
       }
     } catch (st46Err: any) {
       console.warn('[LocalPostgres]: Notice during Stage 46 schema sync:', st46Err.message || st46Err);
+    }
+
+    // Ensure Stage 47 Support & Disputes Center tables exist in local PGlite instance
+    try {
+      const st47Check = await pgliteDbInstance.query(`SELECT to_regclass('public.support_cases') AS reg;`);
+      if (!st47Check?.rows?.[0]?.reg) {
+        const st47MigrationPath = path.resolve(process.cwd(), 'prisma/migrations/20261120000000_stage47_support_disputes/migration.sql');
+        if (fs.existsSync(st47MigrationPath)) {
+          console.log('[LocalPostgres]: Applying Stage 47 Support & Disputes migration SQL...');
+          const st47Sql = fs.readFileSync(st47MigrationPath, 'utf8');
+          await pgliteDbInstance.exec(st47Sql);
+          console.log('[LocalPostgres]: Stage 47 migration applied successfully.');
+        }
+      }
+    } catch (st47Err: any) {
+      console.warn('[LocalPostgres]: Notice during Stage 47 schema sync:', st47Err.message || st47Err);
+    }
+
+    // Ensure Stage 48 Marketing, Campaigns, Coupons & Promotions tables exist in local PGlite instance
+    try {
+      const st48Check = await pgliteDbInstance.query(`SELECT to_regclass('public.promotional_campaigns') AS reg;`);
+      if (!st48Check?.rows?.[0]?.reg) {
+        const st48MigrationPath = path.resolve(process.cwd(), 'prisma/migrations/20261121000000_stage48_marketing_promotions/migration.sql');
+        if (fs.existsSync(st48MigrationPath)) {
+          console.log('[LocalPostgres]: Applying Stage 48 Marketing & Promotions migration SQL...');
+          const st48Sql = fs.readFileSync(st48MigrationPath, 'utf8');
+          await pgliteDbInstance.exec(st48Sql);
+          console.log('[LocalPostgres]: Stage 48 migration applied successfully.');
+        }
+      }
+    } catch (st48Err: any) {
+      console.warn('[LocalPostgres]: Notice during Stage 48 schema sync:', st48Err.message || st48Err);
     }
 
     console.log('[LocalPostgres]: Creating serialized wire-protocol server...');

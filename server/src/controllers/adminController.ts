@@ -835,6 +835,36 @@ export class AdminController {
             };
           });
           break;
+        case 'support-sla-maintenance':
+          executionId = await jobRunnerService.runJob('support-sla-maintenance', async () => {
+            const { supportService } = await import('../services/supportService.js');
+            const res = await supportService.runMaintenanceJobs();
+            const total = res.slaBreachesFlagged + res.orphanedAttachmentsCleaned;
+            return {
+              processedCount: total,
+              successCount: total,
+              failureCount: 0,
+              message: `SLA breach alerts sent: ${res.slaBreachesFlagged}, orphaned private attachments cleaned: ${res.orphanedAttachmentsCleaned}`,
+            };
+          });
+          break;
+        case 'promotion-lifecycle-maintenance':
+          executionId = await jobRunnerService.runJob('promotion-lifecycle-maintenance', async () => {
+            const { marketingCampaignService } = await import('../services/marketingCampaignService.js');
+            const res = await marketingCampaignService.runPromotionMaintenanceJobs();
+            const total =
+              res.activatedCampaigns +
+              res.expiredCampaigns +
+              res.expiredCoupons +
+              res.releasedStaleRedemptions;
+            return {
+              processedCount: total,
+              successCount: total,
+              failureCount: 0,
+              message: `Activated campaigns: ${res.activatedCampaigns}, expired campaigns: ${res.expiredCampaigns}, expired coupons: ${res.expiredCoupons}, released stale redemptions: ${res.releasedStaleRedemptions}`,
+            };
+          });
+          break;
         default:
           return res.status(400).json({ success: false, error: { message: `Invalid job name: ${jobName}` } });
       }

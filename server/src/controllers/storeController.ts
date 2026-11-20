@@ -173,6 +173,8 @@ export class StoreController {
         shippingAddress,
         paymentMethod,
         giftCardCode,
+        couponCode,
+        campaignId,
         customerNotes,
         idempotencyKey,
       } = req.body;
@@ -190,6 +192,8 @@ export class StoreController {
         shippingAddress,
         paymentMethod: paymentMethod as OrderPaymentMethod,
         giftCardCode,
+        couponCode,
+        campaignId,
         customerNotes,
         idempotencyKey,
       });

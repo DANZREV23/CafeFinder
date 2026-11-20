@@ -11,6 +11,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  LifeBuoy,
 } from 'lucide-react';
 import { MainLayout } from '../components/layout/MainLayout';
 import { PageContainer } from '../components/layout/PageContainer';
@@ -139,14 +140,22 @@ export default function CustomerInquiryDetailPage() {
           >
             <ArrowLeft className="w-4 h-4" /> Back to My Inquiries
           </Link>
-          {inquiry.cafe && (
+          <div className="flex flex-wrap items-center gap-4">
             <Link
-              to={`/cafes/${inquiry.cafe.slug}`}
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-coffee hover:underline"
+              to={`/dashboard/support/new?category=${inquiry.category === 'RESERVATION' ? 'RESERVATION_ISSUE' : 'CAFE_SERVICE'}&inquiryId=${inquiry.id}${inquiry.cafe?.id ? `&cafeId=${inquiry.cafe.id}` : ''}&subject=${encodeURIComponent(`Support Follow-Up: ${inquiry.subject}`)}`}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-coffee hover:underline"
             >
-              <Building2 className="w-4 h-4" /> View {inquiry.cafe.name}
+              <LifeBuoy className="w-4 h-4" /> Escalate to Formal Support Case
             </Link>
-          )}
+            {inquiry.cafe && (
+              <Link
+                to={`/cafes/${inquiry.cafe.slug}`}
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-coffee hover:underline"
+              >
+                <Building2 className="w-4 h-4" /> View {inquiry.cafe.name}
+              </Link>
+            )}
+          </div>
         </div>
 
         {/* Header Card */}

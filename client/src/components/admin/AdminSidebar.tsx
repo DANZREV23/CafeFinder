@@ -27,6 +27,8 @@ import {
   ShoppingBag,
   FlaskConical,
   Truck,
+  LifeBuoy,
+  Tag,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -65,6 +67,7 @@ const SIDEBAR_SECTIONS: NavSection[] = [
       { to: '/admin/claims', label: 'Owner Claims', icon: ShieldCheck },
       { to: '/admin/change-requests', label: 'Cafe Change Requests', icon: FileText },
       { to: '/admin/inquiries', label: 'Customer Inquiries', icon: Bell },
+      { to: '/admin/support', label: 'Support & Disputes', icon: LifeBuoy },
     ],
   },
   {
@@ -76,6 +79,7 @@ const SIDEBAR_SECTIONS: NavSection[] = [
       { to: '/admin/gift-cards', label: 'Gift Cards & Ledger', icon: Gift },
       { to: '/admin/store', label: 'Store & Merchandise', icon: ShoppingBag },
       { to: '/admin/orders', label: 'Orders & Returns', icon: Truck },
+      { to: '/admin/promotions', label: 'Promotions & Coupons', icon: Tag },
     ],
   },
   {

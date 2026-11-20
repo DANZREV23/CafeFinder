@@ -164,6 +164,8 @@ export const storeService = {
     };
     paymentMethod: OrderPaymentMethod;
     giftCardCode?: string;
+    couponCode?: string;
+    campaignId?: string;
     customerNotes?: string;
     idempotencyKey?: string;
   }) => {

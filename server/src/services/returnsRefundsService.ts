@@ -28,6 +28,7 @@ import { fulfillmentNotificationService } from './fulfillmentNotificationService
 import { EmailTemplate } from './email/types.js';
 import { generateRefundNumber, generateReturnNumber } from '../utils/orderSecurity.js';
 import { RETURN_UPLOAD_DIR } from '../config/upload.js';
+import { discountEngineService } from './discountEngineService.js';
 
 const Decimal = Prisma.Decimal;
 const CLIENT_BASE = process.env.CLIENT_URL || 'http://localhost:3000';
@@ -1031,6 +1032,15 @@ export class ReturnsRefundsService {
           },
         });
 
+        if (isFullRefund) {
+          await discountEngineService.releaseOrReverseOrderRedemptionsInTx(
+            tx,
+            order.id,
+            `Full refund ${refundNumber}: ${cleanReason}`,
+            'REFUND'
+          );
+        }
+
         await tx.cafeOrderPayment.update({
           where: { id: paidPayment.id },
           data: {
@@ -1178,6 +1188,15 @@ export class ReturnsRefundsService {
               : {}),
           },
         });
+
+        if (isFullRefund) {
+          await discountEngineService.releaseOrReverseOrderRedemptionsInTx(
+            tx,
+            refund.orderId,
+            `Manual refund ${refund.refundNumber} verified`,
+            'REFUND'
+          );
+        }
 
         const paidPayment = refund.order.payments[0];
         if (paidPayment) {
@@ -1410,6 +1429,12 @@ export class ReturnsRefundsService {
       shippingFee: Number(order.shippingFee),
       deliveryFee: Number(order.deliveryFee),
       discountAmount: Number(order.discountAmount),
+      promotionDiscountAmount: Number(order.promotionDiscountAmount),
+      deliveryDiscountAmount: Number(order.deliveryDiscountAmount),
+      appliedCampaignId: order.appliedCampaignId,
+      appliedCouponId: order.appliedCouponId,
+      appliedCouponCode: order.appliedCouponCode,
+      promotionSnapshotJson: order.promotionSnapshotJson,
       totalAmount: Number(order.totalAmount),
       totalRefundedAmount: Number(order.totalRefundedAmount),
       currency: order.currency,

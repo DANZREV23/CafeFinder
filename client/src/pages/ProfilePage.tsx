@@ -6,6 +6,8 @@ import { Button } from '../components/ui/Button';
 import { User, Shield, Mail, Calendar, LogOut, Heart, ChevronRight, Edit2, Camera, Save, X, Loader2, Sparkles, RotateCcw, Check, Lock, SlidersHorizontal } from 'lucide-react';
 import { userService } from '../services/userService';
 import { userPreferenceService } from '../services/userPreferenceService';
+import { promotionMarketingService } from '../services/promotionMarketingService';
+import { UserMarketingPreference } from '../types/promotions';
 import { toast } from 'react-hot-toast';
 
 import { MainLayout } from '../components/layout/MainLayout';
@@ -52,11 +54,20 @@ const ProfilePage: React.FC = () => {
     preferredVibes: [],
   });
 
+  // Marketing Consent State (Stage 48)
+  const [marketingPref, setMarketingPref] = useState<UserMarketingPreference | null>(null);
+  const [marketingLoading, setMarketingLoading] = useState(true);
+  const [marketingSaving, setMarketingSaving] = useState(false);
+
   React.useEffect(() => {
     const fetchPrefs = async () => {
       setPrefLoading(true);
+      setMarketingLoading(true);
       try {
-        const res = await userPreferenceService.getPreferences();
+        const [res, mRes] = await Promise.all([
+          userPreferenceService.getPreferences(),
+          promotionMarketingService.getMarketingPreferences().catch(() => null),
+        ]);
         if (res.success && res.data) {
           setPreferences({
             preferredCity: res.data.preferredCity || '',
@@ -66,16 +77,36 @@ const ProfilePage: React.FC = () => {
             preferredVibes: res.data.preferredVibes || [],
           });
         }
+        if (mRes?.success && mRes.data) {
+          setMarketingPref(mRes.data);
+        }
       } catch (err) {
         console.error('Failed to load preferences', err);
       } finally {
         setPrefLoading(false);
+        setMarketingLoading(false);
       }
     };
     if (user) {
       fetchPrefs();
     }
   }, [user]);
+
+  const handleUpdateMarketingConsent = async (patch: Partial<Pick<UserMarketingPreference, 'emailPromotionsEnabled' | 'campaignAnnouncementsEnabled' | 'loyaltyOffersEnabled'>>) => {
+    if (!marketingPref) return;
+    setMarketingSaving(true);
+    try {
+      const res = await promotionMarketingService.updateMarketingPreferences(patch);
+      if (res.success && res.data) {
+        setMarketingPref(res.data);
+        toast.success('Marketing communication settings updated');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update marketing consent');
+    } finally {
+      setMarketingSaving(false);
+    }
+  };
 
   const handleSavePreferences = async () => {
     setPrefSaving(true);
@@ -742,6 +773,79 @@ const ProfilePage: React.FC = () => {
                     </div>
                   </div>
                 </div>
+              )}
+            </Card>
+
+            {/* Stage 48 Marketing Consent & Unsubscribe Controls */}
+            <Card className="p-8">
+              <div className="flex items-center justify-between mb-5 border-b pb-4">
+                <div>
+                  <h3 className="text-lg font-bold text-brand-black">Marketing Communications &amp; Consent</h3>
+                  <p className="text-xs text-brand-muted mt-0.5">
+                    Promotional marketing emails are strictly opt-in. Transactional order, pickup, refund, and support emails are always delivered.
+                  </p>
+                </div>
+                {marketingSaving && <Loader2 className="w-4 h-4 animate-spin text-brand-coffee" />}
+              </div>
+
+              {marketingLoading ? (
+                <div className="py-6 flex items-center justify-center">
+                  <Loader2 className="w-5 h-5 animate-spin text-brand-coffee" />
+                </div>
+              ) : marketingPref ? (
+                <div className="space-y-4">
+                  <label className="flex items-start gap-3 p-3.5 rounded-xl border border-brand-border bg-brand-background/40 cursor-pointer hover:bg-stone-50">
+                    <input
+                      type="checkbox"
+                      checked={marketingPref.emailPromotionsEnabled}
+                      disabled={marketingSaving}
+                      onChange={(e) => handleUpdateMarketingConsent({ emailPromotionsEnabled: e.target.checked })}
+                      className="mt-0.5 rounded text-brand-coffee focus:ring-brand-coffee w-4 h-4"
+                    />
+                    <div>
+                      <div className="text-sm font-semibold text-brand-charcoal">Promotional Coupon Codes &amp; Store Discounts</div>
+                      <div className="text-xs text-brand-muted">Receive seasonal store discounts and cafe coupon releases by email.</div>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-3 p-3.5 rounded-xl border border-brand-border bg-brand-background/40 cursor-pointer hover:bg-stone-50">
+                    <input
+                      type="checkbox"
+                      checked={marketingPref.campaignAnnouncementsEnabled}
+                      disabled={marketingSaving}
+                      onChange={(e) => handleUpdateMarketingConsent({ campaignAnnouncementsEnabled: e.target.checked })}
+                      className="mt-0.5 rounded text-brand-coffee focus:ring-brand-coffee w-4 h-4"
+                    />
+                    <div>
+                      <div className="text-sm font-semibold text-brand-charcoal">Campaign &amp; Bundle Announcements</div>
+                      <div className="text-xs text-brand-muted">Updates on multi-item coffee bundles, roastery launches, and featured sales.</div>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-3 p-3.5 rounded-xl border border-brand-border bg-brand-background/40 cursor-pointer hover:bg-stone-50">
+                    <input
+                      type="checkbox"
+                      checked={marketingPref.loyaltyOffersEnabled}
+                      disabled={marketingSaving}
+                      onChange={(e) => handleUpdateMarketingConsent({ loyaltyOffersEnabled: e.target.checked })}
+                      className="mt-0.5 rounded text-brand-coffee focus:ring-brand-coffee w-4 h-4"
+                    />
+                    <div>
+                      <div className="text-sm font-semibold text-brand-charcoal">Loyalty Member Exclusive Offers</div>
+                      <div className="text-xs text-brand-muted">Member-only promotional offers from cafes where you hold a loyalty card.</div>
+                    </div>
+                  </label>
+
+                  <div className="text-xs text-brand-muted pt-1 tabular-nums">
+                    {marketingPref.unsubscribedAt
+                      ? `Unsubscribed on ${new Date(marketingPref.unsubscribedAt).toLocaleString('en-PH')}`
+                      : marketingPref.consentedAt
+                      ? `Consent updated on ${new Date(marketingPref.consentedAt).toLocaleString('en-PH')}`
+                      : 'Promotional communications are currently opted out.'}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-brand-muted">Unable to load marketing communication settings.</p>
               )}
             </Card>
           </div>

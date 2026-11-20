@@ -21,6 +21,7 @@ import {
   RotateCcw,
   Camera,
   X,
+  LifeBuoy,
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -374,6 +375,12 @@ export default function CustomerOrderDetailPage() {
                   <RotateCcw className="w-4 h-4" /> Request Return
                 </button>
               )}
+              <Link
+                to={`/dashboard/support/new?category=ORDER_ISSUE&orderId=${order.id}${order.cafe?.id ? `&cafeId=${order.cafe.id}` : ''}&subject=${encodeURIComponent(`Order Issue: ${order.orderNumber}`)}`}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-brand-border bg-white hover:bg-brand-cream/40 text-brand-charcoal text-xs font-bold transition whitespace-nowrap shrink-0"
+              >
+                <LifeBuoy className="w-4 h-4 text-brand-coffee" /> Report Order Issue
+              </Link>
               {canCancel && !confirmingCancel && (
                 <button
                   type="button"
@@ -467,6 +474,12 @@ export default function CustomerOrderDetailPage() {
                         Code hint: {order.pickupCodeHint}
                       </span>
                     ) : null}
+                    <Link
+                      to={`/dashboard/support/new?category=PICKUP_ISSUE&orderId=${order.id}${order.cafe?.id ? `&cafeId=${order.cafe.id}` : ''}&subject=${encodeURIComponent(`Pickup Help: ${order.orderNumber}`)}`}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-brand-coffee hover:underline"
+                    >
+                      <LifeBuoy className="w-3.5 h-3.5" /> Pickup Help
+                    </Link>
                   </div>
 
                   {order.pickupSlotStart && (
@@ -694,8 +707,15 @@ export default function CustomerOrderDetailPage() {
                           )}
                         </div>
                       </div>
-                      <div className="font-extrabold text-sm text-brand-charcoal shrink-0 tabular-nums">
-                        ₱{item.totalPrice.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                      <div className="text-right shrink-0 space-y-0.5 tabular-nums">
+                        <div className="font-extrabold text-sm text-brand-charcoal">
+                          ₱{item.totalPrice.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                        </div>
+                        {(item.discountAmount ?? 0) > 0 && (
+                          <div className="text-[11px] font-semibold text-emerald-700">
+                            Saved ₱{Number(item.discountAmount).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -705,9 +725,17 @@ export default function CustomerOrderDetailPage() {
               {/* Public Delivery & Fulfillment Tracking Timeline */}
               {order.trackingEvents && order.trackingEvents.length > 0 && (
                 <div className="bg-white border border-brand-border rounded-3xl p-6 space-y-4 shadow-xs">
-                  <h2 className="font-serif font-bold text-lg text-brand-charcoal">
-                    Delivery &amp; Fulfillment Tracking
-                  </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-serif font-bold text-lg text-brand-charcoal">
+                      Delivery &amp; Fulfillment Tracking
+                    </h2>
+                    <Link
+                      to={`/dashboard/support/new?category=${order.fulfillmentMethod === 'CAFE_PICKUP' ? 'PICKUP_ISSUE' : 'DELIVERY_ISSUE'}&orderId=${order.id}${order.cafe?.id ? `&cafeId=${order.cafe.id}` : ''}&subject=${encodeURIComponent(`Tracking Issue: ${order.orderNumber}`)}`}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-brand-coffee hover:underline"
+                    >
+                      <LifeBuoy className="w-3.5 h-3.5" /> Report Delivery / Tracking Issue
+                    </Link>
+                  </div>
                   <div className="space-y-4">
                     {order.trackingEvents.map((ev, idx) => (
                       <div key={ev.id} className="flex items-start gap-3">
@@ -910,8 +938,8 @@ export default function CustomerOrderDetailPage() {
                             </div>
                           )}
 
-                          {canCustomerCancel && (
-                            <div>
+                          <div className="flex flex-wrap items-center gap-4 pt-1">
+                            {canCustomerCancel && (
                               <button
                                 type="button"
                                 disabled={busyReturnId === ret.id}
@@ -920,8 +948,14 @@ export default function CustomerOrderDetailPage() {
                               >
                                 Cancel Return Request
                               </button>
-                            </div>
-                          )}
+                            )}
+                            <Link
+                              to={`/dashboard/support/new?category=RETURN_ISSUE&orderId=${order.id}&returnRequestId=${ret.id}${order.cafe?.id ? `&cafeId=${order.cafe.id}` : ''}&subject=${encodeURIComponent(`Return Issue: ${ret.returnNumber}`)}`}
+                              className="inline-flex items-center gap-1 text-xs font-bold text-brand-coffee hover:underline"
+                            >
+                              <LifeBuoy className="w-3.5 h-3.5" /> Dispute / Get Help with Return
+                            </Link>
+                          </div>
                         </div>
                       );
                     })}
@@ -948,8 +982,16 @@ export default function CustomerOrderDetailPage() {
                             {rf.externalRefundRef && ` • Ref: ${rf.externalRefundRef}`}
                           </div>
                         </div>
-                        <div className="text-right font-extrabold text-emerald-800 tabular-nums">
-                          ₱{rf.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                        <div className="text-right space-y-1">
+                          <div className="font-extrabold text-emerald-800 tabular-nums">
+                            ₱{rf.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                          </div>
+                          <Link
+                            to={`/dashboard/support/new?category=REFUND_ISSUE&orderId=${order.id}&refundId=${rf.id}${order.cafe?.id ? `&cafeId=${order.cafe.id}` : ''}&subject=${encodeURIComponent(`Refund Inquiry: ${rf.refundNumber}`)}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-coffee hover:underline"
+                          >
+                            <LifeBuoy className="w-3 h-3" /> Refund Help
+                          </Link>
                         </div>
                       </div>
                     ))}
@@ -983,12 +1025,41 @@ export default function CustomerOrderDetailPage() {
                       ₱{deliveryFeeValue.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
-                  {order.discountAmount > 0 && (
+                  {(order.promotionDiscountAmount ?? 0) > 0 && (
                     <div className="flex justify-between text-emerald-700">
-                      <span>Discount</span>
-                      <span className="tabular-nums">
-                        -₱{order.discountAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                      <span>
+                        Promo Discount
+                        {order.appliedCouponCode ? ` (${order.appliedCouponCode})` : ''}
                       </span>
+                      <span className="tabular-nums font-semibold">
+                        -₱{Number(order.promotionDiscountAmount).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  )}
+                  {(order.deliveryDiscountAmount ?? 0) > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>Free Delivery Promo</span>
+                      <span className="tabular-nums font-semibold">
+                        -₱{Number(order.deliveryDiscountAmount).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  )}
+                  {order.discountAmount > 0 &&
+                    (order.promotionDiscountAmount ?? 0) === 0 &&
+                    (order.deliveryDiscountAmount ?? 0) === 0 && (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>Discount</span>
+                        <span className="tabular-nums">
+                          -₱{order.discountAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    )}
+                  {order.promotionSnapshotJson?.campaignName && (
+                    <div className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                      Applied Offer: <strong>{order.promotionSnapshotJson.campaignName}</strong>
+                      {order.appliedCouponCode && (
+                        <span className="font-mono ml-1.5">[{order.appliedCouponCode}]</span>
+                      )}
                     </div>
                   )}
                   <div className="pt-2 border-t border-brand-border flex justify-between items-baseline">
@@ -1003,6 +1074,14 @@ export default function CustomerOrderDetailPage() {
                       <span>₱{Number(order.totalRefundedAmount).toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
                     </div>
                   )}
+                  <div className="pt-3 border-t border-brand-border">
+                    <Link
+                      to={`/dashboard/support/new?category=PAYMENT_ISSUE&orderId=${order.id}${order.cafe?.id ? `&cafeId=${order.cafe.id}` : ''}&subject=${encodeURIComponent(`Payment Issue: ${order.orderNumber}`)}`}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-coffee hover:underline"
+                    >
+                      <LifeBuoy className="w-3.5 h-3.5" /> Report Payment or Billing Issue
+                    </Link>
+                  </div>
                 </div>
               </div>
 

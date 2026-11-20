@@ -22,6 +22,7 @@ import { storeService } from '@/services/storeService';
 import { CafeProduct, CafeProductCategory } from '@/types/store';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
+import { PromotionalBanner } from '@/components/promotions/PromotionalBanner';
 import toast from 'react-hot-toast';
 
 export default function ShopPage() {
@@ -168,6 +169,15 @@ export default function ShopPage() {
               </div>
             </div>
           </div>
+
+          <PromotionalBanner
+            cafeId={selectedCafeId || undefined}
+            limit={3}
+            compact
+            contained={false}
+            title="Active Store Coupons & Bundles"
+            subtitle="Copy a code below and apply it in your checkout summary."
+          />
 
           {/* Search & Filters */}
           <div className="bg-white border border-brand-border rounded-2xl p-5 shadow-xs space-y-4">

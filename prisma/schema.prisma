@@ -363,6 +363,24 @@ model User {
   approvedRefunds                CafeOrderRefund[]         @relation("ApprovedRefunds")
   processedRefunds               CafeOrderRefund[]         @relation("ProcessedRefunds")
   refundStatusChanges            CafeOrderRefundHistory[]  @relation("UserRefundStatusChanges")
+  customerSupportCases           SupportCase[]             @relation("CustomerSupportCases")
+  assignedAdminSupportCases      SupportCase[]             @relation("AssignedAdminSupportCases")
+  assignedOwnerSupportCases      SupportCase[]             @relation("AssignedOwnerSupportCases")
+  authoredSupportMessages        SupportCaseMessage[]      @relation("AuthoredSupportMessages")
+  uploadedSupportAttachments     SupportCaseAttachment[]   @relation("UploadedSupportAttachments")
+  assignedSupportCasesReceived   SupportCaseAssignment[]   @relation("AssignedSupportCasesReceived")
+  assignedSupportCasesGiven      SupportCaseAssignment[]   @relation("AssignedSupportCasesGiven")
+  supportStatusChanges           SupportCaseStatusHistory[] @relation("UserSupportStatusChanges")
+  resolvedSupportDisputes        SupportCaseResolution[]   @relation("ResolvedSupportDisputes")
+  updatedSupportSlaConfigs       SupportCaseSlaConfiguration[] @relation("UpdatedSupportSlaConfigs")
+  createdPromotionalCampaigns    PromotionalCampaign[]     @relation("CreatedPromotionalCampaigns")
+  moderatedPromotionalCampaigns  PromotionalCampaign[]     @relation("ModeratedPromotionalCampaigns")
+  createdPromotionalCoupons      PromotionalCoupon[]       @relation("CreatedPromotionalCoupons")
+  disabledPromotionalCoupons     PromotionalCoupon[]       @relation("DisabledPromotionalCoupons")
+  promotionalRedemptions         PromotionalRedemption[]   @relation("CustomerPromoRedemptions")
+  promotionalAnalyticsEvents     PromotionalAnalyticsEvent[] @relation("UserPromoAnalyticsEvents")
+  updatedPromotionPolicies       PlatformPromotionPolicy[] @relation("UpdatedPromotionPolicies")
+  marketingPreference            UserMarketingPreference?  @relation("UserMarketingPreference")
 
   @@map("users")
 }
@@ -450,6 +468,11 @@ model Cafe {
   pickupWindows         CafePickupWindow[]
   returnRequests        CafeReturnRequest[]
   refunds               CafeOrderRefund[]
+  supportCases          SupportCase[]
+  promotionalCampaigns  PromotionalCampaign[]
+  promotionalCoupons    PromotionalCoupon[]
+  promotionalRedemptions PromotionalRedemption[]
+  promotionalAnalyticsEvents PromotionalAnalyticsEvent[]
 
   @@index([status])
   @@index([city])
@@ -1415,6 +1438,7 @@ model CafeInquiry {
   event               CafeEvent?            @relation(fields: [eventId], references: [id], onDelete: SetNull)
   special             CafeSpecial?          @relation(fields: [specialId], references: [id], onDelete: SetNull)
   responses           CafeInquiryResponse[]
+  supportCases        SupportCase[]
 
   @@index([cafeId])
   @@index([userId])
@@ -1851,6 +1875,7 @@ model CafeProductCategory {
 
   cafe        Cafe?         @relation(fields: [cafeId], references: [id], onDelete: Cascade)
   products    CafeProduct[]
+  promotionalCampaignLinks PromotionalCampaignCategory[]
 
   @@unique([cafeId, slug])
   @@index([cafeId])
@@ -1892,6 +1917,7 @@ model CafeProduct {
   inventoryTxs       CafeInventoryTransaction[]
   cartItems          CafeCartItem[]
   orderItems         CafeOrderItem[]
+  promotionalCampaignLinks PromotionalCampaignProduct[]
 
   @@unique([cafeId, slug])
   @@index([cafeId])
@@ -2065,6 +2091,12 @@ model CafeOrder {
   shippingFee                 Decimal                        @default(0) @db.Decimal(12, 2)
   deliveryFee                 Decimal                        @default(0) @db.Decimal(12, 2)
   discountAmount              Decimal                        @default(0) @db.Decimal(12, 2)
+  appliedCampaignId           String?
+  appliedCouponId             String?
+  appliedCouponCode           String?                        @db.VarChar(64)
+  promotionDiscountAmount     Decimal                        @default(0) @db.Decimal(12, 2)
+  deliveryDiscountAmount      Decimal                        @default(0) @db.Decimal(12, 2)
+  promotionSnapshotJson       Json?
   totalAmount                 Decimal                        @db.Decimal(12, 2)
   totalRefundedAmount         Decimal                        @default(0) @db.Decimal(12, 2)
   currency                    String                         @default("PHP") @db.VarChar(3)
@@ -2117,6 +2149,8 @@ model CafeOrder {
   user                        User?                          @relation("CustomerOrders", fields: [userId], references: [id], onDelete: SetNull)
   processedBy                 User?                          @relation("ProcessedStoreOrders", fields: [processedByUserId], references: [id], onDelete: SetNull)
   pickupVerifiedBy            User?                          @relation("OrderPickupVerifier", fields: [pickupVerifiedByUserId], references: [id], onDelete: SetNull)
+  appliedCampaign             PromotionalCampaign?           @relation(fields: [appliedCampaignId], references: [id], onDelete: SetNull)
+  appliedCoupon               PromotionalCoupon?             @relation(fields: [appliedCouponId], references: [id], onDelete: SetNull)
   items                       CafeOrderItem[]
   statusHistory               CafeOrderStatusHistory[]
   payments                    CafeOrderPayment[]
@@ -2124,6 +2158,9 @@ model CafeOrder {
   returnRequests              CafeReturnRequest[]
   refunds                     CafeOrderRefund[]
   webhookEvents               DeliveryProviderWebhookEvent[]
+  supportCases                SupportCase[]
+  supportResolutions          SupportCaseResolution[]
+  promotionalRedemptions      PromotionalRedemption[]
 
   @@index([cafeId])
   @@index([userId])
@@ -2132,6 +2169,8 @@ model CafeOrder {
   @@index([paymentStatus])
   @@index([fulfillmentMethod])
   @@index([pickupSlotStart])
+  @@index([appliedCampaignId])
+  @@index([appliedCouponId])
   @@index([createdAt])
   @@index([orderNumber])
   @@map("cafe_orders")
@@ -2148,6 +2187,8 @@ model CafeOrderItem {
   quantity         Int
   returnedQuantity Int                 @default(0)
   refundedQuantity Int                 @default(0)
+  originalUnitPrice Decimal?           @db.Decimal(12, 2)
+  discountAmount   Decimal             @default(0) @db.Decimal(12, 2)
   unitPrice        Decimal             @db.Decimal(12, 2)
   lineTotal        Decimal             @db.Decimal(12, 2)
   currency         String              @default("PHP") @db.VarChar(3)
@@ -2458,6 +2499,8 @@ model CafeReturnRequest {
   items                CafeReturnItem[]
   statusHistory        CafeReturnStatusHistory[]
   refunds              CafeOrderRefund[]
+  supportCases         SupportCase[]
+  supportResolutions   SupportCaseResolution[]
 
   @@index([orderId])
   @@index([cafeId])
@@ -2543,6 +2586,8 @@ model CafeOrderRefund {
   approvedBy          User?                    @relation("ApprovedRefunds", fields: [approvedByUserId], references: [id], onDelete: SetNull)
   processedBy         User?                    @relation("ProcessedRefunds", fields: [processedByUserId], references: [id], onDelete: SetNull)
   history             CafeOrderRefundHistory[]
+  supportCases        SupportCase[]
+  supportResolutions  SupportCaseResolution[]
 
   @@index([orderId])
   @@index([cafeId])
@@ -2600,5 +2645,588 @@ model NotificationDeduplication {
   @@index([createdAt])
   @@map("notification_deduplications")
 }
+
+// ============================================================================
+// STAGE 47: CUSTOMER SUPPORT, ORDER DISPUTES & RESOLUTION CENTER
+// ============================================================================
+
+enum SupportCategory {
+  ORDER_ISSUE
+  PAYMENT_ISSUE
+  REFUND_ISSUE
+  RETURN_ISSUE
+  DELIVERY_ISSUE
+  PICKUP_ISSUE
+  PRODUCT_ISSUE
+  CAFE_SERVICE
+  ACCOUNT_ISSUE
+  LOYALTY_ISSUE
+  GIFT_CARD_ISSUE
+  RESERVATION_ISSUE
+  OTHER
+}
+
+enum SupportCaseStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  WAITING_FOR_CUSTOMER
+  WAITING_FOR_CAFE
+  ESCALATED
+  RESOLVED
+  CLOSED
+  REOPENED
+  CANCELLED
+}
+
+enum SupportPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum SupportMessageType {
+  CUSTOMER_MESSAGE
+  SUPPORT_MESSAGE
+  CAFE_OWNER_MESSAGE
+  SYSTEM_EVENT
+  INTERNAL_NOTE
+}
+
+enum SupportMessageVisibility {
+  PUBLIC
+  OWNER_AND_ADMIN
+  ADMIN_ONLY
+}
+
+enum SupportResolutionOutcome {
+  INFORMATION_PROVIDED
+  REPLACEMENT_APPROVED
+  RETURN_APPROVED
+  REFUND_APPROVED
+  PARTIAL_REFUND_APPROVED
+  CAFE_ACTION_REQUIRED
+  CUSTOMER_ACTION_REQUIRED
+  NO_ACTION_REQUIRED
+  ESCALATED_TO_MANAGEMENT
+}
+
+model SupportCase {
+  id                  String                     @id @default(cuid())
+  caseNumber          String                     @unique @db.VarChar(32)
+  customerId          String
+  cafeId              String?
+  orderId             String?
+  returnRequestId     String?
+  refundId            String?
+  inquiryId           String?
+  referenceType       String?                    @db.VarChar(50)
+  referenceId         String?                    @db.VarChar(100)
+  category            SupportCategory
+  subject             String                     @db.VarChar(200)
+  description         String                     @db.Text
+  status              SupportCaseStatus          @default(OPEN)
+  priority            SupportPriority            @default(NORMAL)
+  assignedAdminId     String?
+  assignedOwnerId     String?
+  resolutionSummary   String?                    @db.Text
+  firstResponseAt     DateTime?
+  firstResponseDueAt  DateTime?
+  resolutionDueAt     DateTime?
+  escalatedAt         DateTime?
+  escalationReason    String?                    @db.Text
+  resolvedAt          DateTime?
+  closedAt            DateTime?
+  reopenedAt          DateTime?
+  reopenCount         Int                        @default(0)
+  cancelledAt         DateTime?
+  deletedAt           DateTime?
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+
+  customer            User                       @relation("CustomerSupportCases", fields: [customerId], references: [id], onDelete: Cascade)
+  cafe                Cafe?                      @relation(fields: [cafeId], references: [id], onDelete: SetNull)
+  order               CafeOrder?                 @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  returnRequest       CafeReturnRequest?         @relation(fields: [returnRequestId], references: [id], onDelete: SetNull)
+  refund              CafeOrderRefund?           @relation(fields: [refundId], references: [id], onDelete: SetNull)
+  inquiry             CafeInquiry?               @relation(fields: [inquiryId], references: [id], onDelete: SetNull)
+  assignedAdmin       User?                      @relation("AssignedAdminSupportCases", fields: [assignedAdminId], references: [id], onDelete: SetNull)
+  assignedOwner       User?                      @relation("AssignedOwnerSupportCases", fields: [assignedOwnerId], references: [id], onDelete: SetNull)
+  messages            SupportCaseMessage[]
+  attachments         SupportCaseAttachment[]
+  assignments         SupportCaseAssignment[]
+  statusHistory       SupportCaseStatusHistory[]
+  resolution          SupportCaseResolution?
+
+  @@index([customerId])
+  @@index([cafeId])
+  @@index([orderId])
+  @@index([returnRequestId])
+  @@index([refundId])
+  @@index([inquiryId])
+  @@index([category])
+  @@index([status])
+  @@index([priority])
+  @@index([assignedAdminId])
+  @@index([assignedOwnerId])
+  @@index([createdAt])
+  @@index([resolvedAt])
+  @@index([firstResponseDueAt])
+  @@index([resolutionDueAt])
+  @@map("support_cases")
+}
+
+model SupportCaseMessage {
+  id              String                   @id @default(cuid())
+  caseId          String
+  authorUserId    String?
+  authorRole      String                   @db.VarChar(20)
+  authorName      String                   @db.VarChar(120)
+  messageType     SupportMessageType
+  visibilityScope SupportMessageVisibility @default(PUBLIC)
+  body            String                   @db.Text
+  isEditable      Boolean                  @default(false)
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  supportCase     SupportCase              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  author          User?                    @relation("AuthoredSupportMessages", fields: [authorUserId], references: [id], onDelete: SetNull)
+  attachments     SupportCaseAttachment[]
+
+  @@index([caseId])
+  @@index([authorUserId])
+  @@index([messageType])
+  @@index([visibilityScope])
+  @@index([createdAt])
+  @@map("support_case_messages")
+}
+
+model SupportCaseAttachment {
+  id               String                   @id @default(cuid())
+  caseId           String
+  messageId        String?
+  uploadedByUserId String?
+  originalFilename String                   @db.VarChar(255)
+  storageKey       String                   @unique @db.VarChar(255)
+  mimeType         String                   @db.VarChar(80)
+  sizeBytes        Int
+  visibilityScope  SupportMessageVisibility @default(PUBLIC)
+  createdAt        DateTime                 @default(now())
+
+  supportCase      SupportCase              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  message          SupportCaseMessage?      @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  uploadedBy       User?                    @relation("UploadedSupportAttachments", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([caseId])
+  @@index([messageId])
+  @@index([uploadedByUserId])
+  @@index([createdAt])
+  @@map("support_case_attachments")
+}
+
+model SupportCaseAssignment {
+  id               String      @id @default(cuid())
+  caseId           String
+  assigneeType     String      @db.VarChar(20)
+  assignedToUserId String?
+  assignedByUserId String?
+  notes            String?     @db.Text
+  createdAt        DateTime    @default(now())
+
+  supportCase      SupportCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  assignedTo       User?       @relation("AssignedSupportCasesReceived", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  assignedBy       User?       @relation("AssignedSupportCasesGiven", fields: [assignedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([caseId])
+  @@index([assignedToUserId])
+  @@index([createdAt])
+  @@map("support_case_assignments")
+}
+
+model SupportCaseStatusHistory {
+  id              String            @id @default(cuid())
+  caseId          String
+  fromStatus      SupportCaseStatus?
+  toStatus        SupportCaseStatus
+  reason          String?           @db.Text
+  changedByUserId String?
+  changedByRole   String?           @db.VarChar(20)
+  createdAt       DateTime          @default(now())
+
+  supportCase     SupportCase       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  changedBy       User?             @relation("UserSupportStatusChanges", fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([caseId])
+  @@index([createdAt])
+  @@map("support_case_status_history")
+}
+
+model SupportCaseResolution {
+  id                    String                   @id @default(cuid())
+  caseId                String                   @unique
+  outcome               SupportResolutionOutcome
+  summary               String                   @db.Text
+  investigationNotes    String?                  @db.Text
+  customerVisibleNotes  String?                  @db.Text
+  recommendedRefundAmount Decimal?               @db.Decimal(12, 2)
+  approvedRefundAmount  Decimal?                 @db.Decimal(12, 2)
+  linkedOrderId         String?
+  linkedReturnId        String?
+  linkedRefundId        String?
+  resolvedByUserId      String?
+  resolvedAt            DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+
+  supportCase           SupportCase              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  linkedOrder           CafeOrder?               @relation(fields: [linkedOrderId], references: [id], onDelete: SetNull)
+  linkedReturn          CafeReturnRequest?       @relation(fields: [linkedReturnId], references: [id], onDelete: SetNull)
+  linkedRefund          CafeOrderRefund?         @relation(fields: [linkedRefundId], references: [id], onDelete: SetNull)
+  resolvedBy            User?                    @relation("ResolvedSupportDisputes", fields: [resolvedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([outcome])
+  @@index([resolvedAt])
+  @@map("support_case_resolutions")
+}
+
+model SupportCaseSlaConfiguration {
+  id                         String          @id @default(cuid())
+  priority                   SupportPriority @unique
+  firstResponseTargetMinutes Int
+  resolutionTargetMinutes    Int
+  isBusinessHoursTarget      Boolean         @default(false)
+  businessHoursStart         String          @default("09:00") @db.VarChar(10)
+  businessHoursEnd           String          @default("18:00") @db.VarChar(10)
+  businessTimezone           String          @default("Asia/Manila") @db.VarChar(64)
+  updatedByUserId            String?
+  createdAt                  DateTime        @default(now())
+  updatedAt                  DateTime        @updatedAt
+
+  updatedBy                  User?           @relation("UpdatedSupportSlaConfigs", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@map("support_case_sla_configurations")
+}
+
+// ============================================================================
+// STAGE 48: ADVANCED CAFE MARKETING, CAMPAIGNS, COUPONS & PROMOTIONS
+// ============================================================================
+
+enum CampaignType {
+  PERCENTAGE_DISCOUNT
+  FIXED_AMOUNT_DISCOUNT
+  FREE_DELIVERY
+  BUY_X_GET_Y
+  PRODUCT_BUNDLE
+  SEASONAL_PROMOTION
+  NEW_CUSTOMER_PROMOTION
+  LOYALTY_MEMBER_PROMOTION
+  OTHER
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  EXPIRED
+  CANCELLED
+  ARCHIVED
+}
+
+enum CampaignScope {
+  CAFE
+  PLATFORM
+}
+
+enum DiscountValueType {
+  PERCENTAGE
+  FIXED_AMOUNT
+  FREE_DELIVERY
+  BUY_X_GET_Y
+  BUNDLE_FIXED_PRICE
+  BUNDLE_PERCENTAGE
+}
+
+enum CustomerEligibilityType {
+  ALL
+  NEW_CUSTOMERS
+  LOYALTY_MEMBERS
+}
+
+enum CouponStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+  CANCELLED
+}
+
+enum RedemptionStatus {
+  RESERVED
+  REDEEMED
+  RELEASED
+  REVERSED
+  CANCELLED
+}
+
+enum MarketingEventType {
+  CAMPAIGN_VIEW
+  CAMPAIGN_CLICK
+  COUPON_ATTEMPT_SUCCESS
+  COUPON_ATTEMPT_FAILED
+  RESERVATION_CREATED
+  RESERVATION_RELEASED
+  REDEMPTION_CONFIRMED
+  REDEMPTION_REVERSED
+}
+
+model PromotionalCampaign {
+  id                          String                        @id @default(cuid())
+  cafeId                      String?
+  scope                       CampaignScope                 @default(CAFE)
+  name                        String                        @db.VarChar(150)
+  slug                        String                        @unique @db.VarChar(180)
+  description                 String                        @db.Text
+  campaignType                CampaignType
+  status                      CampaignStatus                @default(DRAFT)
+  startAt                     DateTime
+  endAt                       DateTime
+  timezone                    String                        @default("Asia/Manila") @db.VarChar(64)
+  bannerImageUrl              String?                       @db.Text
+  bannerHeadline              String?                       @db.VarChar(180)
+  badgeText                   String?                       @db.VarChar(48)
+  isFeatured                  Boolean                       @default(false)
+  isPublic                    Boolean                       @default(true)
+  displayPriority             Int                           @default(0)
+  discountValueType           DiscountValueType             @default(PERCENTAGE)
+  discountValue               Decimal                       @default(0) @db.Decimal(12, 2)
+  maxDiscountAmount           Decimal?                      @db.Decimal(12, 2)
+  minOrderAmount              Decimal?                      @db.Decimal(12, 2)
+  buyQuantity                 Int?
+  getQuantity                 Int?
+  getDiscountPercent          Decimal?                      @default(100) @db.Decimal(5, 2)
+  bundleRequiredProductIds    String[]                      @default([])
+  bundlePrice                 Decimal?                      @db.Decimal(12, 2)
+  customerEligibility         CustomerEligibilityType       @default(ALL)
+  usageLimitTotal             Int?
+  usageLimitPerCustomer       Int?
+  currentReservedCount        Int                           @default(0)
+  currentRedeemedCount        Int                           @default(0)
+  allowStackWithFreeDelivery  Boolean                       @default(false)
+  allowStackWithLoyalty       Boolean                       @default(true)
+  allowStackWithGiftCard      Boolean                       @default(true)
+  allowStackWithBundles       Boolean                       @default(false)
+  stackableCampaignGroup      String?                       @db.VarChar(64)
+  appliesToAllProducts        Boolean                       @default(true)
+  moderationNotes             String?                       @db.Text
+  moderatedById               String?
+  moderatedAt                 DateTime?
+  createdById                 String
+  createdAt                   DateTime                      @default(now())
+  updatedAt                   DateTime                      @updatedAt
+
+  cafe                        Cafe?                         @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  createdBy                   User                          @relation("CreatedPromotionalCampaigns", fields: [createdById], references: [id], onDelete: Restrict)
+  moderatedBy                 User?                         @relation("ModeratedPromotionalCampaigns", fields: [moderatedById], references: [id], onDelete: SetNull)
+  eligibleProducts            PromotionalCampaignProduct[]
+  eligibleCategories          PromotionalCampaignCategory[]
+  coupons                     PromotionalCoupon[]
+  redemptions                 PromotionalRedemption[]
+  analyticsEvents             PromotionalAnalyticsEvent[]
+  orders                      CafeOrder[]
+
+  @@index([cafeId])
+  @@index([scope])
+  @@index([status])
+  @@index([campaignType])
+  @@index([startAt])
+  @@index([endAt])
+  @@index([isFeatured])
+  @@index([isPublic])
+  @@index([displayPriority])
+  @@map("promotional_campaigns")
+}
+
+model PromotionalCampaignProduct {
+  id         String              @id @default(cuid())
+  campaignId String
+  productId  String
+  createdAt  DateTime            @default(now())
+
+  campaign   PromotionalCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  product    CafeProduct         @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, productId])
+  @@index([campaignId])
+  @@index([productId])
+  @@map("promotional_campaign_products")
+}
+
+model PromotionalCampaignCategory {
+  id         String              @id @default(cuid())
+  campaignId String
+  categoryId String
+  createdAt  DateTime            @default(now())
+
+  campaign   PromotionalCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  category   CafeProductCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, categoryId])
+  @@index([campaignId])
+  @@index([categoryId])
+  @@map("promotional_campaign_categories")
+}
+
+model PromotionalCoupon {
+  id                         String                  @id @default(cuid())
+  campaignId                 String
+  cafeId                     String?
+  code                       String                  @db.VarChar(64)
+  normalizedCode             String                  @unique @db.VarChar(64)
+  description                String?                 @db.Text
+  discountValueType          DiscountValueType?
+  discountValue              Decimal?                @db.Decimal(12, 2)
+  maxDiscountAmount          Decimal?                @db.Decimal(12, 2)
+  minOrderAmount             Decimal?                @db.Decimal(12, 2)
+  usageLimitTotal            Int?
+  usageLimitPerCustomer      Int?
+  currentReservedCount       Int                     @default(0)
+  currentRedeemedCount       Int                     @default(0)
+  status                     CouponStatus            @default(ACTIVE)
+  startsAt                   DateTime?
+  endsAt                     DateTime?
+  appliesToAllCampaignProducts Boolean               @default(true)
+  eligibleProductIds         String[]                @default([])
+  eligibleCategoryIds        String[]                @default([])
+  allowStackWithGiftCard     Boolean?
+  allowStackWithLoyalty      Boolean?
+  allowStackWithFreeDelivery Boolean?
+  disabledReason             String?                 @db.Text
+  disabledByUserId           String?
+  disabledAt                 DateTime?
+  createdById                String
+  createdAt                  DateTime                @default(now())
+  updatedAt                  DateTime                @updatedAt
+
+  campaign                   PromotionalCampaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  cafe                       Cafe?                   @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  createdBy                  User                    @relation("CreatedPromotionalCoupons", fields: [createdById], references: [id], onDelete: Restrict)
+  disabledByUser             User?                   @relation("DisabledPromotionalCoupons", fields: [disabledByUserId], references: [id], onDelete: SetNull)
+  redemptions                PromotionalRedemption[]
+  analyticsEvents            PromotionalAnalyticsEvent[]
+  orders                     CafeOrder[]
+
+  @@index([campaignId])
+  @@index([cafeId])
+  @@index([status])
+  @@index([startsAt])
+  @@index([endsAt])
+  @@map("promotional_coupons")
+}
+
+model PromotionalRedemption {
+  id                      String              @id @default(cuid())
+  campaignId              String
+  couponId                String?
+  orderId                 String
+  cafeId                  String
+  userId                  String?
+  normalizedCode          String?             @db.VarChar(64)
+  status                  RedemptionStatus    @default(RESERVED)
+  subtotalBeforeDiscount  Decimal             @db.Decimal(12, 2)
+  productDiscountAmount   Decimal             @default(0) @db.Decimal(12, 2)
+  deliveryDiscountAmount  Decimal             @default(0) @db.Decimal(12, 2)
+  totalDiscountAmount     Decimal             @db.Decimal(12, 2)
+  currency                String              @default("PHP") @db.VarChar(3)
+  snapshotJson            Json?
+  reservedAt              DateTime            @default(now())
+  redeemedAt              DateTime?
+  releasedAt              DateTime?
+  reversedAt              DateTime?
+  releaseReason           String?             @db.Text
+  reversalReason          String?             @db.Text
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+
+  campaign                PromotionalCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  coupon                  PromotionalCoupon?  @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  order                   CafeOrder           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  cafe                    Cafe                @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  user                    User?               @relation("CustomerPromoRedemptions", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([orderId, campaignId])
+  @@index([campaignId])
+  @@index([couponId])
+  @@index([orderId])
+  @@index([cafeId])
+  @@index([userId])
+  @@index([status])
+  @@index([reservedAt])
+  @@map("promotional_redemptions")
+}
+
+model PromotionalAnalyticsEvent {
+  id             String               @id @default(cuid())
+  campaignId     String?
+  couponId       String?
+  cafeId         String?
+  userId         String?
+  eventType      MarketingEventType
+  normalizedCode String?              @db.VarChar(64)
+  metadataJson   Json?
+  createdAt      DateTime             @default(now())
+
+  campaign       PromotionalCampaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  coupon         PromotionalCoupon?   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  cafe           Cafe?                @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  user           User?                @relation("UserPromoAnalyticsEvents", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([campaignId])
+  @@index([couponId])
+  @@index([cafeId])
+  @@index([eventType])
+  @@index([createdAt])
+  @@map("promotional_analytics_events")
+}
+
+model PlatformPromotionPolicy {
+  id                              String   @id @default("default")
+  maxCouponsPerOrder              Int      @default(1)
+  allowPlatformWithCafeStacking   Boolean  @default(false)
+  allowFreeDeliveryStacking       Boolean  @default(true)
+  allowLoyaltyWithPromotions      Boolean  @default(true)
+  allowGiftCardWithPromotions     Boolean  @default(true)
+  allowBundlesWithCoupons         Boolean  @default(false)
+  marketingConsentRequired        Boolean  @default(true)
+  maxMarketingEmailsPerWeek       Int      @default(2)
+  updatedById                     String?
+  createdAt                       DateTime @default(now())
+  updatedAt                       DateTime @updatedAt
+
+  updatedBy                       User?    @relation("UpdatedPromotionPolicies", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("platform_promotion_policies")
+}
+
+model UserMarketingPreference {
+  id                         String    @id @default(cuid())
+  userId                     String    @unique
+  emailPromotionsEnabled     Boolean   @default(false)
+  campaignAnnouncementsEnabled Boolean @default(false)
+  loyaltyOffersEnabled       Boolean   @default(false)
+  unsubscribeToken           String    @unique @db.VarChar(96)
+  consentedAt                DateTime?
+  unsubscribedAt             DateTime?
+  consentSource              String?   @db.VarChar(80)
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+
+  user                       User      @relation("UserMarketingPreference", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([unsubscribeToken])
+  @@map("user_marketing_preferences")
+}
+
+
 
 

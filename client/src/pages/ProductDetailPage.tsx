@@ -22,6 +22,7 @@ import { storeService } from '@/services/storeService';
 import { CafeProduct, CafeProductVariant } from '@/types/store';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
+import { PromotionalBanner } from '@/components/promotions/PromotionalBanner';
 import toast from 'react-hot-toast';
 
 export default function ProductDetailPage() {
@@ -382,6 +383,18 @@ export default function ProductDetailPage() {
               </div>
             </div>
           </div>
+
+          {product.cafe && (
+            <PromotionalBanner
+              cafeId={product.cafe.id}
+              cafeSlug={product.cafe.slug}
+              limit={3}
+              compact
+              contained={false}
+              title={`Promotions from ${product.cafe.name}`}
+              subtitle="Check if this product qualifies for an active cafe offer."
+            />
+          )}
 
           {/* Full Description & Cafe Info */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">

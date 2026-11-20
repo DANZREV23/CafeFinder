@@ -17,7 +17,8 @@ import {
   ShieldCheck,
   Send,
   X,
-  RefreshCw
+  RefreshCw,
+  LifeBuoy,
 } from 'lucide-react';
 import { CafeGiftCard, CafeGiftCardTransaction } from '../types/giftCard';
 import { giftCardService } from '../services/giftCardService';
@@ -454,6 +455,13 @@ export const CustomerGiftCardsPage: React.FC = () => {
                       >
                         View Details
                       </button>
+
+                      <Link
+                        to={`/dashboard/support/new?category=GIFT_CARD_ISSUE&referenceType=GIFT_CARD&referenceId=${card.id}${card.cafeId ? `&cafeId=${card.cafeId}` : ''}&subject=${encodeURIComponent(`Gift Card Support (${card.codeHint || card.id})`)}`}
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-800 hover:bg-stone-50 dark:hover:bg-stone-800 text-amber-700 dark:text-amber-400 font-semibold text-xs transition"
+                      >
+                        <LifeBuoy className="w-3.5 h-3.5" /> Support
+                      </Link>
                     </div>
                   </div>
                 );
@@ -627,12 +635,20 @@ export const CustomerGiftCardsPage: React.FC = () => {
                 )}
               </div>
 
-              <button
-                onClick={() => setSelectedCardDetail(null)}
-                className="w-full py-2.5 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-700 dark:text-stone-300 hover:bg-stone-50 transition"
-              >
-                Close
-              </button>
+              <div className="flex gap-2">
+                <Link
+                  to={`/dashboard/support/new?category=GIFT_CARD_ISSUE&referenceType=GIFT_CARD&referenceId=${selectedCardDetail.id}${selectedCardDetail.cafeId ? `&cafeId=${selectedCardDetail.cafeId}` : ''}&subject=${encodeURIComponent(`Gift Card Issue (${selectedCardDetail.codeHint || selectedCardDetail.id})`)}`}
+                  className="w-1/2 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-xs font-bold text-amber-900 flex items-center justify-center gap-1.5 transition"
+                >
+                  <LifeBuoy className="w-3.5 h-3.5" /> Report Gift Card Issue
+                </Link>
+                <button
+                  onClick={() => setSelectedCardDetail(null)}
+                  className="w-1/2 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-700 dark:text-stone-300 hover:bg-stone-50 transition"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         )}

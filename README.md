@@ -259,6 +259,41 @@ The platform implements an authoritative monetary-value gift card and digital vo
 
 ---
 
+### 8. Stage 47 — Customer Support, Order Disputes & Resolution Center
+
+- **Database Migration (`20261120000000_stage47_support_disputes`)**:
+  - Added models: `SupportCase`, `SupportCaseMessage`, `SupportCaseAttachment`, `SupportCaseAssignment`, `SupportCaseStatusHistory`, `SupportCaseResolution`, and `SupportCaseSlaConfiguration`, linked cleanly to `User`, `Cafe`, `CafeInquiry`, `CafeOrder`, `CafeReturnRequest`, and `CafeOrderRefund`.
+- **Centralized Support Portal & Contextual Entry Points**:
+  - **Customer Support Center (`/dashboard/support`, `/dashboard/support/new`, `/dashboard/support/:caseId`)**: Open support cases or disputes linked to orders, returns, refunds, inquiries, loyalty transactions/redemptions, or gift cards, track SLA response/resolution targets, attach private evidence images, reply on case threads, reopen eligible resolved cases within 30 days, close resolved cases, or cancel unworked cases.
+  - **Non-Auto-Creating Contextual Links**: Direct support links from Order Details, Payment Details, Pickup & Delivery Tracking, Return Requests, Refund Records, Loyalty Ledger & Redemptions, Gift Card Statements, and Cafe Inquiries prefill `/dashboard/support/new` without creating duplicate cases automatically.
+- **Role-Scoped Collaboration & Privacy Isolation**:
+  - **Two-Tier Message & Note Scopes**: Strictly separates `PUBLIC`, `OWNER_AND_ADMIN`, and `ADMIN_ONLY` messages/attachments so internal staff notes and confidential `investigationNotes` never leak to customers, and `ADMIN_ONLY` records never leak to cafe owners.
+  - **Owner Support Portal (`/owner/support`)**: Scoped strictly to owned cafes with public replies, `OWNER_AND_ADMIN` internal notes, `WAITING_FOR_CUSTOMER` / `IN_PROGRESS` transitions, and mandatory-reason escalations to Admin.
+  - **Admin Support & Dispute Operations (`/admin/support`)**: Real-time KPIs, SLA breach flags, multi-filter queue, staff assignments, linked order/payment/tracking/return/refund inspection snapshots, business-hours & calendar SLA target editor, and structured `SupportCaseResolution` recording (without automatically mutating order balances or issuing refunds).
+- **Private Evidence Storage & Scheduled Maintenance (`support-sla-maintenance`)**:
+  - Stores uploaded JPEG/PNG/WebP support attachments outside public `/uploads` (`./storage/support-attachments/`) verified via magic bytes and served exclusively through participant-authorized `GET /api/support/attachments/:attachmentId`.
+  - Automated maintenance job scans active cases for breached SLAs (deduplicated via `NotificationDeduplication`) and removes orphaned temporary files older than 24 hours.
+
+---
+
+### 9. Stage 48 — Advanced Cafe Marketing, Campaigns, Coupons & Promotional Management
+
+- **Database Migration (`20261121000000_stage48_marketing_promotions`)**:
+  - Added models: `PromotionalCampaign`, `PromotionalCampaignProduct`, `PromotionalCampaignCategory`, `PromotionalCoupon`, `PromotionalRedemption`, `PromotionalAnalyticsEvent`, `PlatformPromotionPolicy`, and `UserMarketingPreference`.
+  - Extended `CafeOrder` (`promotionDiscountAmount`, `deliveryDiscountAmount`, `appliedCampaignId`, `appliedCouponId`, `appliedCouponCode`, `promotionSnapshotJson`) and `CafeOrderItem` (`originalUnitPrice`, `discountAmount`).
+- **Authoritative Server-Side Discount Engine (`discountEngineService`)**:
+  - Evaluates all rules strictly server-side using fixed-point `Prisma.Decimal` math across **Percentage Discounts** (with optional max caps), **Fixed Amount Discounts**, **Free Local Delivery**, **Buy X Get Y** (discounting lowest-priced eligible items deterministically), and **Product Bundles** (`BUNDLE_FIXED_PRICE`).
+  - Validates campaign schedule windows + IANA timezones, per-cafe/platform scope, minimum eligible spend, total & per-customer usage caps, customer eligibility (`ALL`, `NEW_CUSTOMERS`, `LOYALTY_MEMBERS`), product/category restrictions, and stacking policies (Gift Cards, Loyalty perks, Free Delivery).
+- **Atomic Coupon Reservation & Financial Lifecycle Integrity**:
+  - Coupon codes are normalized (uppercase, trimmed) and reserved as `RESERVED` atomically inside checkout transactions before transitioning to `REDEEMED` upon verified payment confirmation, `RELEASED` upon cancellation/expiration, or `REVERSED` upon full refund.
+  - Owner and platform analytics strictly separate **Verified Paid Revenue** from **Pending Unpaid Orders** and exclude customer PII.
+- **Public Discovery, Checkout Quote, Owner Portal, Admin Governance & Consent Controls**:
+  - **Public & Customer Routes**: `/promotions`, `/promotions/:slug`, `/cafes/:slug/promotions`, `/checkout` coupon preview (`POST /api/promotions/validate`), `/profile` Marketing Communications preferences (`GET/PUT /api/users/me/marketing-preferences`), and tokenized `/unsubscribe/:token` (`POST /api/promotions/unsubscribe/:token`).
+  - **Owner Portal (`/owner/marketing`)**: Campaign builder with banner uploads (`/api/owner/marketing/banners/upload`), cryptographic coupon generator (`GET /api/owner/marketing/coupons/generate-code`), stacking controls, and verified promotional analytics.
+  - **Admin Portal (`/admin/promotions`)**: Cross-cafe campaign & coupon moderation, Platform-wide Campaign Builder (`scope: PLATFORM`), global `PlatformPromotionPolicy` stacking & email-frequency configuration, redemption audit logs, and `promotion-lifecycle-maintenance` scheduled job.
+
+---
+
 ## 👥 Demo & Role Credentials
 
 | Role | Email | Password | Primary Portal Route |
@@ -446,7 +481,8 @@ Choose the path matching your database setup:
   # - 20261113000000_cafe_accepted_payments
   # - 20261117000000_cafe_sandbox_payments
   # - 20261118000000_cafe_open_24_7
-  # - 20261119000000_stage46_fulfillment_returns)
+  # - 20261119000000_stage46_fulfillment_returns
+  # - 20261120000000_stage47_support_disputes)
   npx prisma migrate status
 
   # Apply all pending migrations non-destructively
@@ -459,7 +495,7 @@ Choose the path matching your database setup:
 
 - **Path B — Embedded Local PostgreSQL (`PGlite` on port `5445`):**
   1. Run `npm run db:generate` so the Prisma client matches the updated schema.
-  2. When the server restarts in Step 7, `server/src/config/localDbServer.ts` automatically runs idempotent `IF NOT EXISTS` schema updates for Stage 40–46 tables (fulfillment, pickup windows, delivery zones, tracking events, returns, refunds, webhooks, notification deduplication), `acceptedPayments` columns, `cafe_sandbox_payment_configs` / `cafe_sandbox_payments`, and the `isOpen247` columns/indexes without modifying existing user or cafe records.
+  2. When the server restarts in Step 7, `server/src/config/localDbServer.ts` automatically runs idempotent `IF NOT EXISTS` schema updates for Stage 40–47 tables (support cases/disputes/SLA configs, fulfillment, pickup windows, delivery zones, tracking events, returns, refunds, webhooks, notification deduplication), `acceptedPayments` columns, `cafe_sandbox_payment_configs` / `cafe_sandbox_payments`, and the `isOpen247` columns/indexes without modifying existing user or cafe records.
 
 #### Step 6: Type-Check, Preflight Test, and Compile Production Bundles
 Verify code integrity before restarting the live process:
@@ -590,6 +626,7 @@ npm run rollback
 | `npx tsx server/src/scripts/seed-store.ts` | Seeds sample retail cafe store products, categories, and variants | ✅ Yes |
 | `npx tsx server/src/scripts/test-stage44-giftcards.ts` | Runs the full 11-step Stage 44 gift cards and monetary ledger lifecycle test suite | ✅ Yes |
 | `npx tsx server/src/scripts/test-stage46-fulfillment-returns.ts` | Runs the Stage 46 fulfillment, pickup verification, delivery zone, webhook, return inspection & refund suite | ✅ Yes |
+| `npx tsx server/src/scripts/test-stage47-support-disputes.ts` | Runs the Stage 47 support cases, privacy isolation, attachments, SLA & dispute resolution suite | ✅ Yes |
 | `npx tsx server/src/scripts/test-loyalty.ts` | Runs the loyalty rewards and check-in visit test suite | ✅ Yes |
 | `npm run db:seed` | Wipes and populates fresh demonstration records | ⚠️ **Fresh installs only** |
 

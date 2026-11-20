@@ -8,6 +8,8 @@ import { ClaimController } from '../controllers/claimController.js';
 import { GiftCardController } from '../controllers/giftCardController.js';
 import { storeController } from '../controllers/storeController.js';
 import { fulfillmentController } from '../controllers/fulfillmentController.js';
+import { supportController } from '../controllers/supportController.js';
+import { promotionMarketingController } from '../controllers/promotionMarketingController.js';
 import { uploadOwnerPhoto, uploadMedia } from '../middleware/uploadMiddleware.js';
 import { submissionRateLimit, ownerActionRateLimit } from '../config/security.js';
 
@@ -144,6 +146,25 @@ router.post('/store/returns/:returnId/inspect', ownerActionRateLimit, fulfillmen
 router.post('/store/orders/:orderId/refunds', ownerActionRateLimit, fulfillmentController.initiateRefund);
 router.post('/store/refunds/:refundId/verify', ownerActionRateLimit, fulfillmentController.confirmManualRefund);
 router.get('/store/cafes/:cafeId/refunds', fulfillmentController.getOwnerRefunds);
+
+// Stage 47 Owner Support & Dispute Management
+router.get('/support/analytics', supportController.getOwnerSupportAnalytics);
+router.get('/support/cases', supportController.listOwnerCases);
+router.get('/support/cases/:caseId', supportController.getOwnerCaseById);
+router.post('/support/cases/:caseId/messages', ownerActionRateLimit, supportController.addOwnerMessage);
+router.patch('/support/cases/:caseId/status', ownerActionRateLimit, supportController.ownerUpdateCaseStatus);
+
+// Stage 48 Cafe Marketing, Campaigns, Coupons & Promotional Management
+router.get('/marketing/cafes/:cafeId/campaigns', promotionMarketingController.getOwnerCampaigns);
+router.post('/marketing/cafes/:cafeId/campaigns', ownerActionRateLimit, promotionMarketingController.createOwnerCampaign);
+router.post('/marketing/banners/upload', ownerActionRateLimit, uploadMedia.single('image'), promotionMarketingController.uploadCampaignBanner);
+router.patch('/marketing/campaigns/:campaignId', ownerActionRateLimit, promotionMarketingController.updateOwnerCampaign);
+router.patch('/marketing/campaigns/:campaignId/status', ownerActionRateLimit, promotionMarketingController.updateOwnerCampaignStatus);
+router.get('/marketing/cafes/:cafeId/coupons', promotionMarketingController.getOwnerCoupons);
+router.post('/marketing/cafes/:cafeId/coupons', ownerActionRateLimit, promotionMarketingController.createOwnerCoupon);
+router.get('/marketing/coupons/generate-code', promotionMarketingController.previewGeneratedCouponCode);
+router.patch('/marketing/coupons/:couponId/status', ownerActionRateLimit, promotionMarketingController.updateOwnerCouponStatus);
+router.get('/marketing/cafes/:cafeId/analytics', promotionMarketingController.getOwnerMarketingAnalytics);
 
 export default router;
 

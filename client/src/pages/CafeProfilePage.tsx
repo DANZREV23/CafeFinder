@@ -67,6 +67,7 @@ import { ReportModal } from "@/components/reviews/ReportModal";
 import { OwnerResponseModal } from "@/components/reviews/OwnerResponseModal";
 import { CafeLoyaltySection } from "@/components/cafe/CafeLoyaltySection";
 import { CafeStoreSection } from "@/components/cafe/CafeStoreSection";
+import { PromotionalBanner } from "@/components/promotions/PromotionalBanner";
 
 export default function CafeProfilePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -714,6 +715,17 @@ export default function CafeProfilePage() {
 
               {/* Menu Highlights */}
               <CafeMenuHighlights />
+
+              {/* Cafe Promotions & Coupons */}
+              <PromotionalBanner
+                cafeId={cafe.id}
+                cafeSlug={cafe.slug}
+                limit={3}
+                compact
+                contained={false}
+                title={`Active Offers from ${cafe.name}`}
+                subtitle="Use these verified codes or bundles during online checkout."
+              />
 
               {/* Cafe Online Store & Merchandise */}
               <CafeStoreSection cafeId={cafe.id} cafeName={cafe.name} />

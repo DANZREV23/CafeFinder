@@ -34,6 +34,8 @@ const JOB_CONFIG = [
   { id: 'release-cleanup', label: 'Release Cleanup', icon: History, color: 'stone', description: 'Clean up old deployment release directories to save disk space.' },
   { id: 'certificate-monitoring', label: 'SSL Certificate Monitor', icon: ShieldCheck, color: 'stone', description: 'Check the status and expiration of the system SSL certificate.' },
   { id: 'fulfillment-maintenance', label: 'Fulfillment & Returns Maintenance', icon: RefreshCw, color: 'amber', description: 'Expire uncollected pickup slots (>24h), flag overdue paid orders (>48h), detect stuck returns/deliveries, and clean temp return photos.' },
+  { id: 'support-sla-maintenance', label: 'Support SLA & Attachment Maintenance', icon: RefreshCw, color: 'amber', description: 'Scan active support cases for breached SLA deadlines, alert assigned staff without duplicate notifications, and clean orphaned support files.' },
+  { id: 'promotion-lifecycle-maintenance', label: 'Promotion Lifecycle & Coupons Maintenance', icon: RefreshCw, color: 'amber', description: 'Activate scheduled promotional campaigns on startAt, expire ended campaigns and coupons, and release stale reservations tied to cancelled/failed orders.' },
 ];
 
 export const MaintenanceJobs: React.FC = () => {

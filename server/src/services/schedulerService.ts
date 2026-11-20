@@ -22,6 +22,14 @@ export class SchedulerService {
             const { returnsRefundsService } = await import('./returnsRefundsService.js');
             await returnsRefundsService.runMaintenanceJobs();
           } catch (_) {}
+          try {
+            const { supportService } = await import('./supportService.js');
+            await supportService.runMaintenanceJobs();
+          } catch (_) {}
+          try {
+            const { marketingCampaignService } = await import('./marketingCampaignService.js');
+            await marketingCampaignService.runPromotionMaintenanceJobs();
+          } catch (_) {}
           return { processedCount: 1, successCount: 1, failureCount: 0 };
         });
       } catch (err) {

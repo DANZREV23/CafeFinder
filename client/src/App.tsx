@@ -130,6 +130,16 @@ const OwnerReturnsPage = lazy(() => import('./pages/OwnerReturnsPage'));
 const AdminStorePage = lazy(() => import('./pages/admin/AdminStorePage'));
 const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage'));
 const AdminSandboxPaymentsPage = lazy(() => import('./pages/admin/AdminSandboxPaymentsPage'));
+const CustomerSupportPage = lazy(() => import('./pages/CustomerSupportPage'));
+const CustomerSupportNewPage = lazy(() => import('./pages/CustomerSupportNewPage'));
+const CustomerSupportDetailPage = lazy(() => import('./pages/CustomerSupportDetailPage'));
+const OwnerSupportPage = lazy(() => import('./pages/OwnerSupportPage'));
+const AdminSupportPage = lazy(() => import('./pages/admin/AdminSupportPage'));
+const PromotionsPage = lazy(() => import('@/pages/PromotionsPage'));
+const PromotionDetailPage = lazy(() => import('@/pages/PromotionDetailPage'));
+const MarketingUnsubscribePage = lazy(() => import('@/pages/MarketingUnsubscribePage'));
+const OwnerMarketingPage = lazy(() => import('@/pages/OwnerMarketingPage'));
+const AdminPromotionsPage = lazy(() => import('./pages/admin/AdminPromotionsPage'));
 
 export default function App() {
   return (
@@ -177,6 +187,12 @@ export default function App() {
                 {/* Events & Specials Discovery */}
                 <Route path="/events" element={<EventsPage />} />
                 <Route path="/specials" element={<EventsPage />} />
+
+                {/* Promotions, Campaigns & Marketing Unsubscribe (Stage 48) */}
+                <Route path="/promotions" element={<PromotionsPage />} />
+                <Route path="/promotions/:slug" element={<PromotionDetailPage />} />
+                <Route path="/cafes/:slug/promotions" element={<PromotionsPage />} />
+                <Route path="/unsubscribe/:token" element={<MarketingUnsubscribePage />} />
 
                 <Route path="/offline" element={<OfflinePage />} />
 
@@ -256,6 +272,11 @@ export default function App() {
                 {/* Customer Store Orders (Stage 45) */}
                 <Route path="/dashboard/orders" element={<ProtectedRoute><CustomerOrdersPage /></ProtectedRoute>} />
                 <Route path="/dashboard/orders/:orderId" element={<ProtectedRoute><CustomerOrderDetailPage /></ProtectedRoute>} />
+
+                {/* Customer Support & Resolution Center (Stage 47) */}
+                <Route path="/dashboard/support" element={<ProtectedRoute><CustomerSupportPage /></ProtectedRoute>} />
+                <Route path="/dashboard/support/new" element={<ProtectedRoute><CustomerSupportNewPage /></ProtectedRoute>} />
+                <Route path="/dashboard/support/:caseId" element={<ProtectedRoute><CustomerSupportDetailPage /></ProtectedRoute>} />
                 
                 <Route path="/owner" element={
                   <RoleRoute allowedRoles={['OWNER', 'ADMIN']}>
@@ -297,6 +318,8 @@ export default function App() {
                 <Route path="/owner/cafes/:id/store" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerStorePage /></RoleRoute>} />
                 <Route path="/owner/fulfillment" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerFulfillmentPage /></RoleRoute>} />
                 <Route path="/owner/returns" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerReturnsPage /></RoleRoute>} />
+                <Route path="/owner/support" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerSupportPage /></RoleRoute>} />
+                <Route path="/owner/marketing" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerMarketingPage /></RoleRoute>} />
                 
                 <Route path="/admin" element={
                   <RoleRoute allowedRoles={['ADMIN']}>
@@ -356,6 +379,8 @@ export default function App() {
                   <Route path="gift-cards" element={<AdminGiftCardsPage />} />
                   <Route path="store" element={<AdminStorePage />} />
                   <Route path="orders" element={<AdminOrdersPage />} />
+                  <Route path="support" element={<AdminSupportPage />} />
+                  <Route path="promotions" element={<AdminPromotionsPage />} />
                   <Route path="sandbox-payments" element={<AdminSandboxPaymentsPage />} />
                 </Route>
                 

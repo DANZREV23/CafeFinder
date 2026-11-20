@@ -31,6 +31,17 @@ export enum EmailTemplate {
   RETURN_REQUEST_RECEIVED_OWNER = 'RETURN_REQUEST_RECEIVED_OWNER',
   RETURN_STATUS_UPDATED = 'RETURN_STATUS_UPDATED',
   REFUND_STATUS_UPDATED = 'REFUND_STATUS_UPDATED',
+  SUPPORT_CASE_CREATED = 'SUPPORT_CASE_CREATED',
+  SUPPORT_CASE_ASSIGNED = 'SUPPORT_CASE_ASSIGNED',
+  SUPPORT_CASE_MESSAGE_RECEIVED = 'SUPPORT_CASE_MESSAGE_RECEIVED',
+  SUPPORT_CASE_ESCALATED = 'SUPPORT_CASE_ESCALATED',
+  SUPPORT_CASE_RESOLVED = 'SUPPORT_CASE_RESOLVED',
+  SUPPORT_CASE_REOPENED = 'SUPPORT_CASE_REOPENED',
+  SUPPORT_CASE_SLA_BREACH = 'SUPPORT_CASE_SLA_BREACH',
+  PROMO_CAMPAIGN_ACTIVATED = 'PROMO_CAMPAIGN_ACTIVATED',
+  PROMO_CAMPAIGN_EXPIRED = 'PROMO_CAMPAIGN_EXPIRED',
+  PROMO_COUPON_REDEEMED = 'PROMO_COUPON_REDEEMED',
+  PROMO_CAMPAIGN_MODERATED = 'PROMO_CAMPAIGN_MODERATED',
 }
 
 export interface EmailOptions {
@@ -275,5 +286,88 @@ export interface EmailPayloads {
     status: string;
     reason?: string;
     orderUrl: string;
+  };
+  [EmailTemplate.SUPPORT_CASE_CREATED]: {
+    recipientName: string;
+    caseNumber: string;
+    category: string;
+    subject: string;
+    priority: string;
+    caseUrl: string;
+  };
+  [EmailTemplate.SUPPORT_CASE_ASSIGNED]: {
+    recipientName: string;
+    caseNumber: string;
+    category: string;
+    subject: string;
+    priority: string;
+    caseUrl: string;
+  };
+  [EmailTemplate.SUPPORT_CASE_MESSAGE_RECEIVED]: {
+    recipientName: string;
+    caseNumber: string;
+    senderLabel: string;
+    subject: string;
+    caseUrl: string;
+  };
+  [EmailTemplate.SUPPORT_CASE_ESCALATED]: {
+    recipientName: string;
+    caseNumber: string;
+    priority: string;
+    subject: string;
+    caseUrl: string;
+  };
+  [EmailTemplate.SUPPORT_CASE_RESOLVED]: {
+    recipientName: string;
+    caseNumber: string;
+    outcomeLabel: string;
+    subject: string;
+    resolutionSummary: string;
+    caseUrl: string;
+  };
+  [EmailTemplate.SUPPORT_CASE_REOPENED]: {
+    recipientName: string;
+    caseNumber: string;
+    subject: string;
+    caseUrl: string;
+  };
+  [EmailTemplate.SUPPORT_CASE_SLA_BREACH]: {
+    recipientName: string;
+    caseNumber: string;
+    priority: string;
+    breachType: string;
+    caseUrl: string;
+  };
+  [EmailTemplate.PROMO_CAMPAIGN_ACTIVATED]: {
+    ownerName: string;
+    cafeName: string;
+    campaignName: string;
+    startAtText: string;
+    endAtText: string;
+    manageUrl: string;
+  };
+  [EmailTemplate.PROMO_CAMPAIGN_EXPIRED]: {
+    ownerName: string;
+    cafeName: string;
+    campaignName: string;
+    redeemedCount: number;
+    manageUrl: string;
+  };
+  [EmailTemplate.PROMO_COUPON_REDEEMED]: {
+    ownerName: string;
+    cafeName: string;
+    couponCode: string;
+    campaignName: string;
+    orderNumber: string;
+    discountAmount: string;
+    manageUrl: string;
+  };
+  [EmailTemplate.PROMO_CAMPAIGN_MODERATED]: {
+    ownerName: string;
+    cafeName: string;
+    campaignName: string;
+    actionLabel: string;
+    reason?: string;
+    manageUrl: string;
   };
 }

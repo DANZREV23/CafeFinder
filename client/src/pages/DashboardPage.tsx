@@ -8,7 +8,8 @@ import { CafeListSection } from '@/components/dashboard/CafeListSection';
 import { getDashboardData, DashboardData } from '@/services/dashboardService';
 import { useAuth } from '@/contexts/AuthContext';
 import { Navigate, Link } from 'react-router-dom';
-import { Loader2, Settings, User, FolderHeart, ChevronRight, Package } from 'lucide-react';
+import { Loader2, Settings, User, FolderHeart, ChevronRight, Package, LifeBuoy, Tag } from 'lucide-react';
+import { PromotionalBanner } from '@/components/promotions/PromotionalBanner';
 
 const DashboardPage: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
@@ -66,6 +67,20 @@ const DashboardPage: React.FC = () => {
                 <span>My Store Orders</span>
               </Link>
               <Link 
+                to="/promotions" 
+                className="flex items-center gap-2 px-4 py-2 bg-stone-100 text-stone-700 rounded-lg hover:bg-stone-200 transition-colors text-sm font-medium"
+              >
+                <Tag className="w-4 h-4 text-brand-coffee" />
+                <span>Promotions</span>
+              </Link>
+              <Link 
+                to="/dashboard/support" 
+                className="flex items-center gap-2 px-4 py-2 bg-stone-100 text-stone-700 rounded-lg hover:bg-stone-200 transition-colors text-sm font-medium"
+              >
+                <LifeBuoy className="w-4 h-4 text-brand-coffee" />
+                <span>Support Center</span>
+              </Link>
+              <Link 
                 to="/profile" 
                 className="flex items-center gap-2 px-4 py-2 bg-stone-100 text-stone-700 rounded-lg hover:bg-stone-200 transition-colors text-sm font-medium"
               >
@@ -98,6 +113,15 @@ const DashboardPage: React.FC = () => {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Main Content (Left/Center) */}
                 <div className="lg:col-span-2 space-y-12">
+                  <PromotionalBanner
+                    featuredOnly
+                    limit={2}
+                    compact
+                    contained={false}
+                    title="Active Deals & Coupons"
+                    subtitle="Exclusive cafe store discounts and loyalty offers available right now."
+                  />
+
                   <CafeListSection 
                     title="Recommendations for You" 
                     subtitle="Matched from your coffee taste, saved spots, and amenities"

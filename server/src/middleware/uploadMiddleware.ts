@@ -8,7 +8,9 @@ import {
   SUBMISSION_UPLOAD_DIR,
   MEDIA_UPLOAD_DIR,
   RETURN_UPLOAD_DIR,
+  SUPPORT_UPLOAD_DIR,
   MAX_FILE_SIZE,
+  SUPPORT_ATTACHMENT_MAX_SIZE,
   ALLOWED_MIME_TYPES,
 } from '../config/upload.js';
 
@@ -66,5 +68,11 @@ export const uploadMedia = multer({
 export const uploadReturnPhoto = multer({
   storage: createStorage(RETURN_UPLOAD_DIR, 'temp-ret-'),
   limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter,
+});
+
+export const uploadSupportAttachment = multer({
+  storage: createStorage(SUPPORT_UPLOAD_DIR, 'sup-'),
+  limits: { fileSize: SUPPORT_ATTACHMENT_MAX_SIZE },
   fileFilter,
 });

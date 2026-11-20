@@ -23,6 +23,7 @@ import {
   hashPickupCode,
   secureCompareHashes,
 } from '../utils/orderSecurity.js';
+import { discountEngineService } from './discountEngineService.js';
 
 const Decimal = Prisma.Decimal;
 const CLIENT_BASE = process.env.CLIENT_URL || 'http://localhost:3000';
@@ -221,19 +222,21 @@ export class FulfillmentService {
     return this.getPickupWindows(cafeId);
   }
 
-  async getAvailablePickupSlots(cafeId: string, dateStr: string) {
+  async getAvailablePickupSlots(
+    cafeId: string,
+    dateStr: string,
+    db: Prisma.TransactionClient | typeof prisma = prisma
+  ) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
       throw new AppError('Date must be in YYYY-MM-DD format', 400);
     }
 
-    const [cafe, settings, windows] = await Promise.all([
-      prisma.cafe.findUnique({
-        where: { id: cafeId },
-        include: { hours: true },
-      }),
-      prisma.cafeStoreSettings.findUnique({ where: { cafeId } }),
-      prisma.cafePickupWindow.findMany({ where: { cafeId, active: true } }),
-    ]);
+    const cafe = await db.cafe.findUnique({
+      where: { id: cafeId },
+      include: { hours: true },
+    });
+    const settings = await db.cafeStoreSettings.findUnique({ where: { cafeId } });
+    const windows = await db.cafePickupWindow.findMany({ where: { cafeId, active: true } });
 
     if (!cafe) throw new AppError('Cafe not found', 404);
     if (!settings?.storeEnabled || !settings?.allowPickup) {
@@ -334,7 +337,7 @@ export class FulfillmentService {
     const dayStartUtc = zonedDateTimeToUtc(year, month, day, 0, 0, tz);
     const dayEndUtc = zonedDateTimeToUtc(year, month, day, 23, 59, tz);
 
-    const bookedOrders = await prisma.cafeOrder.findMany({
+    const bookedOrders = await db.cafeOrder.findMany({
       where: {
         cafeId,
         fulfillmentMethod: FulfillmentMethod.CAFE_PICKUP,
@@ -422,7 +425,7 @@ export class FulfillmentService {
     const parts = getZonedDateParts(slotStart, tz);
     const dateStr = `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
 
-    const availability = await this.getAvailablePickupSlots(cafeId, dateStr);
+    const availability = await this.getAvailablePickupSlots(cafeId, dateStr, tx);
     const matched = availability.slots.find(
       (s) => new Date(s.slotStart).getTime() === slotStart.getTime()
     );
@@ -596,19 +599,18 @@ export class FulfillmentService {
       latitude?: number;
       longitude?: number;
       subtotal?: number;
-    }
+    },
+    db: Prisma.TransactionClient | typeof prisma = prisma
   ) {
-    const [cafe, settings, zones] = await Promise.all([
-      prisma.cafe.findUnique({
-        where: { id: cafeId },
-        select: { id: true, name: true, city: true, latitude: true, longitude: true },
-      }),
-      prisma.cafeStoreSettings.findUnique({ where: { cafeId } }),
-      prisma.cafeDeliveryZone.findMany({
-        where: { cafeId, active: true },
-        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-      }),
-    ]);
+    const cafe = await db.cafe.findUnique({
+      where: { id: cafeId },
+      select: { id: true, name: true, city: true, latitude: true, longitude: true },
+    });
+    const settings = await db.cafeStoreSettings.findUnique({ where: { cafeId } });
+    const zones = await db.cafeDeliveryZone.findMany({
+      where: { cafeId, active: true },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
 
     if (!cafe) throw new AppError('Cafe not found', 404);
     if (!settings?.allowLocalDelivery) {
@@ -1129,6 +1131,12 @@ export class FulfillmentService {
             }
           }
         }
+        await discountEngineService.releaseOrReverseOrderRedemptionsInTx(
+          tx,
+          order.id,
+          input.cancelReason || 'Fulfillment cancelled',
+          'CANCEL'
+        );
       }
 
       if (mappedOrderStatus !== order.status) {

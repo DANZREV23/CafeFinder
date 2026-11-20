@@ -12,6 +12,8 @@ import {
   ShoppingBag,
   KeyRound,
   RotateCcw,
+  LifeBuoy,
+  Megaphone,
 } from 'lucide-react';
 import { MainLayout } from '../components/layout/MainLayout';
 import { PageContainer } from '../components/layout/PageContainer';
@@ -172,6 +174,28 @@ export default function OwnerDashboardPage() {
             </p>
             <div className="mt-8 flex items-center gap-2 text-sm font-bold text-brand-coffee">
               Manage Returns <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          <Link to="/owner/support" className="rounded-[40px] border border-brand-border bg-white p-10 hover:border-brand-coffee transition-all group shadow-sm hover:shadow-xl">
+            <LifeBuoy className="w-10 h-10 text-brand-coffee mb-8 group-hover:scale-110 transition-transform duration-500" />
+            <h2 className="text-2xl font-serif font-bold text-brand-charcoal">Customer Support</h2>
+            <p className="mt-2 text-brand-muted leading-relaxed font-medium">
+              Respond to order disputes, delivery issues, and support cases for your cafes or escalate to Admin.
+            </p>
+            <div className="mt-8 flex items-center gap-2 text-sm font-bold text-brand-coffee">
+              Open Support Queue <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          <Link to="/owner/marketing" className="rounded-[40px] border border-brand-border bg-white p-10 hover:border-brand-coffee transition-all group shadow-sm hover:shadow-xl">
+            <Megaphone className="w-10 h-10 text-brand-coffee mb-8 group-hover:scale-110 transition-transform duration-500" />
+            <h2 className="text-2xl font-serif font-bold text-brand-charcoal">Marketing &amp; Promotions</h2>
+            <p className="mt-2 text-brand-muted leading-relaxed font-medium">
+              Create promotional campaigns, issue coupon codes, configure stacking rules, and track verified revenue.
+            </p>
+            <div className="mt-8 flex items-center gap-2 text-sm font-bold text-brand-coffee">
+              Manage Campaigns <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 

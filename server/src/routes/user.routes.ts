@@ -4,6 +4,7 @@ import { DashboardController } from '../controllers/dashboardController.js';
 import { UserController } from '../controllers/userController.js';
 import { FollowController } from '../controllers/followController.js';
 import { InquiryController } from '../controllers/inquiryController.js';
+import { promotionMarketingController } from '../controllers/promotionMarketingController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { uploadAvatar } from '../middleware/uploadMiddleware.js';
 import { inquiryRateLimit } from '../config/security.js';
@@ -43,5 +44,9 @@ router.get('/:id/public-profile', userController.getPublicProfile);
 router.get('/preferences', requireAuth, userController.getPreferences);
 router.put('/preferences', requireAuth, userController.updatePreferences);
 router.delete('/preferences', requireAuth, userController.resetPreferences);
+
+// Explicit Stage 48 Customer Marketing Consent & Notification Preferences
+router.get('/me/marketing-preferences', requireAuth, promotionMarketingController.getUserMarketingPreferences);
+router.put('/me/marketing-preferences', requireAuth, promotionMarketingController.updateUserMarketingPreferences);
 
 export default router;

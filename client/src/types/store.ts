@@ -351,7 +351,9 @@ export interface CafeOrderItem {
   returnedQuantity?: number;
   refundedQuantity?: number;
   remainingReturnableQuantity?: number;
+  originalUnitPrice?: number;
   unitPrice: number;
+  discountAmount?: number;
   totalPrice: number;
   lineTotal?: number;
 }
@@ -535,6 +537,22 @@ export interface CafeOrder {
   shippingFee: number;
   deliveryFee?: number;
   discountAmount: number;
+  promotionDiscountAmount?: number;
+  deliveryDiscountAmount?: number;
+  appliedCampaignId?: string | null;
+  appliedCouponId?: string | null;
+  appliedCouponCode?: string | null;
+  promotionSnapshotJson?: {
+    campaignId?: string;
+    campaignName?: string;
+    campaignSlug?: string;
+    scope?: string;
+    discountValueType?: string;
+    couponCode?: string | null;
+    productDiscountAmount?: string;
+    deliveryDiscountAmount?: string;
+    totalDiscountAmount?: string;
+  } | null;
   totalAmount: number;
   totalRefundedAmount?: number;
   currency: string;
