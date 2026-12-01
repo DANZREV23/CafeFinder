@@ -303,8 +303,18 @@ export class LoyaltyService {
 
     const now = new Date();
 
-    const program = await prisma.cafeLoyaltyProgram.findUnique({
-      where: { cafeId: cafe.id },
+    const program = await prisma.cafeLoyaltyProgram.findFirst({
+      where: {
+        OR: [
+          { cafeId: cafe.id },
+          {
+            scope: 'ORGANIZATION',
+            status: LoyaltyProgramStatus.ACTIVE,
+            organization: { status: 'ACTIVE' },
+            eligibleBranches: { some: { cafeId: cafe.id } },
+          },
+        ],
+      },
       include: {
         rewards: {
           where: {
@@ -585,8 +595,18 @@ export class LoyaltyService {
       throw new AppError('Cafe not found or not published', 404);
     }
 
-    const program = await prisma.cafeLoyaltyProgram.findUnique({
-      where: { cafeId: cafe.id },
+    const program = await prisma.cafeLoyaltyProgram.findFirst({
+      where: {
+        OR: [
+          { cafeId: cafe.id },
+          {
+            scope: 'ORGANIZATION',
+            status: LoyaltyProgramStatus.ACTIVE,
+            organization: { status: 'ACTIVE' },
+            eligibleBranches: { some: { cafeId: cafe.id, canEarn: true } },
+          },
+        ],
+      },
     });
 
     if (!program || program.status !== LoyaltyProgramStatus.ACTIVE) {
@@ -791,8 +811,18 @@ export class LoyaltyService {
       throw new AppError('Cafe not found', 404);
     }
 
-    const program = await prisma.cafeLoyaltyProgram.findUnique({
-      where: { cafeId: cafe.id },
+    const program = await prisma.cafeLoyaltyProgram.findFirst({
+      where: {
+        OR: [
+          { cafeId: cafe.id },
+          {
+            scope: 'ORGANIZATION',
+            status: LoyaltyProgramStatus.ACTIVE,
+            organization: { status: 'ACTIVE' },
+            eligibleBranches: { some: { cafeId: cafe.id, canEarn: true } },
+          },
+        ],
+      },
     });
 
     if (!program || program.status !== LoyaltyProgramStatus.ACTIVE || !program.pointsEnabled) {
@@ -850,6 +880,7 @@ export class LoyaltyService {
       data: {
         programId: program.id,
         accountId: account.id,
+        branchCafeId: cafe.id,
         status: VisitCheckInStatus.PENDING,
         visitNotes: cleanNotes,
         pointsAwarded: 0,

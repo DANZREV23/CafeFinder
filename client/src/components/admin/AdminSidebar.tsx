@@ -29,11 +29,16 @@ import {
   Truck,
   LifeBuoy,
   Tag,
+  Megaphone,
+  BarChart3,
+  ShieldAlert,
+  Building2,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  appVersion?: string;
 }
 
 interface NavItem {
@@ -55,6 +60,8 @@ const SIDEBAR_SECTIONS: NavSection[] = [
   {
     items: [
       { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+      { to: '/admin/analytics/executive', label: 'Executive Analytics', icon: BarChart3 },
+      { to: '/admin/analytics/data-quality', label: 'Analytics Quality', icon: ShieldAlert },
     ],
   },
   {
@@ -74,12 +81,14 @@ const SIDEBAR_SECTIONS: NavSection[] = [
     title: 'DIRECTORY',
     items: [
       { to: '/admin/cafes', label: 'Cafes', icon: MapPin },
+      { to: '/admin/organizations', label: 'Organizations', icon: Building2 },
       { to: '/admin/sandbox-payments', label: 'Sandbox Payments', icon: FlaskConical },
       { to: '/admin/loyalty', label: 'Loyalty & Rewards', icon: Award },
       { to: '/admin/gift-cards', label: 'Gift Cards & Ledger', icon: Gift },
       { to: '/admin/store', label: 'Store & Merchandise', icon: ShoppingBag },
       { to: '/admin/orders', label: 'Orders & Returns', icon: Truck },
       { to: '/admin/promotions', label: 'Promotions & Coupons', icon: Tag },
+      { to: '/admin/advertising', label: 'Advertising & Ads', icon: Megaphone },
     ],
   },
   {
@@ -115,8 +124,12 @@ const SIDEBAR_SECTIONS: NavSection[] = [
   },
 ];
 
-export const AdminSidebar: React.FC<AdminSidebarProps> = ({ isOpen, onClose }) => {
+export const AdminSidebar: React.FC<AdminSidebarProps> = ({ isOpen, onClose, appVersion }) => {
   const location = useLocation();
+  const displayVersion = (
+    appVersion ||
+    (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.9')
+  ).replace(/^v/i, '');
 
   return (
     <>
@@ -242,7 +255,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ isOpen, onClose }) =
         <div className="p-3 shrink-0 border-t border-white/[0.06] space-y-2">
           <div className="p-3 rounded-xl bg-[#1b1816] border border-white/[0.06]">
             <div className="text-[10px] font-bold text-stone-400 uppercase tracking-wider font-mono">
-              CAFEFINDER V2.0
+              CAFEFINDER V{displayVersion}
             </div>
             <div className="text-[11px] text-stone-500 font-medium mt-0.5">
               Moderation Dashboard

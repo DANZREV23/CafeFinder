@@ -15,7 +15,10 @@ import {
   ChevronRight,
   RotateCcw,
   Layers,
-  ArrowUpRight
+  ArrowUpRight,
+  GitCommit,
+  PlusCircle,
+  FileText
 } from 'lucide-react';
 import { adminService } from '@/services/adminService';
 import { formatDistanceToNow, format } from 'date-fns';
@@ -24,18 +27,26 @@ import { clsx } from 'clsx';
 
 export const AdminDeploymentsPage: React.FC = () => {
   const [release, setRelease] = useState<any>(null);
+  const [changelog, setChangelog] = useState<any>(null);
   const [deployments, setDeployments] = useState<any[]>([]);
   const [pagination, setPagination] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDeployment, setSelectedDeployment] = useState<any | null>(null);
+  const [showBumpModal, setShowBumpModal] = useState(false);
+  const [showRawMarkdown, setShowRawMarkdown] = useState(false);
+  const [bumping, setBumping] = useState(false);
+  const [bumpLevel, setBumpLevel] = useState<'patch' | 'minor' | 'major'>('patch');
+  const [changeType, setChangeType] = useState<'update' | 'feature' | 'fix'>('update');
+  const [releaseNote, setReleaseNote] = useState('');
 
   const fetchData = async (isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
-      const [relRes, depRes] = await Promise.all([
+      const [relRes, depRes, chgRes] = await Promise.all([
         adminService.getReleaseMetadata(),
         adminService.getDeployments({ page: 1, limit: 15 }),
+        adminService.getChangelog(20),
       ]);
 
       if (relRes.success) setRelease(relRes.data);
@@ -43,6 +54,7 @@ export const AdminDeploymentsPage: React.FC = () => {
         setDeployments(depRes.data.deployments);
         setPagination(depRes.data.pagination);
       }
+      if (chgRes.success) setChangelog(chgRes.data);
     } catch (err: any) {
       console.error('Failed to load deployment data:', err);
       toast.error('Could not load deployment history');
@@ -55,6 +67,32 @@ export const AdminDeploymentsPage: React.FC = () => {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const handleBumpVersion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBumping(true);
+    try {
+      const res = await adminService.bumpVersion({
+        bump: bumpLevel,
+        changeType,
+        note: releaseNote.trim() || undefined,
+        force: true,
+      });
+      if (res.success && res.data) {
+        toast.success(`Version incremented to v${res.data.version} and documented in CHANGELOG.md`);
+        window.dispatchEvent(new CustomEvent('cafefinder:version-updated', { detail: res.data.version }));
+        setShowBumpModal(false);
+        setReleaseNote('');
+        await fetchData(true);
+      } else {
+        toast.error(res.error?.message || 'Failed to increment version');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not increment version');
+    } finally {
+      setBumping(false);
+    }
+  };
 
   const formatUptime = (seconds: number) => {
     const days = Math.floor(seconds / (3600 * 24));
@@ -117,15 +155,50 @@ export const AdminDeploymentsPage: React.FC = () => {
             Production release tracking, migration safety, health verification, and rollback control
           </p>
         </div>
-        <button
-          onClick={() => fetchData(true)}
-          disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-stone-200 rounded-xl text-stone-700 hover:bg-stone-50 transition-all shadow-sm active:scale-95 disabled:opacity-50"
-        >
-          <RefreshCw className={clsx("w-4 h-4", refreshing && "animate-spin")} />
-          <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowBumpModal(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-amber-600 text-white rounded-xl hover:bg-amber-700 transition-all shadow-sm text-sm font-semibold active:scale-95"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Document & Increment Version</span>
+          </button>
+          <button
+            onClick={() => fetchData(true)}
+            disabled={refreshing}
+            className="flex items-center gap-2 px-4 py-2 bg-white border border-stone-200 rounded-xl text-stone-700 hover:bg-stone-50 transition-all shadow-sm active:scale-95 disabled:opacity-50"
+          >
+            <RefreshCw className={clsx("w-4 h-4", refreshing && "animate-spin")} />
+            <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
+        </div>
       </div>
+
+      {/* Pending Change Detection Banner */}
+      {release?.pendingChanges?.hasChanges && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <GitCommit className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-bold text-amber-950">
+                {release.pendingChanges.totalChangedFiles} unversioned workspace change(s) detected
+              </p>
+              <p className="text-xs text-amber-800 mt-0.5">
+                Next build (<code className="font-mono">npm run build</code>) or manual increment will automatically advance{' '}
+                <span className="font-mono font-semibold">v{release.version}</span> to{' '}
+                <span className="font-mono font-semibold">v{release.pendingChanges.nextPatchVersion}</span> and update{' '}
+                <code className="font-mono">CHANGELOG.md</code>.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => setShowBumpModal(true)}
+            className="px-3.5 py-2 bg-amber-700 text-white rounded-xl text-xs font-semibold hover:bg-amber-800 transition-colors shrink-0"
+          >
+            Increment to v{release.pendingChanges.nextPatchVersion}
+          </button>
+        </div>
+      )}
 
       {/* Active Release Card */}
       <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm">
@@ -138,7 +211,7 @@ export const AdminDeploymentsPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <h2 className="text-xl font-bold text-stone-900">CafeFinder Production</h2>
                 <span className="bg-stone-900 text-stone-100 font-mono text-xs px-2.5 py-0.5 rounded-md font-semibold">
-                  v{release?.version || '1.0.0'}
+                  v{release?.version || '1.0.9'}
                 </span>
               </div>
               <p className="text-sm text-stone-500 mt-0.5">Active Release Manifest & Operational Environment</p>
@@ -341,6 +414,77 @@ export const AdminDeploymentsPage: React.FC = () => {
         )}
       </div>
 
+      {/* Release Changelog & Auto-Version History */}
+      <div className="bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-sm">
+        <div className="p-6 border-b border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-stone-100 rounded-xl text-stone-700">
+              <FileText className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-stone-900">Release Changelog & Auto-Version History</h2>
+              <p className="text-xs text-stone-500 mt-0.5">
+                Automatic SHA-256 change-tracked version increments and release documentation (baseline v1.0.9)
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => setShowRawMarkdown((v) => !v)}
+            className="px-3 py-1.5 text-xs font-semibold border border-stone-200 rounded-lg text-stone-700 hover:bg-stone-50 transition-colors"
+          >
+            {showRawMarkdown ? 'Structured View' : 'View CHANGELOG.md'}
+          </button>
+        </div>
+
+        {showRawMarkdown ? (
+          <pre className="p-6 bg-stone-950 text-stone-100 text-xs font-mono overflow-x-auto max-h-96 whitespace-pre-wrap">
+            {changelog?.markdown || 'No CHANGELOG.md recorded yet.'}
+          </pre>
+        ) : (
+          <div className="divide-y divide-stone-100">
+            {(changelog?.entries || []).length === 0 ? (
+              <div className="p-8 text-center text-sm text-stone-500">
+                No version history entries recorded yet.
+              </div>
+            ) : (
+              (changelog?.entries || []).map((entry: any, idx: number) => (
+                <div key={`${entry.version}-${idx}`} className="p-5 hover:bg-stone-50/50 transition-colors">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-stone-900 text-white">
+                        v{entry.version}
+                      </span>
+                      <span className="text-[11px] font-semibold uppercase px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">
+                        {entry.changeType || 'update'} • {entry.bumpType}
+                      </span>
+                      {entry.previousVersion && entry.bumpType !== 'init' && (
+                        <span className="text-xs font-mono text-stone-500">
+                          from v{entry.previousVersion}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs text-stone-500">
+                      {entry.releasedAt ? format(new Date(entry.releasedAt), 'yyyy-MM-dd HH:mm') : ''}
+                    </span>
+                  </div>
+                  <p className="text-sm text-stone-800 font-medium">{entry.summary}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-stone-500 font-mono">
+                    <span>fingerprint: {entry.fingerprint?.slice(0, 12)}</span>
+                    {entry.actor && <span>by: {entry.actor}</span>}
+                    {entry.changedFiles && (
+                      <span>
+                        +{entry.changedFiles.added?.length || 0} / ~{entry.changedFiles.modified?.length || 0} / -
+                        {entry.changedFiles.removed?.length || 0} files
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Database Rollback Warning Card */}
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-amber-900">
         <div className="flex items-start gap-3">
@@ -356,6 +500,82 @@ export const AdminDeploymentsPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Version Increment Modal */}
+      {showBumpModal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden">
+            <div className="p-5 border-b border-stone-200 flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-stone-900">Document & Increment Version</h3>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Updates package.json, version-state.json, CHANGELOG.md, and release.json
+                </p>
+              </div>
+              <button
+                onClick={() => setShowBumpModal(false)}
+                className="text-stone-400 hover:text-stone-600 p-1.5 rounded-lg hover:bg-stone-100"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleBumpVersion} className="p-5 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">Increment Level</label>
+                  <select
+                    value={bumpLevel}
+                    onChange={(e) => setBumpLevel(e.target.value as any)}
+                    className="w-full px-3 py-2 border border-stone-200 rounded-xl text-sm bg-white"
+                  >
+                    <option value="patch">Patch (v{release?.pendingChanges?.nextPatchVersion || 'next'})</option>
+                    <option value="minor">Minor (v{release?.pendingChanges?.nextMinorVersion || 'next'})</option>
+                    <option value="major">Major (v{release?.pendingChanges?.nextMajorVersion || 'next'})</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">Change Category</label>
+                  <select
+                    value={changeType}
+                    onChange={(e) => setChangeType(e.target.value as any)}
+                    className="w-full px-3 py-2 border border-stone-200 rounded-xl text-sm bg-white"
+                  >
+                    <option value="update">Update / Enhancement</option>
+                    <option value="feature">New Feature</option>
+                    <option value="fix">Bug Fix / Security</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">Release Note / Summary</label>
+                <textarea
+                  rows={3}
+                  value={releaseNote}
+                  onChange={(e) => setReleaseNote(e.target.value)}
+                  placeholder="Describe what was updated, added, or fixed..."
+                  className="w-full px-3 py-2 border border-stone-200 rounded-xl text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBumpModal(false)}
+                  className="px-4 py-2 border border-stone-200 rounded-xl text-xs font-semibold text-stone-700 hover:bg-stone-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={bumping}
+                  className="px-4 py-2 bg-amber-600 text-white rounded-xl text-xs font-semibold hover:bg-amber-700 disabled:opacity-50"
+                >
+                  {bumping ? 'Updating...' : 'Confirm Increment'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Details Modal */}
       {selectedDeployment && (

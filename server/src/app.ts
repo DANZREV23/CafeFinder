@@ -46,6 +46,11 @@ import storeRoutes from './routes/store.routes.js';
 import webhookRoutes from './routes/webhook.routes.js';
 import supportRoutes from './routes/support.routes.js';
 import promotionRoutes from './routes/promotion.routes.js';
+import advertisingRoutes from './routes/advertising.routes.js';
+import biAnalyticsRoutes from './routes/biAnalytics.routes.js';
+import organizationRoutes from './routes/organization.routes.js';
+import workforceOrgRoutes from './routes/workforceOrg.routes.js';
+import staffMeRoutes from './routes/staffMe.routes.js';
 
 const getCurrentDir = () => {
   if (typeof __dirname !== 'undefined') {
@@ -141,7 +146,7 @@ export async function createApp(httpServer?: http.Server) {
       }
     },
     credentials: true,
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-auth-token', 'X-Requested-With', 'Accept', 'X-Correlation-Id'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-auth-token', 'x-organization-id', 'X-Requested-With', 'Accept', 'X-Correlation-Id'],
     exposedHeaders: ['Authorization', 'x-auth-token'],
   }));
   app.use(morgan('dev'));
@@ -205,6 +210,11 @@ export async function createApp(httpServer?: http.Server) {
   app.use('/api/webhooks', webhookRoutes);
   app.use('/api/support', supportRoutes);
   app.use('/api/promotions', promotionRoutes);
+  app.use('/api/advertising', advertisingRoutes);
+  app.use('/api/analytics', biAnalyticsRoutes);
+  app.use('/api/organizations', organizationRoutes);
+  app.use('/api/organization', workforceOrgRoutes);
+  app.use('/api/staff/me', staffMeRoutes);
 
   // SEO Routes (Robots and Sitemap)
   app.use('/', seoRoutes);

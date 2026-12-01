@@ -169,6 +169,8 @@ export class DiscountEngineService {
             include: {
               eligibleProducts: { select: { productId: true } },
               eligibleCategories: { select: { categoryId: true } },
+              eligibleBranches: { where: { isEligible: true }, select: { cafeId: true } },
+              organization: { select: { id: true, status: true } },
             },
           },
         },
@@ -192,6 +194,8 @@ export class DiscountEngineService {
         include: {
           eligibleProducts: { select: { productId: true } },
           eligibleCategories: { select: { categoryId: true } },
+          eligibleBranches: { where: { isEligible: true }, select: { cafeId: true } },
+          organization: { select: { id: true, status: true } },
         },
       });
       if (!campaignRecord) {
@@ -214,10 +218,20 @@ export class DiscountEngineService {
       return zeroResult(reason);
     };
 
-    // 1. Verify Cafe Scope & Ownership Scope
+    // 1. Verify Cafe Scope & Organization Branch Eligibility
     if (campaignRecord.scope === CampaignScope.CAFE) {
       if (!campaignRecord.cafeId || campaignRecord.cafeId !== params.cafeId) {
         return logFail('This promotion does not apply to this cafe');
+      }
+    } else if (campaignRecord.scope === CampaignScope.ORGANIZATION) {
+      if (!campaignRecord.organizationId || campaignRecord.organization?.status !== 'ACTIVE') {
+        return logFail('This organization promotion is currently inactive or suspended');
+      }
+      const eligibleBranchSet = new Set<string>(
+        (campaignRecord.eligibleBranches || []).map((b: any) => b.cafeId)
+      );
+      if (!eligibleBranchSet.has(params.cafeId)) {
+        return logFail('This organization promotion does not apply to this branch');
       }
     }
     if (couponRecord?.cafeId && couponRecord.cafeId !== params.cafeId) {
@@ -225,9 +239,12 @@ export class DiscountEngineService {
     }
 
     // 2. Verify Campaign & Coupon Status & Schedule
+    const tz = campaignRecord.timezone || 'Asia/Manila';
     if (campaignRecord.status !== CampaignStatus.ACTIVE) {
       if (campaignRecord.status === CampaignStatus.SCHEDULED) {
-        return logFail('This promotion has not started yet');
+        return logFail(
+          `This promotion has not started yet (scheduled for ${this.formatScheduleTime(campaignRecord.startAt, tz)})`
+        );
       }
       if (campaignRecord.status === CampaignStatus.PAUSED) {
         return logFail('This promotion is currently paused');
@@ -235,7 +252,9 @@ export class DiscountEngineService {
       return logFail('This promotion is no longer active');
     }
     if (now < new Date(campaignRecord.startAt)) {
-      return logFail('This promotion has not started yet');
+      return logFail(
+        `This promotion has not started yet (starts ${this.formatScheduleTime(campaignRecord.startAt, tz)})`
+      );
     }
     if (now > new Date(campaignRecord.endAt)) {
       return logFail('This promotional campaign has expired');
@@ -246,7 +265,9 @@ export class DiscountEngineService {
         return logFail(`Coupon "${couponRecord.code}" is ${couponRecord.status.toLowerCase()}`);
       }
       if (couponRecord.startsAt && now < new Date(couponRecord.startsAt)) {
-        return logFail(`Coupon "${couponRecord.code}" is not active yet`);
+        return logFail(
+          `Coupon "${couponRecord.code}" is not active yet (starts ${this.formatScheduleTime(couponRecord.startsAt, tz)})`
+        );
       }
       if (couponRecord.endsAt && now > new Date(couponRecord.endsAt)) {
         return logFail(`Coupon "${couponRecord.code}" has expired`);
@@ -988,6 +1009,23 @@ export class DiscountEngineService {
       });
     } catch {
       // non-fatal
+    }
+  }
+
+  private formatScheduleTime(dateVal: Date | string, timeZone = 'Asia/Manila'): string {
+    try {
+      const d = dateVal instanceof Date ? dateVal : new Date(dateVal);
+      const formatted = new Intl.DateTimeFormat('en-PH', {
+        timeZone: timeZone || 'Asia/Manila',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      }).format(d);
+      return `${formatted} ${timeZone || 'Asia/Manila'}`;
+    } catch {
+      return new Date(dateVal).toISOString();
     }
   }
 

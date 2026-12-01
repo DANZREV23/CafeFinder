@@ -4,6 +4,7 @@ import { HeroSearch } from '../components/home/HeroSearch';
 import { RecommendedForYou } from '../components/home/RecommendedForYou';
 import { TrendingCafes } from '../components/home/TrendingCafes';
 import { PromotionalBanner } from '../components/promotions/PromotionalBanner';
+import { SponsoredAdSlot } from '@/components/advertising/SponsoredAdSlot';
 import { TimeSensitiveDiscovery } from '../components/home/TimeSensitiveDiscovery';
 import { CuratedLists } from '../components/home/CuratedLists';
 import { VibeExplorer } from '../components/home/VibeExplorer';
@@ -31,6 +32,13 @@ const HomePage: React.FC = () => {
         <HeroSearch />
         
         <RecommendedForYou />
+
+        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-4">
+          <SponsoredAdSlot
+            placementKey="HOMEPAGE_FEATURED"
+            title="Featured Partner Cafes"
+          />
+        </div>
 
         <TrendingCafes />
 

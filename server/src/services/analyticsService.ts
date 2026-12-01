@@ -1,5 +1,6 @@
 import { CafeAnalyticsEventType } from '@prisma/client';
 import { AnalyticsRepository } from '../repositories/analyticsRepository.js';
+import { analyticsCacheService } from './analyticsCacheService.js';
 import crypto from 'crypto';
 import { subDays, startOfDay, endOfDay, differenceInDays } from 'date-fns';
 
@@ -30,20 +31,24 @@ export class AnalyticsService {
         return null; // Skip duplicate
       }
 
-      return this.repository.recordEvent({
+      const created = await this.repository.recordEvent({
         cafeId,
         userId,
         eventType,
         visitorHash
       });
+      analyticsCacheService.invalidateCafe(cafeId);
+      return created;
     }
 
     // Other events (clicks) - simpler deduplication or always record
-    return this.repository.recordEvent({
+    const created = await this.repository.recordEvent({
       cafeId,
       userId,
       eventType
     });
+    analyticsCacheService.invalidateCafe(cafeId);
+    return created;
   }
 
   async getCafeAnalytics(cafeId: string, options: { from: Date, to: Date, interval: 'day' | 'week' | 'month' }) {

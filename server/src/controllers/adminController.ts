@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { z } from 'zod';
 import { prisma } from '../config/database.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
 import { AdminService } from '../services/adminService.js';
@@ -611,6 +612,57 @@ export class AdminController {
     }
   };
 
+  getChangelog = async (req: AuthRequest, res: Response) => {
+    try {
+      const limit = parseInt(req.query.limit as string, 10) || 25;
+      const changelog = deploymentService.getChangelog(limit);
+      res.json({ success: true, data: changelog });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: { message: error.message } });
+    }
+  };
+
+  bumpVersion = async (req: AuthRequest, res: Response) => {
+    try {
+      const schema = z.object({
+        bump: z.enum(['auto', 'patch', 'minor', 'major']).optional().default('patch'),
+        changeType: z.enum(['feature', 'fix', 'update']).optional().default('update'),
+        note: z.string().trim().max(500).optional(),
+        force: z.boolean().optional().default(false),
+      });
+
+      const parsed = schema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: { message: parsed.error.issues[0]?.message || 'Invalid version bump payload' },
+        });
+      }
+
+      const result = await deploymentService.bumpAndDocumentVersion({
+        bump: parsed.data.bump,
+        changeType: parsed.data.changeType,
+        note: parsed.data.note,
+        force: parsed.data.force,
+        actorEmail: req.user?.email || req.user?.id || 'admin',
+      });
+
+      if (result.bumped && req.user?.id) {
+        await this.activityLogService.logAction({
+          userId: req.user.id,
+          action: 'VERSION_INCREMENTED',
+          entityType: 'SYSTEM',
+          entityId: result.version,
+          description: `Incremented application version v${result.previousVersion} -> v${result.version} (${result.bumpType})${parsed.data.note ? `: ${parsed.data.note}` : ''}`,
+        });
+      }
+
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: { message: error.message } });
+    }
+  };
+
   // --- Data Integrity & Maintenance ---
 
   getDataIntegrityReport = async (req: AuthRequest, res: Response) => {
@@ -862,6 +914,39 @@ export class AdminController {
               successCount: total,
               failureCount: 0,
               message: `Activated campaigns: ${res.activatedCampaigns}, expired campaigns: ${res.expiredCampaigns}, expired coupons: ${res.expiredCoupons}, released stale redemptions: ${res.releasedStaleRedemptions}`,
+            };
+          });
+          break;
+        case 'advertising-lifecycle-maintenance':
+          executionId = await jobRunnerService.runJob('advertising-lifecycle-maintenance', async () => {
+            const { advertisingService } = await import('../services/advertisingService.js');
+            const res = await advertisingService.runAdvertisingMaintenanceJobs();
+            const total =
+              res.activatedCount +
+              res.expiredCount +
+              res.budgetCompletedCount +
+              res.brokenTargetPausedCount +
+              res.reconciledCount;
+            return {
+              processedCount: total,
+              successCount: total,
+              failureCount: 0,
+              message: `Activated campaigns: ${res.activatedCount}, expired: ${res.expiredCount}, budget completed: ${res.budgetCompletedCount}, broken targets paused: ${res.brokenTargetPausedCount}, reconciled: ${res.reconciledCount}`,
+            };
+          });
+          break;
+        case 'bi-scheduled-reports-and-snapshots':
+          executionId = await jobRunnerService.runJob('bi-scheduled-reports-and-snapshots', async () => {
+            const { biAnalyticsService } = await import('../services/biAnalyticsService.js');
+            const { biScheduleService } = await import('../services/biScheduleService.js');
+            const snapshotRes = await biAnalyticsService.generateDailyAggregationSnapshots();
+            const scheduleRes = await biScheduleService.runDueScheduledReports();
+            const total = snapshotRes.cafeSnapshotsGenerated + 1 + scheduleRes.dueCount;
+            return {
+              processedCount: total,
+              successCount: snapshotRes.cafeSnapshotsGenerated + 1 + scheduleRes.executedCount,
+              failureCount: scheduleRes.failedCount,
+              message: `Generated ${snapshotRes.cafeSnapshotsGenerated} cafe snapshots + platform snapshot (${snapshotRes.periodKey}); processed ${scheduleRes.dueCount} schedules (${scheduleRes.executedCount} sent, ${scheduleRes.skippedCount} skipped, ${scheduleRes.failedCount} failed)`,
             };
           });
           break;

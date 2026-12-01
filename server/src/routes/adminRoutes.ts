@@ -118,6 +118,8 @@ router.get('/system/diagnostics', adminController.getDiagnostics);
 router.get('/system/security', adminController.getSecurityOverview);
 router.get('/system/deployments', adminController.getDeployments);
 router.get('/system/release', adminController.getReleaseMetadata);
+router.get('/system/changelog', adminController.getChangelog);
+router.post('/system/version/bump', adminController.bumpVersion);
 router.post('/system/maintenance', adminController.toggleMaintenanceMode);
 router.post('/system/metrics/reset', adminController.resetMetrics);
 router.post('/system/backup', adminController.runBackup);
@@ -249,6 +251,34 @@ router.patch('/promotions/coupons/:couponId/status', promotionMarketingControlle
 router.get('/promotions/policies', promotionMarketingController.getPromotionPolicies);
 router.put('/promotions/policies', promotionMarketingController.updatePromotionPolicies);
 router.get('/promotions/redemptions', promotionMarketingController.getAdminRedemptions);
+
+// Stage 49 Admin Cafe Advertising, Sponsored Listings & Billing Governance
+import { advertisingController } from '../controllers/advertisingController.js';
+router.get('/advertising/overview', advertisingController.getAdminOverview);
+router.patch('/advertising/placements/:placementId', advertisingController.updatePlacementConfig);
+router.patch('/advertising/campaigns/:campaignId/moderate', advertisingController.moderateCampaign);
+router.post('/advertising/payments/:paymentId/verify', advertisingController.verifyPayment);
+router.post('/advertising/payments/:paymentId/refund', advertisingController.refundPayment);
+router.put('/advertising/advertisers/:cafeId', advertisingController.updateAdvertiserSettings);
+router.patch('/advertising/events/:eventId/review', advertisingController.reviewSuspiciousEvent);
+
+// Stage 50 Admin Business Intelligence, Executive Reporting & Data Quality
+import { biAnalyticsController } from '../controllers/biAnalyticsController.js';
+router.get('/analytics/executive', biAnalyticsController.getAdminExecutive);
+router.get('/analytics/platform', biAnalyticsController.getAdminPlatformOperations);
+router.post('/analytics/snapshot', biAnalyticsController.generateSnapshots);
+router.get('/analytics/data-quality', biAnalyticsController.getDataQualityDiagnostics);
+router.post('/analytics/data-quality/scan', biAnalyticsController.runDataQualityScan);
+router.patch('/analytics/data-quality/:issueId', biAnalyticsController.updateDataQualityIssue);
+router.post('/analytics/data-quality/repair', biAnalyticsController.executeDataQualityRepair);
+
+// Stage 51 Admin Multi-Branch Organizations Governance
+import { organizationController } from '../controllers/organizationController.js';
+router.get('/organizations', organizationController.adminListOrganizations);
+router.get('/organizations/:orgId', organizationController.adminGetOrganizationDetail);
+router.post('/organizations/:orgId/approve', organizationController.adminApproveOrganization);
+router.post('/organizations/:orgId/suspend', organizationController.adminSuspendOrganization);
+router.post('/organizations/:orgId/restore', organizationController.adminRestoreOrganization);
 
 export default router;
 

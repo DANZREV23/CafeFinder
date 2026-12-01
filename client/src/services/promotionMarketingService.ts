@@ -181,12 +181,16 @@ export const promotionMarketingService = {
     );
   },
 
-  updateOwnerCampaignStatus: async (campaignId: string, status: CampaignStatus) => {
+  updateOwnerCampaignStatus: async (
+    campaignId: string,
+    status: CampaignStatus,
+    options?: { activateImmediately?: boolean }
+  ) => {
     return fetchApi<{ success: boolean; data: PromotionalCampaign }>(
       `/owner/marketing/campaigns/${campaignId}/status`,
       {
         method: 'PATCH',
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, activateImmediately: options?.activateImmediately }),
       }
     );
   },
@@ -249,12 +253,44 @@ export const promotionMarketingService = {
     );
   },
 
-  updateOwnerCouponStatus: async (couponId: string, status: CouponStatus, reason?: string) => {
+  updateOwnerCoupon: async (
+    couponId: string,
+    input: {
+      description?: string | null;
+      minOrderAmount?: number | null;
+      maxDiscountAmount?: number | null;
+      usageLimitTotal?: number | null;
+      usageLimitPerCustomer?: number | null;
+      startsAt?: string | null;
+      endsAt?: string | null;
+      status?: CouponStatus;
+      activateImmediately?: boolean;
+    }
+  ) => {
+    return fetchApi<{ success: boolean; data: PromotionalCoupon }>(
+      `/owner/marketing/coupons/${couponId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  updateOwnerCouponStatus: async (
+    couponId: string,
+    status: CouponStatus,
+    reason?: string,
+    options?: { activateImmediately?: boolean }
+  ) => {
     return fetchApi<{ success: boolean; data: PromotionalCoupon }>(
       `/owner/marketing/coupons/${couponId}/status`,
       {
         method: 'PATCH',
-        body: JSON.stringify({ status, reason }),
+        body: JSON.stringify({
+          status,
+          reason,
+          activateImmediately: options?.activateImmediately,
+        }),
       }
     );
   },
@@ -303,7 +339,10 @@ export const promotionMarketingService = {
     });
   },
 
-  moderateCampaign: async (campaignId: string, input: { status: CampaignStatus; reason?: string }) => {
+  moderateCampaign: async (
+    campaignId: string,
+    input: { status: CampaignStatus; reason?: string; activateImmediately?: boolean }
+  ) => {
     return fetchApi<{ success: boolean; data: PromotionalCampaign }>(
       `/admin/promotions/campaigns/${campaignId}/moderate`,
       {
@@ -323,7 +362,16 @@ export const promotionMarketingService = {
     );
   },
 
-  adminUpdateCouponStatus: async (couponId: string, input: { status: CouponStatus; reason?: string }) => {
+  adminUpdateCouponStatus: async (
+    couponId: string,
+    input: {
+      status: CouponStatus;
+      reason?: string;
+      activateImmediately?: boolean;
+      startsAt?: string | null;
+      endsAt?: string | null;
+    }
+  ) => {
     return fetchApi<{ success: boolean; data: PromotionalCoupon }>(
       `/admin/promotions/coupons/${couponId}/status`,
       {

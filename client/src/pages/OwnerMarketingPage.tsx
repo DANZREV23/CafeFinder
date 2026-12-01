@@ -40,6 +40,11 @@ import {
   PromotionalCoupon,
 } from '@/types/promotions';
 import { cn } from '@/lib/utils';
+import {
+  formatInstantForZonedInput,
+  zonedInputToIso,
+  formatZonedDateTime,
+} from '@/utils/zonedDateTime';
 
 type OwnerTab = 'campaigns' | 'coupons' | 'analytics';
 
@@ -73,22 +78,13 @@ const TIMEZONE_OPTIONS = [
   'Europe/London',
 ];
 
-function toDatetimeLocalValue(iso?: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function defaultStartLocal(timeZone = 'Asia/Manila'): string {
+  // 1 minute in the past in campaign timezone ensures immediate activation on submit
+  return formatInstantForZonedInput(new Date(Date.now() - 60 * 1000), timeZone);
 }
 
-function defaultStartLocal(): string {
-  const now = new Date();
-  return toDatetimeLocalValue(now.toISOString());
-}
-
-function defaultEndLocal(): string {
-  const d = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
-  return toDatetimeLocalValue(d.toISOString());
+function defaultEndLocal(timeZone = 'Asia/Manila'): string {
+  return formatInstantForZonedInput(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), timeZone);
 }
 
 function statusTagClass(status: string): string {
@@ -164,8 +160,9 @@ export default function OwnerMarketingPage() {
   const [isFeatured, setIsFeatured] = useState(false);
   const [isPublic, setIsPublic] = useState(true);
 
-  // Coupon Creation Form State
+  // Coupon Creation / Editing Form State
   const [creatingCoupon, setCreatingCoupon] = useState(false);
+  const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
   const [couponCampaignId, setCouponCampaignId] = useState('');
   const [couponCode, setCouponCode] = useState('');
   const [couponPrefix, setCouponPrefix] = useState('CAFE');
@@ -182,6 +179,12 @@ export default function OwnerMarketingPage() {
     () => cafes.find((c) => c.id === selectedCafeId) || null,
     [cafes, selectedCafeId]
   );
+
+  const selectedCouponCampaign = useMemo(
+    () => campaigns.find((c) => c.id === couponCampaignId) || null,
+    [campaigns, couponCampaignId]
+  );
+  const couponFormTimezone = selectedCouponCampaign?.timezone || 'Asia/Manila';
 
   useEffect(() => {
     ownerService
@@ -242,9 +245,9 @@ export default function OwnerMarketingPage() {
     setCampDescription('');
     setCampType('PERCENTAGE_DISCOUNT');
     setCampStatus('ACTIVE');
-    setCampStartAt(defaultStartLocal());
-    setCampEndAt(defaultEndLocal());
     setCampTimezone('Asia/Manila');
+    setCampStartAt(defaultStartLocal('Asia/Manila'));
+    setCampEndAt(defaultEndLocal('Asia/Manila'));
     setDiscountValueType('PERCENTAGE');
     setDiscountValue('15');
     setMaxDiscountAmount('');
@@ -272,14 +275,15 @@ export default function OwnerMarketingPage() {
   };
 
   const openEditCampaign = (c: PromotionalCampaign) => {
+    const tz = c.timezone || 'Asia/Manila';
     setEditingCampaignId(c.id);
     setCampName(c.name);
     setCampDescription(c.description);
     setCampType(c.campaignType);
     setCampStatus(c.status);
-    setCampStartAt(toDatetimeLocalValue(c.startAt));
-    setCampEndAt(toDatetimeLocalValue(c.endAt));
-    setCampTimezone(c.timezone || 'Asia/Manila');
+    setCampTimezone(tz);
+    setCampStartAt(formatInstantForZonedInput(c.startAt, tz));
+    setCampEndAt(formatInstantForZonedInput(c.endAt, tz));
     setDiscountValueType(c.discountValueType);
     setDiscountValue(String(c.discountValue ?? 0));
     setMaxDiscountAmount(c.maxDiscountAmount != null ? String(c.maxDiscountAmount) : '');
@@ -330,9 +334,9 @@ export default function OwnerMarketingPage() {
     e.preventDefault();
     if (!selectedCafeId) return;
 
-    const parsedStart = new Date(campStartAt);
-    const parsedEnd = new Date(campEndAt);
-    if (Number.isNaN(parsedStart.getTime()) || Number.isNaN(parsedEnd.getTime())) {
+    const startIso = zonedInputToIso(campStartAt, campTimezone);
+    const endIso = zonedInputToIso(campEndAt, campTimezone);
+    if (!startIso || !endIso) {
       toast.error('Please provide valid start and end date/times');
       return;
     }
@@ -342,8 +346,8 @@ export default function OwnerMarketingPage() {
       description: campDescription.trim(),
       campaignType: campType,
       status: campStatus,
-      startAt: parsedStart.toISOString(),
-      endAt: parsedEnd.toISOString(),
+      startAt: startIso,
+      endAt: endIso,
       timezone: campTimezone,
       bannerImageUrl: bannerImageUrl.trim() || null,
       bannerHeadline: bannerHeadline.trim() || null,
@@ -390,10 +394,18 @@ export default function OwnerMarketingPage() {
     }
   };
 
-  const handleTransitionCampaignStatus = async (campaignId: string, status: CampaignStatus) => {
+  const handleTransitionCampaignStatus = async (
+    campaignId: string,
+    status: CampaignStatus,
+    activateImmediately = false
+  ) => {
     try {
-      await promotionMarketingService.updateOwnerCampaignStatus(campaignId, status);
-      toast.success(`Campaign status updated to ${status}`);
+      await promotionMarketingService.updateOwnerCampaignStatus(campaignId, status, {
+        activateImmediately,
+      });
+      toast.success(
+        activateImmediately ? 'Campaign activated immediately' : `Campaign status updated to ${status}`
+      );
       await loadCafeMarketingData(selectedCafeId, true);
     } catch (err: any) {
       toast.error(err?.message || 'Unable to update campaign status');
@@ -412,46 +424,93 @@ export default function OwnerMarketingPage() {
     }
   };
 
-  const handleCreateCoupon = async (e: React.FormEvent) => {
+  const resetCouponForm = () => {
+    setEditingCouponId(null);
+    setCouponCode('');
+    setCouponDescription('');
+    setCouponMinOrder('');
+    setCouponMaxDiscount('');
+    setCouponTotalLimit('');
+    setCouponPerUserLimit('1');
+    setCouponStartsAt('');
+    setCouponEndsAt('');
+  };
+
+  const openEditCoupon = (cp: PromotionalCoupon) => {
+    const tz = cp.campaign?.timezone || 'Asia/Manila';
+    setEditingCouponId(cp.id);
+    setCouponCampaignId(cp.campaignId);
+    setCouponCode(cp.code);
+    setCouponDescription(cp.description || '');
+    setCouponMinOrder(cp.minOrderAmount != null ? String(cp.minOrderAmount) : '');
+    setCouponMaxDiscount(cp.maxDiscountAmount != null ? String(cp.maxDiscountAmount) : '');
+    setCouponTotalLimit(cp.usageLimitTotal != null ? String(cp.usageLimitTotal) : '');
+    setCouponPerUserLimit(cp.usageLimitPerCustomer != null ? String(cp.usageLimitPerCustomer) : '');
+    setCouponStartsAt(formatInstantForZonedInput(cp.startsAt, tz));
+    setCouponEndsAt(formatInstantForZonedInput(cp.endsAt, tz));
+  };
+
+  const handleSaveCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCafeId || !couponCampaignId) {
       toast.error('Please select a campaign for this coupon');
       return;
     }
 
+    const startsIso = couponStartsAt ? zonedInputToIso(couponStartsAt, couponFormTimezone) : null;
+    const endsIso = couponEndsAt ? zonedInputToIso(couponEndsAt, couponFormTimezone) : null;
+
     setCreatingCoupon(true);
     try {
-      const res = await promotionMarketingService.createOwnerCoupon(selectedCafeId, {
-        campaignId: couponCampaignId,
-        code: couponCode.trim() || undefined,
-        autoGenerate: !couponCode.trim(),
-        codePrefix: couponPrefix || 'CAFE',
-        description: couponDescription.trim() || undefined,
-        minOrderAmount: couponMinOrder ? Number(couponMinOrder) : null,
-        maxDiscountAmount: couponMaxDiscount ? Number(couponMaxDiscount) : null,
-        usageLimitTotal: couponTotalLimit ? Number(couponTotalLimit) : null,
-        usageLimitPerCustomer: couponPerUserLimit ? Number(couponPerUserLimit) : null,
-        startsAt: couponStartsAt ? new Date(couponStartsAt).toISOString() : null,
-        endsAt: couponEndsAt ? new Date(couponEndsAt).toISOString() : null,
-      });
-      toast.success(`Coupon ${res.data.code} created`);
-      setCouponCode('');
-      setCouponDescription('');
-      setCouponMinOrder('');
-      setCouponMaxDiscount('');
-      setCouponTotalLimit('');
+      if (editingCouponId) {
+        await promotionMarketingService.updateOwnerCoupon(editingCouponId, {
+          description: couponDescription.trim() || null,
+          minOrderAmount: couponMinOrder ? Number(couponMinOrder) : null,
+          maxDiscountAmount: couponMaxDiscount ? Number(couponMaxDiscount) : null,
+          usageLimitTotal: couponTotalLimit ? Number(couponTotalLimit) : null,
+          usageLimitPerCustomer: couponPerUserLimit ? Number(couponPerUserLimit) : null,
+          startsAt: startsIso,
+          endsAt: endsIso,
+        });
+        toast.success(`Coupon ${couponCode} updated`);
+      } else {
+        const res = await promotionMarketingService.createOwnerCoupon(selectedCafeId, {
+          campaignId: couponCampaignId,
+          code: couponCode.trim() || undefined,
+          autoGenerate: !couponCode.trim(),
+          codePrefix: couponPrefix || 'CAFE',
+          description: couponDescription.trim() || undefined,
+          minOrderAmount: couponMinOrder ? Number(couponMinOrder) : null,
+          maxDiscountAmount: couponMaxDiscount ? Number(couponMaxDiscount) : null,
+          usageLimitTotal: couponTotalLimit ? Number(couponTotalLimit) : null,
+          usageLimitPerCustomer: couponPerUserLimit ? Number(couponPerUserLimit) : null,
+          startsAt: startsIso,
+          endsAt: endsIso,
+        });
+        toast.success(`Coupon ${res.data.code} created`);
+      }
+      resetCouponForm();
       await loadCafeMarketingData(selectedCafeId, true);
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to create coupon');
+      toast.error(err?.message || 'Failed to save coupon');
     } finally {
       setCreatingCoupon(false);
     }
   };
 
-  const handleCouponStatusChange = async (couponId: string, status: CouponStatus) => {
+  const handleCouponStatusChange = async (
+    couponId: string,
+    status: CouponStatus,
+    activateImmediately = false
+  ) => {
     try {
-      await promotionMarketingService.updateOwnerCouponStatus(couponId, status);
-      toast.success(`Coupon updated to ${status}`);
+      await promotionMarketingService.updateOwnerCouponStatus(
+        couponId,
+        status,
+        activateImmediately ? 'Activated immediately by owner' : undefined,
+        { activateImmediately }
+      );
+      toast.success(activateImmediately ? 'Coupon activated for immediate checkout' : `Coupon updated to ${status}`);
       await loadCafeMarketingData(selectedCafeId, true);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to update coupon');
@@ -1165,8 +1224,8 @@ export default function OwnerMarketingPage() {
                               <div className="flex flex-wrap items-center gap-4 text-xs text-brand-muted tabular-nums">
                                 <span className="inline-flex items-center gap-1">
                                   <Calendar className="w-3.5 h-3.5" />
-                                  {new Date(camp.startAt).toLocaleDateString()} –{' '}
-                                  {new Date(camp.endAt).toLocaleDateString()} ({camp.timezone})
+                                  {formatZonedDateTime(camp.startAt, camp.timezone)} –{' '}
+                                  {formatZonedDateTime(camp.endAt, camp.timezone)} ({camp.timezone})
                                 </span>
                                 <span>
                                   Redeemed: <strong className="text-brand-charcoal">{camp.currentRedeemedCount}</strong>
@@ -1192,10 +1251,17 @@ export default function OwnerMarketingPage() {
                                 camp.status !== 'ARCHIVED' && (
                                   <button
                                     type="button"
-                                    onClick={() => handleTransitionCampaignStatus(camp.id, 'ACTIVE')}
+                                    onClick={() =>
+                                      handleTransitionCampaignStatus(
+                                        camp.id,
+                                        'ACTIVE',
+                                        camp.status === 'SCHEDULED'
+                                      )
+                                    }
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
                                   >
-                                    <PlayCircle className="w-3.5 h-3.5" /> Activate
+                                    <PlayCircle className="w-3.5 h-3.5" />{' '}
+                                    {camp.status === 'SCHEDULED' ? 'Activate Now' : 'Activate'}
                                   </button>
                                 )}
                               {camp.status === 'ACTIVE' && (
@@ -1238,14 +1304,26 @@ export default function OwnerMarketingPage() {
                    ========================================================= */}
                 {activeTab === 'coupons' && (
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    {/* Create Coupon Form */}
+                    {/* Create / Edit Coupon Form */}
                     <form
-                      onSubmit={handleCreateCoupon}
+                      onSubmit={handleSaveCoupon}
                       className="lg:col-span-1 bg-white border border-brand-border rounded-2xl p-6 space-y-4 h-fit"
                     >
-                      <h3 className="text-lg font-serif font-bold text-brand-charcoal flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-brand-coffee" /> Issue Promo Coupon
-                      </h3>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-lg font-serif font-bold text-brand-charcoal flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-brand-coffee" />{' '}
+                          {editingCouponId ? `Edit Coupon ${couponCode}` : 'Issue Promo Coupon'}
+                        </h3>
+                        {editingCouponId && (
+                          <button
+                            type="button"
+                            onClick={resetCouponForm}
+                            className="text-xs font-bold text-brand-muted hover:text-brand-charcoal cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
 
                       <div className="space-y-1.5">
                         <label className="text-xs font-bold uppercase tracking-wider text-brand-charcoal">
@@ -1253,9 +1331,10 @@ export default function OwnerMarketingPage() {
                         </label>
                         <select
                           required
+                          disabled={Boolean(editingCouponId)}
                           value={couponCampaignId}
                           onChange={(e) => setCouponCampaignId(e.target.value)}
-                          className="w-full px-3 py-2.5 rounded-xl border border-brand-border text-sm bg-white"
+                          className="w-full px-3 py-2.5 rounded-xl border border-brand-border text-sm bg-white disabled:bg-stone-100"
                         >
                           <option value="">Select campaign...</option>
                           {campaigns.map((c) => (
@@ -1266,39 +1345,43 @@ export default function OwnerMarketingPage() {
                         </select>
                       </div>
 
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold uppercase tracking-wider text-brand-charcoal">
-                          Coupon Code (Blank = Auto Crypto)
-                        </label>
-                        <div className="flex gap-2">
-                          <input
-                            value={couponCode}
-                            onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                            placeholder="e.g., BREW20"
-                            className="flex-1 px-3 py-2.5 rounded-xl border border-brand-border text-sm font-mono uppercase"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleGeneratePreviewCode}
-                            disabled={generatingPreview}
-                            className="px-3 py-2 rounded-xl border border-brand-border bg-stone-50 text-xs font-bold text-brand-charcoal hover:bg-stone-100 cursor-pointer"
-                          >
-                            {generatingPreview ? '...' : 'Generate'}
-                          </button>
-                        </div>
-                      </div>
+                      {!editingCouponId && (
+                        <>
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-bold uppercase tracking-wider text-brand-charcoal">
+                              Coupon Code (Blank = Auto Crypto)
+                            </label>
+                            <div className="flex gap-2">
+                              <input
+                                value={couponCode}
+                                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                                placeholder="e.g., BREW20"
+                                className="flex-1 px-3 py-2.5 rounded-xl border border-brand-border text-sm font-mono uppercase"
+                              />
+                              <button
+                                type="button"
+                                onClick={handleGeneratePreviewCode}
+                                disabled={generatingPreview}
+                                className="px-3 py-2 rounded-xl border border-brand-border bg-stone-50 text-xs font-bold text-brand-charcoal hover:bg-stone-100 cursor-pointer"
+                              >
+                                {generatingPreview ? '...' : 'Generate'}
+                              </button>
+                            </div>
+                          </div>
 
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold uppercase tracking-wider text-brand-charcoal">
-                          Generator Prefix
-                        </label>
-                        <input
-                          value={couponPrefix}
-                          onChange={(e) => setCouponPrefix(e.target.value.toUpperCase())}
-                          maxLength={6}
-                          className="w-full px-3 py-2 rounded-xl border border-brand-border text-xs font-mono uppercase"
-                        />
-                      </div>
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-bold uppercase tracking-wider text-brand-charcoal">
+                              Generator Prefix
+                            </label>
+                            <input
+                              value={couponPrefix}
+                              onChange={(e) => setCouponPrefix(e.target.value.toUpperCase())}
+                              maxLength={6}
+                              className="w-full px-3 py-2 rounded-xl border border-brand-border text-xs font-mono uppercase"
+                            />
+                          </div>
+                        </>
+                      )}
 
                       <div className="space-y-1.5">
                         <label className="text-xs font-bold uppercase tracking-wider text-brand-charcoal">
@@ -1361,25 +1444,41 @@ export default function OwnerMarketingPage() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-bold text-brand-charcoal">Valid From</label>
-                          <input
-                            type="datetime-local"
-                            value={couponStartsAt}
-                            onChange={(e) => setCouponStartsAt(e.target.value)}
-                            className="w-full px-2.5 py-2 rounded-xl border border-brand-border text-xs"
-                          />
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-1">
+                              <label className="text-[11px] font-bold text-brand-charcoal">Valid From</label>
+                              {couponStartsAt && (
+                                <button
+                                  type="button"
+                                  onClick={() => setCouponStartsAt('')}
+                                  className="text-[10px] font-bold text-brand-coffee hover:underline cursor-pointer"
+                                >
+                                  Make Immediate
+                                </button>
+                              )}
+                            </div>
+                            <input
+                              type="datetime-local"
+                              value={couponStartsAt}
+                              onChange={(e) => setCouponStartsAt(e.target.value)}
+                              className="w-full px-2.5 py-2 rounded-xl border border-brand-border text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-bold text-brand-charcoal">Expires At</label>
+                            <input
+                              type="datetime-local"
+                              value={couponEndsAt}
+                              onChange={(e) => setCouponEndsAt(e.target.value)}
+                              className="w-full px-2.5 py-2 rounded-xl border border-brand-border text-xs"
+                            />
+                          </div>
                         </div>
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-bold text-brand-charcoal">Expires At</label>
-                          <input
-                            type="datetime-local"
-                            value={couponEndsAt}
-                            onChange={(e) => setCouponEndsAt(e.target.value)}
-                            className="w-full px-2.5 py-2 rounded-xl border border-brand-border text-xs"
-                          />
-                        </div>
+                        <p className="text-[11px] text-brand-muted">
+                          Timezone: <span className="font-semibold">{couponFormTimezone}</span>. Leave Valid From blank for immediate activation.
+                        </p>
                       </div>
 
                       <button
@@ -1387,7 +1486,11 @@ export default function OwnerMarketingPage() {
                         disabled={creatingCoupon || campaigns.length === 0}
                         className="w-full py-2.5 rounded-xl bg-brand-charcoal text-white text-sm font-bold hover:bg-brand-charcoal/90 cursor-pointer disabled:opacity-50"
                       >
-                        {creatingCoupon ? 'Issuing Coupon...' : 'Create Coupon'}
+                        {creatingCoupon
+                          ? 'Saving...'
+                          : editingCouponId
+                          ? 'Save Coupon Changes'
+                          : 'Create Coupon'}
                       </button>
                     </form>
 
@@ -1408,7 +1511,7 @@ export default function OwnerMarketingPage() {
                           <table className="w-full text-left text-sm">
                             <thead className="bg-stone-50 border-b border-brand-border text-[11px] font-bold uppercase tracking-wider text-brand-muted">
                               <tr>
-                                <th className="px-5 py-3">Code</th>
+                                <th className="px-5 py-3">Code &amp; Schedule</th>
                                 <th className="px-5 py-3">Campaign</th>
                                 <th className="px-5 py-3">Status</th>
                                 <th className="px-5 py-3 text-right">Reserved / Redeemed</th>
@@ -1416,82 +1519,121 @@ export default function OwnerMarketingPage() {
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-brand-border">
-                              {coupons.map((cp) => (
-                                <tr key={cp.id} className="hover:bg-stone-50/60">
-                                  <td className="px-5 py-3.5">
-                                    <div className="flex items-center gap-2">
-                                      <span className="font-mono font-bold text-brand-charcoal">
-                                        {cp.code}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          navigator.clipboard.writeText(cp.code);
-                                          toast.success(`Copied ${cp.code}`);
-                                        }}
-                                        className="text-brand-muted hover:text-brand-charcoal cursor-pointer"
-                                        title="Copy code"
-                                      >
-                                        <Copy className="w-3.5 h-3.5" />
-                                      </button>
-                                    </div>
-                                    {cp.description && (
-                                      <p className="text-xs text-brand-muted mt-0.5">{cp.description}</p>
-                                    )}
-                                  </td>
-                                  <td className="px-5 py-3.5 text-xs text-brand-charcoal">
-                                    {cp.campaign?.name || '—'}
-                                  </td>
-                                  <td className="px-5 py-3.5">
-                                    <span
-                                      className={cn(
-                                        'px-2 py-0.5 rounded-md border text-[11px] font-bold uppercase',
-                                        statusTagClass(cp.status)
+                              {coupons.map((cp) => {
+                                const nowMs = Date.now();
+                                const tz = cp.campaign?.timezone || 'Asia/Manila';
+                                const isFutureStart =
+                                  cp.status === 'ACTIVE' &&
+                                  Boolean(cp.startsAt && new Date(cp.startsAt).getTime() > nowMs);
+                                const isPastEnd =
+                                  cp.status === 'ACTIVE' &&
+                                  Boolean(cp.endsAt && new Date(cp.endsAt).getTime() <= nowMs);
+                                const effectiveLabel = isFutureStart
+                                  ? 'SCHEDULED'
+                                  : isPastEnd
+                                  ? 'EXPIRED'
+                                  : cp.status;
+                                const campaignInactive =
+                                  cp.campaign && cp.campaign.status !== 'ACTIVE';
+
+                                return (
+                                  <tr key={cp.id} className="hover:bg-stone-50/60">
+                                    <td className="px-5 py-3.5">
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-mono font-bold text-brand-charcoal">
+                                          {cp.code}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            navigator.clipboard.writeText(cp.code);
+                                            toast.success(`Copied ${cp.code}`);
+                                          }}
+                                          className="text-brand-muted hover:text-brand-charcoal cursor-pointer"
+                                          title="Copy code"
+                                        >
+                                          <Copy className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                      {cp.description && (
+                                        <p className="text-xs text-brand-muted mt-0.5">{cp.description}</p>
                                       )}
-                                    >
-                                      {cp.status}
-                                    </span>
-                                  </td>
-                                  <td className="px-5 py-3.5 text-right tabular-nums text-xs">
-                                    <span className="text-blue-700 font-semibold">
-                                      {cp.currentReservedCount}
-                                    </span>{' '}
-                                    /{' '}
-                                    <span className="text-emerald-700 font-bold">
-                                      {cp.currentRedeemedCount}
-                                    </span>
-                                    {cp.usageLimitTotal ? ` (cap ${cp.usageLimitTotal})` : ''}
-                                  </td>
-                                  <td className="px-5 py-3.5 text-right space-x-2">
-                                    {cp.status === 'ACTIVE' ? (
+                                      <p className="text-[11px] text-brand-muted mt-1 tabular-nums">
+                                        {cp.startsAt
+                                          ? `Starts ${formatZonedDateTime(cp.startsAt, tz)}`
+                                          : 'Immediate start'}
+                                        {cp.endsAt
+                                          ? ` · Ends ${formatZonedDateTime(cp.endsAt, tz)}`
+                                          : ''}
+                                      </p>
+                                    </td>
+                                    <td className="px-5 py-3.5 text-xs text-brand-charcoal">
+                                      <div>{cp.campaign?.name || '—'}</div>
+                                      {campaignInactive && (
+                                        <div className="text-[11px] font-semibold text-amber-700 mt-0.5">
+                                          Campaign {cp.campaign?.status}
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td className="px-5 py-3.5">
+                                      <span
+                                        className={cn(
+                                          'px-2 py-0.5 rounded-md border text-[11px] font-bold uppercase',
+                                          statusTagClass(effectiveLabel)
+                                        )}
+                                      >
+                                        {effectiveLabel}
+                                      </span>
+                                    </td>
+                                    <td className="px-5 py-3.5 text-right tabular-nums text-xs">
+                                      <span className="text-blue-700 font-semibold">
+                                        {cp.currentReservedCount}
+                                      </span>{' '}
+                                      /{' '}
+                                      <span className="text-emerald-700 font-bold">
+                                        {cp.currentRedeemedCount}
+                                      </span>
+                                      {cp.usageLimitTotal ? ` (cap ${cp.usageLimitTotal})` : ''}
+                                    </td>
+                                    <td className="px-5 py-3.5 text-right space-x-2 whitespace-nowrap">
                                       <button
                                         type="button"
-                                        onClick={() => handleCouponStatusChange(cp.id, 'PAUSED')}
-                                        className="text-xs font-bold text-amber-700 hover:underline cursor-pointer"
+                                        onClick={() => openEditCoupon(cp)}
+                                        className="text-xs font-bold text-brand-charcoal hover:underline cursor-pointer"
                                       >
-                                        Pause
+                                        Edit
                                       </button>
-                                    ) : cp.status === 'PAUSED' ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleCouponStatusChange(cp.id, 'ACTIVE')}
-                                        className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
-                                      >
-                                        Activate
-                                      </button>
-                                    ) : null}
-                                    {cp.status !== 'CANCELLED' && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleCouponStatusChange(cp.id, 'CANCELLED')}
-                                        className="text-xs font-bold text-red-600 hover:underline cursor-pointer"
-                                      >
-                                        Cancel
-                                      </button>
-                                    )}
-                                  </td>
-                                </tr>
-                              ))}
+                                      {(cp.status === 'PAUSED' || isFutureStart) && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleCouponStatusChange(cp.id, 'ACTIVE', true)}
+                                          className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+                                        >
+                                          Activate Now
+                                        </button>
+                                      )}
+                                      {cp.status === 'ACTIVE' && !isFutureStart && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleCouponStatusChange(cp.id, 'PAUSED')}
+                                          className="text-xs font-bold text-amber-700 hover:underline cursor-pointer"
+                                        >
+                                          Pause
+                                        </button>
+                                      )}
+                                      {cp.status !== 'CANCELLED' && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleCouponStatusChange(cp.id, 'CANCELLED')}
+                                          className="text-xs font-bold text-red-600 hover:underline cursor-pointer"
+                                        >
+                                          Cancel
+                                        </button>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
                             </tbody>
                           </table>
                         </div>

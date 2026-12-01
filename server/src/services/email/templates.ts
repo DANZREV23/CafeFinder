@@ -314,6 +314,125 @@ export function renderTemplate<T extends EmailTemplate>(
         text: `Admin updated campaign "${p.campaignName}" (${p.cafeName}): ${p.actionLabel}. ${p.reason || ''} Manage: ${p.manageUrl || ''}`,
       };
 
+    case EmailTemplate.AD_CAMPAIGN_SUBMITTED:
+      return {
+        subject: `Ad Campaign Submitted for Review: ${p.campaignName} (${p.cafeName})`,
+        html: `<h2>Advertising Campaign Submitted</h2><p>Hi ${p.recipientName || 'there'},</p><p>Your advertising campaign <strong>${p.campaignName}</strong> for <strong>${p.cafeName}</strong> targeting <strong>${p.placementName}</strong> (Budget: <strong>${p.budgetAmount}</strong>) has been logged for moderation and billing verification.</p><p><a href="${p.manageUrl || '#'}">Open Advertising Console</a></p>`,
+        text: `Ad campaign "${p.campaignName}" (${p.cafeName}) submitted for ${p.placementName} (${p.budgetAmount}). Manage: ${p.manageUrl || ''}`,
+      };
+
+    case EmailTemplate.AD_CAMPAIGN_MODERATED:
+      return {
+        subject: `Advertising Moderation Update: "${p.campaignName}" — ${p.statusLabel}`,
+        html: `<h2>Advertising Moderation Decision</h2><p>Hi ${p.ownerName || 'there'},</p><p>Your advertising campaign <strong>${p.campaignName}</strong> (${p.cafeName}) is now <strong>${p.statusLabel}</strong>.</p>${p.reason ? `<p><strong>Notes:</strong> ${p.reason}</p>` : ''}<p><a href="${p.manageUrl || '#'}">Review Campaign Status</a></p>`,
+        text: `Ad campaign "${p.campaignName}" (${p.cafeName}) moderation: ${p.statusLabel}. ${p.reason || ''} View: ${p.manageUrl || ''}`,
+      };
+
+    case EmailTemplate.AD_CAMPAIGN_ACTIVATED:
+      return {
+        subject: `Sponsored Ad Now Live: ${p.campaignName} (${p.cafeName})`,
+        html: `<h2>Sponsored Campaign Active</h2><p>Hi ${p.ownerName || 'there'},</p><p>Your sponsored campaign <strong>${p.campaignName}</strong> for <strong>${p.cafeName}</strong> is now live on <strong>${p.placementName}</strong> (${p.startAtText} – ${p.endAtText}).</p><p><a href="${p.manageUrl || '#'}">View Live Analytics</a></p>`,
+        text: `Sponsored ad "${p.campaignName}" (${p.cafeName}) is now ACTIVE on ${p.placementName} (${p.startAtText} – ${p.endAtText}). View: ${p.manageUrl || ''}`,
+      };
+
+    case EmailTemplate.AD_CAMPAIGN_BUDGET_ALERT:
+      return {
+        subject: `Ad Budget Alert (${p.percentUsed}% Used): ${p.campaignName}`,
+        html: `<h2>Advertising Budget Alert</h2><p>Hi ${p.recipientName || 'there'},</p><p>Your sponsored campaign <strong>${p.campaignName}</strong> (${p.cafeName}) has used <strong>${p.percentUsed}%</strong> of its budget (${p.spentAmount} / ${p.budgetAmount}).</p><p><a href="${p.manageUrl || '#'}">Manage Campaign Budget</a></p>`,
+        text: `Ad budget alert for "${p.campaignName}" (${p.cafeName}): ${p.percentUsed}% used (${p.spentAmount} / ${p.budgetAmount}). Manage: ${p.manageUrl || ''}`,
+      };
+
+    case EmailTemplate.AD_CAMPAIGN_EXPIRED:
+      return {
+        subject: `Ad Campaign Completed: ${p.campaignName} (${p.cafeName})`,
+        html: `<h2>Advertising Campaign Ended</h2><p>Hi ${p.ownerName || 'there'},</p><p>Your sponsored campaign <strong>${p.campaignName}</strong> (${p.cafeName}) has ended.</p><p><strong>Verified Impressions:</strong> ${p.impressions ?? 0} &middot; <strong>Verified Clicks:</strong> ${p.clicks ?? 0} &middot; <strong>Spend:</strong> ${p.spentAmount}</p><p><a href="${p.manageUrl || '#'}">View Final Report</a></p>`,
+        text: `Ad campaign "${p.campaignName}" (${p.cafeName}) ended: ${p.impressions ?? 0} impressions, ${p.clicks ?? 0} clicks, ${p.spentAmount} spent. Report: ${p.manageUrl || ''}`,
+      };
+
+    case EmailTemplate.AD_PAYMENT_UPDATED:
+      return {
+        subject: `Advertising Invoice ${p.invoiceNumber}: ${p.statusLabel}`,
+        html: `<h2>Advertising Billing Update</h2><p>Hi ${p.recipientName || 'there'},</p><p>Invoice <strong>${p.invoiceNumber}</strong> for <strong>${p.campaignName}</strong> (${p.cafeName}, Amount: <strong>${p.amount}</strong>) is now <strong>${p.statusLabel}</strong>.</p>${p.reason ? `<p><strong>Details:</strong> ${p.reason}</p>` : ''}<p><a href="${p.manageUrl || '#'}">View Billing & Invoices</a></p>`,
+        text: `Ad invoice ${p.invoiceNumber} for "${p.campaignName}" (${p.amount}) is ${p.statusLabel}. ${p.reason || ''} View: ${p.manageUrl || ''}`,
+      };
+
+    case EmailTemplate.AD_SUSPICIOUS_ACTIVITY:
+      return {
+        subject: `[Security Alert] Suspicious Ad Activity Detected on "${p.campaignName}"`,
+        html: `<h2>Advertising Fraud Protection Alert</h2><p>Hi ${p.recipientName || 'there'},</p><p>Automated quality checks flagged <strong>${p.flaggedCount ?? 0}</strong> suspicious interaction(s) on <strong>${p.campaignName}</strong> (${p.cafeName}). Flagged events are excluded from billing and verified metrics.</p><p><strong>Summary:</strong> ${p.summary}</p><p><a href="${p.manageUrl || '#'}">Inspect Advertising Logs</a></p>`,
+        text: `Suspicious ad activity flagged on "${p.campaignName}" (${p.cafeName}): ${p.flaggedCount ?? 0} events. ${p.summary} View: ${p.manageUrl || ''}`,
+      };
+
+    case EmailTemplate.ANALYTICS_SCHEDULED_REPORT:
+      return {
+        subject: `Scheduled BI Report Ready: ${p.scheduleName} (${p.periodLabel})`,
+        html: `<h2>Scheduled Analytics Report Ready</h2><p>Hi ${p.recipientName || 'there'},</p><p>Your scheduled report <strong>${p.scheduleName}</strong> (${p.scopeLabel}) for <strong>${p.periodLabel}</strong> has been generated in <strong>${p.format}</strong> format.</p><p>${p.summaryLine || ''}</p><p><a href="${p.downloadUrl || '#'}">View &amp; Download in Analytics Dashboard</a></p>`,
+        text: `Scheduled report "${p.scheduleName}" (${p.scopeLabel}, ${p.periodLabel}) is ready in ${p.format}. ${p.summaryLine || ''} Open: ${p.downloadUrl || ''}`,
+      };
+
+    case EmailTemplate.ORG_MEMBER_INVITED:
+      return {
+        subject: `Invitation to Join ${p.organizationName} on CafeFinder`,
+        html: `<h2>Organization Team Invitation</h2><p>Hello,</p><p><strong>${p.inviterName}</strong> has invited you (<strong>${p.recipientEmail}</strong>) to join <strong>${p.organizationName}</strong> as <strong>${p.roleLabel}</strong>.</p><p><strong>Branch Scope:</strong> ${p.branchSummary}<br/><strong>Expires:</strong> ${p.expiresAtText}</p><p><a href="${p.acceptUrl || '#'}">Accept Invitation</a></p>`,
+        text: `${p.inviterName} invited you (${p.recipientEmail}) to join ${p.organizationName} as ${p.roleLabel} (${p.branchSummary}). Expires: ${p.expiresAtText}. Accept: ${p.acceptUrl || ''}`,
+      };
+
+    case EmailTemplate.ORG_STATUS_UPDATED:
+      return {
+        subject: `Organization Status Update: ${p.organizationName} (${p.statusLabel})`,
+        html: `<h2>Organization Status Updated</h2><p>Hi ${p.recipientName || 'there'},</p><p>Your organization <strong>${p.organizationName}</strong> status is now <strong>${p.statusLabel}</strong>.</p>${p.reason ? `<p><strong>Details:</strong> ${p.reason}</p>` : ''}<p><a href="${p.manageUrl || '#'}">Open Organization Console</a></p>`,
+        text: `Organization "${p.organizationName}" status is now ${p.statusLabel}. ${p.reason || ''} Manage: ${p.manageUrl || ''}`,
+      };
+
+    case EmailTemplate.ORG_TRANSFER_UPDATED:
+      return {
+        subject: `Inventory Transfer ${p.transferNumber}: ${p.statusLabel}`,
+        html: `<h2>Branch Inventory Transfer Update</h2><p>Hi ${p.recipientName || 'there'},</p><p>Transfer <strong>${p.transferNumber}</strong> (${p.sourceBranchName} &rarr; ${p.destinationBranchName}) in <strong>${p.organizationName}</strong> is now <strong>${p.statusLabel}</strong>.</p><p><a href="${p.manageUrl || '#'}">Inspect Inventory Transfer</a></p>`,
+        text: `Transfer ${p.transferNumber} (${p.sourceBranchName} -> ${p.destinationBranchName}) is ${p.statusLabel}. Manage: ${p.manageUrl || ''}`,
+      };
+
+    case EmailTemplate.WORKFORCE_SHIFT_PUBLISHED:
+      return {
+        subject: `New Shift Published: ${p.cafeName} (${p.shiftDateText})`,
+        html: `<h2>Your Shift Schedule Is Published</h2><p>Hi ${p.recipientName || 'there'},</p><p>A shift at <strong>${p.cafeName}</strong> has been published for <strong>${p.shiftDateText}</strong> (${p.timeWindowText}) as <strong>${p.jobTitleLabel}</strong>.</p><p><a href="${p.scheduleUrl || '#'}">View My Schedule</a></p>`,
+        text: `Shift published at ${p.cafeName}: ${p.shiftDateText} (${p.timeWindowText}) as ${p.jobTitleLabel}. View: ${p.scheduleUrl || ''}`,
+      };
+
+    case EmailTemplate.WORKFORCE_SHIFT_UPDATED:
+      return {
+        subject: `Shift ${p.actionLabel}: ${p.cafeName} (${p.shiftDateText})`,
+        html: `<h2>Shift Schedule Updated</h2><p>Hi ${p.recipientName || 'there'},</p><p>Your shift at <strong>${p.cafeName}</strong> on <strong>${p.shiftDateText}</strong> (${p.timeWindowText}) was <strong>${p.actionLabel}</strong>.</p>${p.reason ? `<p><strong>Notes:</strong> ${p.reason}</p>` : ''}<p><a href="${p.scheduleUrl || '#'}">Open My Schedule</a></p>`,
+        text: `Shift at ${p.cafeName} on ${p.shiftDateText} (${p.timeWindowText}) was ${p.actionLabel}. ${p.reason || ''} View: ${p.scheduleUrl || ''}`,
+      };
+
+    case EmailTemplate.WORKFORCE_LEAVE_UPDATED:
+      return {
+        subject: `Leave Request ${p.statusLabel}: ${p.organizationName}`,
+        html: `<h2>Leave Request Update</h2><p>Hi ${p.recipientName || 'there'},</p><p>Your <strong>${p.leaveType}</strong> leave request (${p.periodText}) in <strong>${p.organizationName}</strong> is now <strong>${p.statusLabel}</strong>.</p>${p.reviewerNotes ? `<p><strong>Notes:</strong> ${p.reviewerNotes}</p>` : ''}<p><a href="${p.leaveUrl || '#'}">View Leave Requests</a></p>`,
+        text: `Leave request (${p.leaveType}, ${p.periodText}) in ${p.organizationName} is ${p.statusLabel}. ${p.reviewerNotes || ''} View: ${p.leaveUrl || ''}`,
+      };
+
+    case EmailTemplate.WORKFORCE_SWAP_UPDATED:
+      return {
+        subject: `Shift Swap ${p.statusLabel}: ${p.cafeName}`,
+        html: `<h2>Shift Swap Update</h2><p>Hi ${p.recipientName || 'there'},</p><p><strong>${p.actorName}</strong> updated a shift swap at <strong>${p.cafeName}</strong> (${p.shiftSummary}): <strong>${p.statusLabel}</strong>.</p>${p.note ? `<p><strong>Notes:</strong> ${p.note}</p>` : ''}<p><a href="${p.swapsUrl || '#'}">View Shift Swaps</a></p>`,
+        text: `${p.actorName} updated shift swap (${p.shiftSummary}) at ${p.cafeName}: ${p.statusLabel}. ${p.note || ''} View: ${p.swapsUrl || ''}`,
+      };
+
+    case EmailTemplate.WORKFORCE_ATTENDANCE_CORRECTION_UPDATED:
+      return {
+        subject: `Attendance Correction ${p.statusLabel}: ${p.cafeName}`,
+        html: `<h2>Attendance Correction Update</h2><p>Hi ${p.recipientName || 'there'},</p><p>Your attendance correction request at <strong>${p.cafeName}</strong> (${p.correctionPeriodText}) has been <strong>${p.statusLabel}</strong>.</p>${p.reviewerNotes ? `<p><strong>Notes:</strong> ${p.reviewerNotes}</p>` : ''}<p><a href="${p.attendanceUrl || '#'}">View Attendance Logs</a></p>`,
+        text: `Attendance correction (${p.correctionPeriodText}) at ${p.cafeName} is ${p.statusLabel}. ${p.reviewerNotes || ''} View: ${p.attendanceUrl || ''}`,
+      };
+
+    case EmailTemplate.WORKFORCE_ANNOUNCEMENT:
+      return {
+        subject: `Team Announcement (${p.scopeLabel}): ${p.title}`,
+        html: `<h2>New Staff Announcement</h2><p>Hi ${p.recipientName || 'there'},</p><p>A new announcement in <strong>${p.organizationName}</strong> (${p.scopeLabel}) has been posted: <strong>${p.title}</strong>.</p>${p.requiresAck ? '<p>Please open the Staff Portal to acknowledge reading this notice.</p>' : ''}<p><a href="${p.announcementsUrl || '#'}">Read Announcement</a></p>`,
+        text: `Announcement (${p.scopeLabel}) in ${p.organizationName}: ${p.title}. ${p.requiresAck ? 'Acknowledgement required. ' : ''}Open: ${p.announcementsUrl || ''}`,
+      };
+
     default:
       return {
         subject: 'Notification from CafeFinder',

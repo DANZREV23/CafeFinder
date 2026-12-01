@@ -9,6 +9,7 @@ import {
   MEDIA_UPLOAD_DIR,
   RETURN_UPLOAD_DIR,
   SUPPORT_UPLOAD_DIR,
+  WORKFORCE_EVIDENCE_DIR,
   MAX_FILE_SIZE,
   SUPPORT_ATTACHMENT_MAX_SIZE,
   ALLOWED_MIME_TYPES,
@@ -73,6 +74,12 @@ export const uploadReturnPhoto = multer({
 
 export const uploadSupportAttachment = multer({
   storage: createStorage(SUPPORT_UPLOAD_DIR, 'sup-'),
+  limits: { fileSize: SUPPORT_ATTACHMENT_MAX_SIZE },
+  fileFilter,
+});
+
+export const uploadWorkforceEvidence = multer({
+  storage: createStorage(WORKFORCE_EVIDENCE_DIR, 'wf-'),
   limits: { fileSize: SUPPORT_ATTACHMENT_MAX_SIZE },
   fileFilter,
 });

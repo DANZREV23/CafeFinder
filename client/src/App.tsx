@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { AuthProvider } from './contexts/AuthContext';
+import { OrganizationProvider } from './contexts/OrganizationContext';
 import { CartProvider } from './contexts/CartContext';
 import { MapProvider } from './components/map/MapProvider';
 import { Toaster } from 'react-hot-toast';
@@ -139,7 +140,43 @@ const PromotionsPage = lazy(() => import('@/pages/PromotionsPage'));
 const PromotionDetailPage = lazy(() => import('@/pages/PromotionDetailPage'));
 const MarketingUnsubscribePage = lazy(() => import('@/pages/MarketingUnsubscribePage'));
 const OwnerMarketingPage = lazy(() => import('@/pages/OwnerMarketingPage'));
+const OwnerAdvertisingPage = lazy(() => import('@/pages/OwnerAdvertisingPage'));
 const AdminPromotionsPage = lazy(() => import('./pages/admin/AdminPromotionsPage'));
+const AdminAdvertisingPage = lazy(() => import('./pages/admin/AdminAdvertisingPage'));
+const OwnerBusinessAnalyticsPage = lazy(() => import('@/pages/OwnerBusinessAnalyticsPage'));
+const AdminExecutiveAnalyticsPage = lazy(() => import('./pages/admin/AdminExecutiveAnalyticsPage'));
+const AdminAnalyticsDataQualityPage = lazy(() => import('./pages/admin/AdminAnalyticsDataQualityPage'));
+const OrganizationDashboardPage = lazy(() => import('./pages/organization/OrganizationDashboardPage'));
+const OrganizationBranchesPage = lazy(() => import('./pages/organization/OrganizationBranchesPage'));
+const OrganizationMembersPage = lazy(() => import('./pages/organization/OrganizationMembersPage'));
+const OrganizationProductsPage = lazy(() => import('./pages/organization/OrganizationProductsPage'));
+const OrganizationInventoryPage = lazy(() => import('./pages/organization/OrganizationInventoryPage'));
+const OrganizationOrdersPage = lazy(() => import('./pages/organization/OrganizationOrdersPage'));
+const OrganizationMarketingPage = lazy(() => import('./pages/organization/OrganizationMarketingPage'));
+const OrganizationAnalyticsPage = lazy(() => import('./pages/organization/OrganizationAnalyticsPage'));
+const OrganizationSettingsPage = lazy(() => import('./pages/organization/OrganizationSettingsPage'));
+const AdminOrganizationsPage = lazy(() => import('./pages/admin/AdminOrganizationsPage'));
+
+// Staff Self-Service & Workforce Operations (Stage 52)
+const StaffDashboardPage = lazy(() => import('./pages/staff/StaffDashboardPage'));
+const StaffSchedulePage = lazy(() => import('./pages/staff/StaffSchedulePage'));
+const StaffAttendancePage = lazy(() => import('./pages/staff/StaffAttendancePage'));
+const StaffAvailabilityPage = lazy(() => import('./pages/staff/StaffAvailabilityPage'));
+const StaffLeaveRequestsPage = lazy(() => import('./pages/staff/StaffLeaveRequestsPage'));
+const StaffShiftSwapsPage = lazy(() => import('./pages/staff/StaffShiftSwapsPage'));
+const StaffTasksPage = lazy(() => import('./pages/staff/StaffTasksPage'));
+const StaffHandoversPage = lazy(() => import('./pages/staff/StaffHandoversPage'));
+const StaffAnnouncementsPage = lazy(() => import('./pages/staff/StaffAnnouncementsPage'));
+const OrganizationStaffPage = lazy(() => import('./pages/organization/OrganizationStaffPage'));
+const OrganizationStaffSchedulePage = lazy(() => import('./pages/organization/OrganizationStaffSchedulePage'));
+const OrganizationStaffAttendancePage = lazy(() => import('./pages/organization/OrganizationStaffAttendancePage'));
+const OrganizationStaffAvailabilityPage = lazy(() => import('./pages/organization/OrganizationStaffAvailabilityPage'));
+const OrganizationStaffLeavePage = lazy(() => import('./pages/organization/OrganizationStaffLeavePage'));
+const OrganizationStaffSwapsPage = lazy(() => import('./pages/organization/OrganizationStaffSwapsPage'));
+const OrganizationOperationsPage = lazy(() => import('./pages/organization/OrganizationOperationsPage'));
+const OrganizationChecklistsPage = lazy(() => import('./pages/organization/OrganizationChecklistsPage'));
+const OrganizationHandoversPage = lazy(() => import('./pages/organization/OrganizationHandoversPage'));
+const OrganizationIncidentsPage = lazy(() => import('./pages/organization/OrganizationIncidentsPage'));
 
 export default function App() {
   return (
@@ -148,7 +185,8 @@ export default function App() {
         <BrowserRouter>
           <ScrollToTop />
           <AuthProvider>
-            <CartProvider>
+            <OrganizationProvider>
+              <CartProvider>
               <MapProvider>
               <Toaster position="top-center" toastOptions={{ duration: 4000, style: { background: '#2B2118', color: '#FFF8F0', borderRadius: '12px' } }} />
               <SonnerToaster richColors position="top-center" closeButton />
@@ -320,6 +358,42 @@ export default function App() {
                 <Route path="/owner/returns" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerReturnsPage /></RoleRoute>} />
                 <Route path="/owner/support" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerSupportPage /></RoleRoute>} />
                 <Route path="/owner/marketing" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerMarketingPage /></RoleRoute>} />
+                <Route path="/owner/advertising" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerAdvertisingPage /></RoleRoute>} />
+                <Route path="/owner/analytics" element={<RoleRoute allowedRoles={['OWNER', 'ADMIN']}><OwnerBusinessAnalyticsPage /></RoleRoute>} />
+
+                {/* Multi-Branch Organization Workspace (Stage 51) */}
+                <Route path="/organization" element={<ProtectedRoute><OrganizationDashboardPage /></ProtectedRoute>} />
+                <Route path="/organization/branches" element={<ProtectedRoute><OrganizationBranchesPage /></ProtectedRoute>} />
+                <Route path="/organization/members" element={<ProtectedRoute><OrganizationMembersPage /></ProtectedRoute>} />
+                <Route path="/organization/products" element={<ProtectedRoute><OrganizationProductsPage /></ProtectedRoute>} />
+                <Route path="/organization/inventory" element={<ProtectedRoute><OrganizationInventoryPage /></ProtectedRoute>} />
+                <Route path="/organization/orders" element={<ProtectedRoute><OrganizationOrdersPage /></ProtectedRoute>} />
+                <Route path="/organization/marketing" element={<ProtectedRoute><OrganizationMarketingPage /></ProtectedRoute>} />
+                <Route path="/organization/analytics" element={<ProtectedRoute><OrganizationAnalyticsPage /></ProtectedRoute>} />
+                <Route path="/organization/settings" element={<ProtectedRoute><OrganizationSettingsPage /></ProtectedRoute>} />
+
+                {/* Multi-Branch Staff Workforce & Operations Manager Routes (Stage 52) */}
+                <Route path="/organization/staff" element={<ProtectedRoute><OrganizationStaffPage /></ProtectedRoute>} />
+                <Route path="/organization/staff/schedule" element={<ProtectedRoute><OrganizationStaffSchedulePage /></ProtectedRoute>} />
+                <Route path="/organization/staff/attendance" element={<ProtectedRoute><OrganizationStaffAttendancePage /></ProtectedRoute>} />
+                <Route path="/organization/staff/availability" element={<ProtectedRoute><OrganizationStaffAvailabilityPage /></ProtectedRoute>} />
+                <Route path="/organization/staff/leave-requests" element={<ProtectedRoute><OrganizationStaffLeavePage /></ProtectedRoute>} />
+                <Route path="/organization/staff/shift-swaps" element={<ProtectedRoute><OrganizationStaffSwapsPage /></ProtectedRoute>} />
+                <Route path="/organization/operations" element={<ProtectedRoute><OrganizationOperationsPage /></ProtectedRoute>} />
+                <Route path="/organization/operations/checklists" element={<ProtectedRoute><OrganizationChecklistsPage /></ProtectedRoute>} />
+                <Route path="/organization/operations/handovers" element={<ProtectedRoute><OrganizationHandoversPage /></ProtectedRoute>} />
+                <Route path="/organization/operations/incidents" element={<ProtectedRoute><OrganizationIncidentsPage /></ProtectedRoute>} />
+
+                {/* Staff Self-Service Workspace Routes (Stage 52) */}
+                <Route path="/staff" element={<ProtectedRoute><StaffDashboardPage /></ProtectedRoute>} />
+                <Route path="/staff/schedule" element={<ProtectedRoute><StaffSchedulePage /></ProtectedRoute>} />
+                <Route path="/staff/attendance" element={<ProtectedRoute><StaffAttendancePage /></ProtectedRoute>} />
+                <Route path="/staff/availability" element={<ProtectedRoute><StaffAvailabilityPage /></ProtectedRoute>} />
+                <Route path="/staff/leave-requests" element={<ProtectedRoute><StaffLeaveRequestsPage /></ProtectedRoute>} />
+                <Route path="/staff/shift-swaps" element={<ProtectedRoute><StaffShiftSwapsPage /></ProtectedRoute>} />
+                <Route path="/staff/tasks" element={<ProtectedRoute><StaffTasksPage /></ProtectedRoute>} />
+                <Route path="/staff/handovers" element={<ProtectedRoute><StaffHandoversPage /></ProtectedRoute>} />
+                <Route path="/staff/announcements" element={<ProtectedRoute><StaffAnnouncementsPage /></ProtectedRoute>} />
                 
                 <Route path="/admin" element={
                   <RoleRoute allowedRoles={['ADMIN']}>
@@ -335,6 +409,7 @@ export default function App() {
                   <Route path="review-reports" element={<AdminReviewReportsPage />} />
                   <Route path="collections" element={<AdminCollectionsPage />} />
                   <Route path="cafes" element={<AdminCafesPage />} />
+                  <Route path="organizations" element={<AdminOrganizationsPage />} />
                   <Route path="users" element={<AdminUsersPage />} />
                   <Route path="activity" element={<AdminActivityLogPage />} />
                   <Route path="system" element={<AdminSystemPage />} />
@@ -381,7 +456,10 @@ export default function App() {
                   <Route path="orders" element={<AdminOrdersPage />} />
                   <Route path="support" element={<AdminSupportPage />} />
                   <Route path="promotions" element={<AdminPromotionsPage />} />
+                  <Route path="advertising" element={<AdminAdvertisingPage />} />
                   <Route path="sandbox-payments" element={<AdminSandboxPaymentsPage />} />
+                  <Route path="analytics/executive" element={<AdminExecutiveAnalyticsPage />} />
+                  <Route path="analytics/data-quality" element={<AdminAnalyticsDataQualityPage />} />
                 </Route>
                 
                 {/* Fallback */}
@@ -390,6 +468,7 @@ export default function App() {
             </Suspense>
           </MapProvider>
             </CartProvider>
+            </OrganizationProvider>
         </AuthProvider>
       </BrowserRouter>
       </I18nProvider>

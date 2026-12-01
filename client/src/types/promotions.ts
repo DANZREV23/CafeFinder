@@ -87,6 +87,9 @@ export interface PromotionalCoupon {
     campaignType?: CampaignType;
     discountValueType?: DiscountValueType;
     discountValue?: number;
+    startAt?: string;
+    endAt?: string;
+    timezone?: string;
   } | null;
   cafe?: {
     id: string;

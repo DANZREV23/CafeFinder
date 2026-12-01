@@ -906,7 +906,7 @@ export class ReturnsRefundsService {
     const cleanReason = sanitizePlainText((input.reason || '').trim());
     if (!cleanReason) throw new AppError('Refund reason is required', 400);
 
-    const createdRefund = await prisma.$transaction(async (tx) => {
+    const createdRefundResult = await prisma.$transaction(async (tx) => {
       const existingActiveRefunds = await tx.cafeOrderRefund.findMany({
         where: {
           orderId: order.id,
@@ -1084,8 +1084,16 @@ export class ReturnsRefundsService {
         });
       }
 
-      return refund;
+      return { refund, isFullRefund: initialStatus === RefundStatus.CONFIRMED || initialStatus === RefundStatus.MANUAL_VERIFIED ? new Decimal(order.totalRefundedAmount.toString()).plus(amountDec).greaterThanOrEqualTo(order.totalAmount.toString()) : false };
     });
+
+    const createdRefund = createdRefundResult.refund;
+    if (createdRefundResult.isFullRefund) {
+      try {
+        const { advertisingService } = await import('./advertisingService.js');
+        await advertisingService.reverseOrderConversions(order.id, `Full refund ${createdRefund.refundNumber}`);
+      } catch (_) {}
+    }
 
     await auditService.log({
       actorUserId,
@@ -1148,7 +1156,7 @@ export class ReturnsRefundsService {
     }
 
     const now = new Date();
-    const updated = await prisma.$transaction(async (tx) => {
+    const updatedResult = await prisma.$transaction(async (tx) => {
       const rf = await tx.cafeOrderRefund.update({
         where: { id: refundId },
         data: {
@@ -1228,8 +1236,16 @@ export class ReturnsRefundsService {
         }
       }
 
-      return rf;
+      return { rf, isFullRefund: !input.markFailed ? new Decimal(refund.order.totalRefundedAmount.toString()).plus(refund.amount.toString()).greaterThanOrEqualTo(refund.order.totalAmount.toString()) : false };
     });
+
+    const updated = updatedResult.rf;
+    if (updatedResult.isFullRefund) {
+      try {
+        const { advertisingService } = await import('./advertisingService.js');
+        await advertisingService.reverseOrderConversions(refund.orderId, `Manual full refund ${refund.refundNumber} verified`);
+      } catch (_) {}
+    }
 
     await auditService.log({
       actorUserId,

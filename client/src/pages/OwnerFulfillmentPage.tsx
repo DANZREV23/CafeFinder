@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ArrowLeft,
   Store,
   KeyRound,
   Truck,
@@ -307,7 +308,13 @@ export default function OwnerFulfillmentPage() {
         <div className="space-y-6">
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-brand-border pb-6">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
+              <Link
+                to="/owner"
+                className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-coffee hover:underline"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> Back to Owner Dashboard
+              </Link>
               <p className="text-xs font-bold uppercase tracking-widest text-brand-coffee">
                 Owner Fulfillment Operations
               </p>

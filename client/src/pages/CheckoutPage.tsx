@@ -33,7 +33,8 @@ import {
   PickupSlot,
   PickupSlotsResponse,
 } from '@/types/store';
-import { CheckoutPromotionQuote } from '@/types/promotions';
+import { CheckoutPromotionQuote, PromotionalCampaign } from '@/types/promotions';
+import { formatDiscountLabel } from '@/components/promotions/PromotionalBanner';
 import toast from 'react-hot-toast';
 
 function formatLocalDateInput(date: Date, timeZone = 'Asia/Manila'): string {
@@ -104,9 +105,13 @@ export default function CheckoutPage() {
   // Stage 48: Promotional coupon quote state
   const [couponInput, setCouponInput] = useState('');
   const [appliedCouponCode, setAppliedCouponCode] = useState('');
+  const [selectedCampaignId, setSelectedCampaignId] = useState('');
+  const [promoCheckNonce, setPromoCheckNonce] = useState(0);
   const [promoQuote, setPromoQuote] = useState<CheckoutPromotionQuote | null>(null);
   const [validatingPromo, setValidatingPromo] = useState(false);
   const [promoError, setPromoError] = useState('');
+  const [availableOffers, setAvailableOffers] = useState<PromotionalCampaign[]>([]);
+  const [loadingOffers, setLoadingOffers] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [idempotencyKey] = useState(() => `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
@@ -230,6 +235,128 @@ export default function CheckoutPage() {
     longitudeInput,
   ]);
 
+  const pickupAllowed = activeGroup
+    ? (settings?.pickupEnabled ?? true) && activeGroup.pickupAvailable
+    : false;
+  const localDeliveryAllowed = activeGroup
+    ? Boolean(
+        settings?.allowLocalDelivery ??
+          settings?.localDeliveryEnabled ??
+          activeGroup.localDeliveryAvailable ??
+          false
+      )
+    : false;
+  const shippingAllowed = activeGroup
+    ? settings?.shippingEnabled ?? activeGroup.shippingAvailable ?? true
+    : false;
+
+  const computedFulfillmentFee = (() => {
+    if (!activeGroup) return 0;
+    if (fulfillmentMethod === 'CAFE_PICKUP') return 0;
+    if (fulfillmentMethod === 'LOCAL_DELIVERY') {
+      if (deliveryValidation?.supported && typeof deliveryValidation.deliveryFee === 'number') {
+        return deliveryValidation.deliveryFee;
+      }
+      return 0;
+    }
+    const threshold = settings?.freeShippingThreshold ?? activeGroup.freeShippingThreshold;
+    if (threshold !== null && threshold !== undefined && activeGroup.subtotal >= threshold) {
+      return 0;
+    }
+    return settings?.defaultShippingFee ?? activeGroup.defaultShippingFee ?? 100;
+  })();
+
+  // Stage 48: Prefill coupon from ?coupon= query param when present
+  const requestedCoupon = searchParams.get('coupon');
+  useEffect(() => {
+    if (!requestedCoupon) return;
+    const clean = requestedCoupon.trim().toUpperCase().replace(/\s+/g, '');
+    if (clean) {
+      setCouponInput(clean);
+      setSelectedCampaignId('');
+      setAppliedCouponCode(clean);
+      setPromoError('');
+      setPromoCheckNonce((n) => n + 1);
+    }
+  }, [requestedCoupon]);
+
+  // Stage 48: Load active public offers for this cafe (plus platform offers)
+  useEffect(() => {
+    if (!activeGroup?.cafeId) {
+      setAvailableOffers([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingOffers(true);
+    promotionMarketingService
+      .listPublicPromotions({ cafeId: activeGroup.cafeId, limit: 8 })
+      .then((res) => {
+        if (!cancelled && res.success && res.data) {
+          setAvailableOffers(res.data.campaigns || []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAvailableOffers([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingOffers(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeGroup?.cafeId]);
+
+  // Stage 48: Validate selected coupon or campaign against authoritative server rules
+  useEffect(() => {
+    if (!activeGroup || (!appliedCouponCode && !selectedCampaignId)) {
+      return;
+    }
+    let cancelled = false;
+    setValidatingPromo(true);
+    setPromoError('');
+    promotionMarketingService
+      .validateCheckoutPromotion({
+        cafeId: activeGroup.cafeId,
+        couponCode: appliedCouponCode || undefined,
+        campaignId: !appliedCouponCode && selectedCampaignId ? selectedCampaignId : undefined,
+        fulfillmentMethod,
+        shippingFeeOverride: computedFulfillmentFee,
+        paymentMethod,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        if (res.success && res.data) {
+          setPromoQuote(res.data);
+          if (!res.data.valid) {
+            setPromoError(res.data.reason || 'Coupon code is not eligible for this order.');
+          } else {
+            setPromoError('');
+          }
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPromoQuote(null);
+          setPromoError(err?.message || 'Unable to validate coupon code.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setValidatingPromo(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeGroup?.cafeId,
+    activeGroup?.subtotal,
+    appliedCouponCode,
+    selectedCampaignId,
+    fulfillmentMethod,
+    computedFulfillmentFee,
+    paymentMethod,
+    promoCheckNonce,
+  ]);
+
   if (cartLoading && !cart) {
     return (
       <MainLayout>
@@ -263,83 +390,44 @@ export default function CheckoutPage() {
     );
   }
 
-  const pickupAllowed = (settings?.pickupEnabled ?? true) && activeGroup.pickupAvailable;
-  const localDeliveryAllowed = Boolean(
-    settings?.allowLocalDelivery ?? settings?.localDeliveryEnabled ?? activeGroup.localDeliveryAvailable ?? false
-  );
-  const shippingAllowed = settings?.shippingEnabled ?? activeGroup.shippingAvailable ?? true;
-
-  const computedFulfillmentFee = (() => {
-    if (fulfillmentMethod === 'CAFE_PICKUP') return 0;
-    if (fulfillmentMethod === 'LOCAL_DELIVERY') {
-      if (deliveryValidation?.supported && typeof deliveryValidation.deliveryFee === 'number') {
-        return deliveryValidation.deliveryFee;
-      }
-      return 0;
-    }
-    const threshold = settings?.freeShippingThreshold ?? activeGroup.freeShippingThreshold;
-    if (threshold !== null && threshold !== undefined && activeGroup.subtotal >= threshold) {
-      return 0;
-    }
-    return settings?.defaultShippingFee ?? activeGroup.defaultShippingFee ?? 100;
-  })();
-
-  useEffect(() => {
-    if (!activeGroup || !appliedCouponCode) {
-      return;
-    }
-    let cancelled = false;
-    setValidatingPromo(true);
-    setPromoError('');
-    promotionMarketingService
-      .validateCheckoutPromotion({
-        cafeId: activeGroup.cafeId,
-        couponCode: appliedCouponCode,
-        fulfillmentMethod,
-        shippingFeeOverride: computedFulfillmentFee,
-        paymentMethod,
-      })
-      .then((res) => {
-        if (cancelled) return;
-        if (res.success && res.data) {
-          setPromoQuote(res.data);
-          if (!res.data.valid) {
-            setPromoError(res.data.reason || 'Coupon code is not eligible for this order.');
-          } else {
-            setPromoError('');
-          }
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setPromoQuote(null);
-          setPromoError(err?.message || 'Unable to validate coupon code.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setValidatingPromo(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeGroup?.cafeId, activeGroup?.subtotal, appliedCouponCode, fulfillmentMethod, computedFulfillmentFee, paymentMethod]);
-
-  const handleApplyCoupon = () => {
-    const clean = couponInput.trim().toUpperCase().replace(/\s+/g, '');
+  const handleApplyCoupon = (overrideCode?: string) => {
+    const raw = typeof overrideCode === 'string' ? overrideCode : couponInput;
+    const clean = raw.trim().toUpperCase().replace(/\s+/g, '');
     if (!clean) {
       toast.error('Enter a promotional coupon code first');
       return;
     }
+    setCouponInput(clean);
+    setSelectedCampaignId('');
     setPromoError('');
     setAppliedCouponCode(clean);
+    setPromoCheckNonce((n) => n + 1);
+  };
+
+  const handleApplyOffer = (campaign: PromotionalCampaign) => {
+    const primaryCoupon = campaign.publicCoupons?.[0];
+    if (primaryCoupon) {
+      handleApplyCoupon(primaryCoupon.code);
+      return;
+    }
+    setCouponInput('');
+    setAppliedCouponCode('');
+    setPromoError('');
+    setSelectedCampaignId(campaign.id);
+    setPromoCheckNonce((n) => n + 1);
   };
 
   const handleClearCoupon = () => {
     setCouponInput('');
     setAppliedCouponCode('');
+    setSelectedCampaignId('');
     setPromoQuote(null);
     setPromoError('');
   };
+
+  const normalizedDraftCoupon = couponInput.trim().toUpperCase().replace(/\s+/g, '');
+  const hasUnappliedCouponDraft =
+    Boolean(normalizedDraftCoupon) && normalizedDraftCoupon !== appliedCouponCode;
 
   const appliedProductDiscount = promoQuote?.valid ? promoQuote.productDiscountAmount : 0;
   const appliedDeliveryDiscount = promoQuote?.valid ? promoQuote.deliveryDiscountAmount : 0;
@@ -1081,29 +1169,41 @@ export default function CheckoutPage() {
                       type="text"
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleApplyCoupon();
+                        }
+                      }}
                       placeholder="e.g. BREW20"
-                      className="flex-1 px-3.5 py-2 rounded-xl border border-brand-border text-sm font-mono uppercase text-brand-charcoal focus:outline-none focus:ring-2 focus:ring-brand-coffee/30"
+                      className="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-brand-border text-sm font-mono uppercase text-brand-charcoal focus:outline-none focus:ring-2 focus:ring-brand-coffee/30"
                     />
-                    {appliedCouponCode ? (
-                      <button
-                        type="button"
-                        onClick={handleClearCoupon}
-                        className="px-3.5 py-2 rounded-xl border border-brand-border text-xs font-bold text-brand-charcoal hover:bg-brand-cream inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                      >
-                        <X className="w-3.5 h-3.5" /> Remove
-                      </button>
-                    ) : (
+                    {(!appliedCouponCode || hasUnappliedCouponDraft || Boolean(promoError)) && (
                       <button
                         type="button"
                         disabled={validatingPromo}
-                        onClick={handleApplyCoupon}
+                        onClick={() => handleApplyCoupon()}
                         className="px-4 py-2 rounded-xl bg-brand-charcoal hover:bg-stone-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap disabled:opacity-50"
                       >
                         {validatingPromo ? 'Checking...' : 'Apply'}
                       </button>
                     )}
+                    {(appliedCouponCode || selectedCampaignId || promoQuote) && (
+                      <button
+                        type="button"
+                        onClick={handleClearCoupon}
+                        className="px-3 py-2 rounded-xl border border-brand-border text-xs font-bold text-brand-charcoal hover:bg-brand-cream inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      >
+                        <X className="w-3.5 h-3.5" /> Remove
+                      </button>
+                    )}
                   </div>
-                  {appliedCouponCode && promoQuote?.valid && (
+                  {hasUnappliedCouponDraft && !validatingPromo && (
+                    <p className="text-[11px] text-amber-800 font-medium">
+                      Click Apply or press Enter to validate this coupon code.
+                    </p>
+                  )}
+                  {(appliedCouponCode || selectedCampaignId) && promoQuote?.valid && (
                     <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
                       <div className="font-bold flex items-center justify-between gap-2">
                         <span>{promoQuote.campaign?.name || promoQuote.coupon?.code} applied</span>
@@ -1123,6 +1223,49 @@ export default function CheckoutPage() {
                   {promoError && (
                     <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
                       {promoError}
+                    </div>
+                  )}
+
+                  {!loadingOffers && availableOffers.length > 0 && (
+                    <div className="pt-1.5 space-y-1.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-brand-muted">
+                        Available Active Offers
+                      </p>
+                      <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
+                        {availableOffers.map((offer) => {
+                          const offerCoupon = offer.publicCoupons?.[0];
+                          const isCurrent =
+                            (offerCoupon && appliedCouponCode === offerCoupon.code && promoQuote?.valid) ||
+                            (!offerCoupon && selectedCampaignId === offer.id && promoQuote?.valid);
+                          return (
+                            <button
+                              key={offer.id}
+                              type="button"
+                              onClick={() => handleApplyOffer(offer)}
+                              className={`w-full text-left px-3 py-2 rounded-lg border transition cursor-pointer flex items-center justify-between gap-2 ${
+                                isCurrent
+                                  ? 'border-brand-coffee bg-amber-50/70'
+                                  : 'border-brand-border bg-brand-cream/40 hover:border-brand-coffee/60'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-brand-charcoal truncate">
+                                  {offer.name}
+                                </div>
+                                <div className="text-[11px] text-brand-muted tabular-nums">
+                                  {offer.badgeText || formatDiscountLabel(offer)}
+                                  {offer.minOrderAmount
+                                    ? ` · Min ₱${Number(offer.minOrderAmount).toLocaleString('en-PH')}`
+                                    : ''}
+                                </div>
+                              </div>
+                              <span className="shrink-0 px-2 py-0.5 rounded-md bg-white border border-brand-border text-[11px] font-mono font-bold text-brand-coffee">
+                                {offerCoupon ? offerCoupon.code : isCurrent ? 'Applied' : 'Use Offer'}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>

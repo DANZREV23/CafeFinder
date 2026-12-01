@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
-  "buildTime": "2026-11-18T06:06:23.246Z",
-  "commit": "rel-mwlpxedp-a977ab",
-  "nodeVersion": "v22.23.2",
-  "environment": "production",
-  "schemaVersion": "dc2e91062365",
+  "buildTime": "2026-12-01T02:05:00.464Z",
+  "commit": "rel-mx421227-528964",
+  "nodeVersion": "v22.23.5",
+  "environment": "development",
+  "schemaVersion": "4d6068940e17",
   "platform": "linux-x64"
 }

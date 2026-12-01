@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { 
+  ArrowLeft,
   ArrowRight, 
   MapPin, 
   BarChart3, 
@@ -39,10 +40,16 @@ export default function OwnerCafesPage() {
   return (
     <MainLayout>
       <PageContainer className="py-12 md:py-16 space-y-8">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-brand-coffee">Owner workspace</p>
-          <h1 className="mt-2 text-4xl font-serif font-bold text-brand-charcoal">My Cafes</h1>
-          <p className="mt-2 text-brand-muted font-medium">Select a cafe to manage its details or view performance analytics.</p>
+        <div className="space-y-2">
+          <Link
+            to="/owner"
+            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-coffee hover:underline"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Owner Dashboard
+          </Link>
+          <p className="text-xs font-bold uppercase tracking-widest text-brand-coffee pt-1">Owner workspace</p>
+          <h1 className="text-4xl font-serif font-bold text-brand-charcoal">My Cafes</h1>
+          <p className="text-brand-muted font-medium">Select a cafe to manage its details or view performance analytics.</p>
         </div>
 
         {error && (

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useSearchParams, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { giftCardService } from '@/services/giftCardService';
@@ -33,6 +33,7 @@ import {
   FileText,
   Sparkles,
   BadgeCheck,
+  ArrowLeft,
   ArrowRight
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -556,7 +557,13 @@ export default function OwnerGiftCardsPage() {
         <div className="space-y-8 py-6">
           {/* Header & Cafe Selector */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-200 dark:border-stone-800 pb-5">
-            <div>
+            <div className="space-y-1.5">
+              <Link
+                to="/owner"
+                className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-coffee hover:underline"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> Back to Owner Dashboard
+              </Link>
               <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
                 <Gift className="w-4 h-4" />
                 <span>Management Portal</span>

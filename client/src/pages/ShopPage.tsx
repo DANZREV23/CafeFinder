@@ -23,6 +23,7 @@ import { CafeProduct, CafeProductCategory } from '@/types/store';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { PromotionalBanner } from '@/components/promotions/PromotionalBanner';
+import { SponsoredAdSlot } from '@/components/advertising/SponsoredAdSlot';
 import toast from 'react-hot-toast';
 
 export default function ShopPage() {
@@ -177,6 +178,14 @@ export default function ShopPage() {
             contained={false}
             title="Active Store Coupons & Bundles"
             subtitle="Copy a code below and apply it in your checkout summary."
+          />
+
+          <SponsoredAdSlot
+            placementKey="PRODUCT_DISCOVERY"
+            cafeId={selectedCafeId || undefined}
+            query={debouncedSearch || undefined}
+            title="Sponsored Products & Featured Roasters"
+            compact
           />
 
           {/* Search & Filters */}

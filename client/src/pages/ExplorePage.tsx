@@ -24,6 +24,7 @@ import { Map, List, WifiOff } from "lucide-react";
 import { SEO } from "@/components/common/SEO";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useI18n } from "@/i18n";
+import { SponsoredAdSlot } from "@/components/advertising/SponsoredAdSlot";
 
 export default function ExplorePage() {
   const { t } = useI18n();
@@ -275,6 +276,29 @@ export default function ExplorePage() {
                   />
                 ) : (
                   <>
+                    <SponsoredAdSlot
+                      placementKey={
+                        search
+                          ? 'SEARCH_SPONSORED'
+                          : city
+                          ? 'LOCATION_SPONSORED'
+                          : amenities.length > 0
+                          ? 'CATEGORY_SPONSORED'
+                          : 'EXPLORE_SPONSORED'
+                      }
+                      city={city || undefined}
+                      category={amenities[0] || undefined}
+                      query={search || undefined}
+                      title={
+                        search
+                          ? `Sponsored Results for "${search}"`
+                          : city
+                          ? `Sponsored Cafes in ${city}`
+                          : 'Sponsored Discovery'
+                      }
+                      compact
+                    />
+
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-widest text-brand-muted" aria-live="polite">
                         {totalItems} {t("cafe.status.published")}

@@ -4,15 +4,25 @@ This document describes versioning, release artifacts, deployment safety locks, 
 
 ---
 
-## 1. Release Versioning Strategy
+## 1. Release Versioning Strategy & Auto-Increment Workflow
 
-CafeFinder follows strict Semantic Versioning (`MAJOR.MINOR.PATCH`):
+CafeFinder follows strict Semantic Versioning (`MAJOR.MINOR.PATCH`), starting at baseline **`1.0.9`**:
 
 - **MAJOR (e.g. 2.0.0)**: Incompatible API breaks, architectural restructuring, or major database schema transformations.
 - **MINOR (e.g. 1.1.0)**: Backward-compatible feature additions (new endpoints, additive database columns, new dashboard modules).
-- **PATCH (e.g. 1.0.1)**: Backward-compatible bug fixes, security patches, performance optimisations.
+- **PATCH (e.g. 1.0.10)**: Backward-compatible updates, bug fixes, security patches, and incremental improvements.
 
-The authoritative version is stored in `package.json` and mirrored in the active release manifest.
+The authoritative version is stored in `package.json`, tracked with SHA-256 workspace fingerprints in `version-state.json`, documented in `CHANGELOG.md`, and mirrored in `release.json` (`dist/release.json`).
+
+### Automatic Change-Detection Increment (`auto-version.ts`)
+- Every production build (`npm run build` / `bun run build`) runs `tsx server/src/scripts/auto-version.ts` first.
+- `versioningService.ts` hashes `client/src`, `server/src`, `prisma/schema.prisma`, `prisma/migrations`, `vite.config.ts`, `tsconfig.json`, `metadata.json`, and structural `package.json` fields (excluding `version` itself).
+- **Idempotency**: If no tracked files changed since the last release fingerprint, the current version (e.g. `1.0.9`) is preserved without duplicate bumps.
+- **On Updates or Fixes**: Whenever source files, migrations, or dependencies change, the version automatically increments (`1.0.9 -> 1.0.10`), updates `package.json` and `version-state.json`, prepends a categorized change summary (added/modified/removed files) to `CHANGELOG.md`, and updates `release.json`.
+- **CLI & Admin Controls**:
+  - `npm run version:check`: Dry-run check showing pending file changes and next target version.
+  - `npm run version:auto` / `npm run version:bump`: Run increment via CLI (`--bump=patch|minor|major`, `--type=feature|fix|update`, `--note="..."`).
+  - Admin Console (`/admin/system/deployments`): Displays unversioned change alerts, `CHANGELOG.md` history, and audited `POST /api/admin/system/version/bump` increment controls.
 
 ---
 
@@ -22,19 +32,22 @@ During every production build (`npm run build`), the build pipeline generates a 
 
 ```json
 {
-  "version": "1.0.0",
-  "buildTime": "2026-09-21T19:25:00.000Z",
+  "version": "1.0.9",
+  "previousVersion": "1.0.0",
+  "buildTime": "2026-11-30T18:30:00.000Z",
   "commit": "a3f891b",
-  "nodeVersion": "v20.18.0",
+  "nodeVersion": "v22.23.5",
   "environment": "production",
-  "schemaVersion": "7b58c70dd8a4",
+  "schemaVersion": "4d6068940e17",
+  "changeFingerprint": "8f2a9c41d0e3",
+  "releaseSummary": "Baseline release...",
   "platform": "linux-x64"
 }
 ```
 
 ### Safety Rules for Release Metadata
 - **Never expose secrets**: Environment variables, database passwords, SMTP credentials, and Git push tokens are strictly omitted from `release.json`.
-- **Public API**: Safe release metadata is exposed to authenticated administrators via `GET /api/admin/system/release` and displayed on the Admin Deployments dashboard.
+- **Public API**: Safe release metadata and changelog history are exposed to authenticated administrators via `GET /api/admin/system/release` and `GET /api/admin/system/changelog`, and displayed on the Admin Deployments dashboard.
 
 ---
 

@@ -42,6 +42,23 @@ export enum EmailTemplate {
   PROMO_CAMPAIGN_EXPIRED = 'PROMO_CAMPAIGN_EXPIRED',
   PROMO_COUPON_REDEEMED = 'PROMO_COUPON_REDEEMED',
   PROMO_CAMPAIGN_MODERATED = 'PROMO_CAMPAIGN_MODERATED',
+  AD_CAMPAIGN_SUBMITTED = 'AD_CAMPAIGN_SUBMITTED',
+  AD_CAMPAIGN_MODERATED = 'AD_CAMPAIGN_MODERATED',
+  AD_CAMPAIGN_ACTIVATED = 'AD_CAMPAIGN_ACTIVATED',
+  AD_CAMPAIGN_BUDGET_ALERT = 'AD_CAMPAIGN_BUDGET_ALERT',
+  AD_CAMPAIGN_EXPIRED = 'AD_CAMPAIGN_EXPIRED',
+  AD_PAYMENT_UPDATED = 'AD_PAYMENT_UPDATED',
+  AD_SUSPICIOUS_ACTIVITY = 'AD_SUSPICIOUS_ACTIVITY',
+  ANALYTICS_SCHEDULED_REPORT = 'ANALYTICS_SCHEDULED_REPORT',
+  ORG_MEMBER_INVITED = 'ORG_MEMBER_INVITED',
+  ORG_STATUS_UPDATED = 'ORG_STATUS_UPDATED',
+  ORG_TRANSFER_UPDATED = 'ORG_TRANSFER_UPDATED',
+  WORKFORCE_SHIFT_PUBLISHED = 'WORKFORCE_SHIFT_PUBLISHED',
+  WORKFORCE_SHIFT_UPDATED = 'WORKFORCE_SHIFT_UPDATED',
+  WORKFORCE_LEAVE_UPDATED = 'WORKFORCE_LEAVE_UPDATED',
+  WORKFORCE_SWAP_UPDATED = 'WORKFORCE_SWAP_UPDATED',
+  WORKFORCE_ATTENDANCE_CORRECTION_UPDATED = 'WORKFORCE_ATTENDANCE_CORRECTION_UPDATED',
+  WORKFORCE_ANNOUNCEMENT = 'WORKFORCE_ANNOUNCEMENT',
 }
 
 export interface EmailOptions {
@@ -369,5 +386,151 @@ export interface EmailPayloads {
     actionLabel: string;
     reason?: string;
     manageUrl: string;
+  };
+  [EmailTemplate.AD_CAMPAIGN_SUBMITTED]: {
+    recipientName: string;
+    cafeName: string;
+    campaignName: string;
+    placementName: string;
+    budgetAmount: string;
+    manageUrl: string;
+  };
+  [EmailTemplate.AD_CAMPAIGN_MODERATED]: {
+    ownerName: string;
+    cafeName: string;
+    campaignName: string;
+    statusLabel: string;
+    reason?: string;
+    manageUrl: string;
+  };
+  [EmailTemplate.AD_CAMPAIGN_ACTIVATED]: {
+    ownerName: string;
+    cafeName: string;
+    campaignName: string;
+    placementName: string;
+    startAtText: string;
+    endAtText: string;
+    manageUrl: string;
+  };
+  [EmailTemplate.AD_CAMPAIGN_BUDGET_ALERT]: {
+    recipientName: string;
+    cafeName: string;
+    campaignName: string;
+    spentAmount: string;
+    budgetAmount: string;
+    percentUsed: number;
+    manageUrl: string;
+  };
+  [EmailTemplate.AD_CAMPAIGN_EXPIRED]: {
+    ownerName: string;
+    cafeName: string;
+    campaignName: string;
+    impressions: number;
+    clicks: number;
+    spentAmount: string;
+    manageUrl: string;
+  };
+  [EmailTemplate.AD_PAYMENT_UPDATED]: {
+    recipientName: string;
+    cafeName: string;
+    campaignName: string;
+    invoiceNumber: string;
+    amount: string;
+    statusLabel: string;
+    reason?: string;
+    manageUrl: string;
+  };
+  [EmailTemplate.AD_SUSPICIOUS_ACTIVITY]: {
+    recipientName: string;
+    cafeName: string;
+    campaignName: string;
+    flaggedCount: number;
+    summary: string;
+    manageUrl: string;
+  };
+  [EmailTemplate.ANALYTICS_SCHEDULED_REPORT]: {
+    recipientName: string;
+    scheduleName: string;
+    scopeLabel: string;
+    periodLabel: string;
+    format: string;
+    summaryLine: string;
+    downloadUrl: string;
+  };
+  [EmailTemplate.ORG_MEMBER_INVITED]: {
+    recipientEmail: string;
+    organizationName: string;
+    inviterName: string;
+    roleLabel: string;
+    branchSummary: string;
+    expiresAtText: string;
+    acceptUrl: string;
+  };
+  [EmailTemplate.ORG_STATUS_UPDATED]: {
+    recipientName: string;
+    organizationName: string;
+    statusLabel: string;
+    reason?: string;
+    manageUrl: string;
+  };
+  [EmailTemplate.ORG_TRANSFER_UPDATED]: {
+    recipientName: string;
+    organizationName: string;
+    transferNumber: string;
+    sourceBranchName: string;
+    destinationBranchName: string;
+    statusLabel: string;
+    manageUrl: string;
+  };
+  [EmailTemplate.WORKFORCE_SHIFT_PUBLISHED]: {
+    recipientName: string;
+    cafeName: string;
+    shiftDateText: string;
+    timeWindowText: string;
+    jobTitleLabel: string;
+    scheduleUrl: string;
+  };
+  [EmailTemplate.WORKFORCE_SHIFT_UPDATED]: {
+    recipientName: string;
+    cafeName: string;
+    actionLabel: string;
+    shiftDateText: string;
+    timeWindowText: string;
+    reason?: string;
+    scheduleUrl: string;
+  };
+  [EmailTemplate.WORKFORCE_LEAVE_UPDATED]: {
+    recipientName: string;
+    organizationName: string;
+    leaveType: string;
+    statusLabel: string;
+    periodText: string;
+    reviewerNotes?: string;
+    leaveUrl: string;
+  };
+  [EmailTemplate.WORKFORCE_SWAP_UPDATED]: {
+    recipientName: string;
+    cafeName: string;
+    statusLabel: string;
+    shiftSummary: string;
+    actorName: string;
+    note?: string;
+    swapsUrl: string;
+  };
+  [EmailTemplate.WORKFORCE_ATTENDANCE_CORRECTION_UPDATED]: {
+    recipientName: string;
+    cafeName: string;
+    statusLabel: string;
+    correctionPeriodText: string;
+    reviewerNotes?: string;
+    attendanceUrl: string;
+  };
+  [EmailTemplate.WORKFORCE_ANNOUNCEMENT]: {
+    recipientName: string;
+    organizationName: string;
+    scopeLabel: string;
+    title: string;
+    requiresAck: boolean;
+    announcementsUrl: string;
   };
 }

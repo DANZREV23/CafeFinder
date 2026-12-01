@@ -929,7 +929,14 @@ export default function OwnerStorePage() {
         <div className="space-y-8">
           {/* Header & Cafe Selector */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-brand-border pb-6">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
+              <Link
+                to={routeCafeId ? `/owner/cafes/${routeCafeId}` : '/owner'}
+                className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-coffee hover:underline"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                {routeCafeId ? 'Back to Cafe Details' : 'Back to Owner Dashboard'}
+              </Link>
               <p className="text-xs font-bold uppercase tracking-widest text-brand-coffee">
                 Owner Merchandise & E-Commerce
               </p>

@@ -14,6 +14,8 @@ import {
   RotateCcw,
   LifeBuoy,
   Megaphone,
+  Sparkles,
+  GitBranch,
 } from 'lucide-react';
 import { MainLayout } from '../components/layout/MainLayout';
 import { PageContainer } from '../components/layout/PageContainer';
@@ -56,8 +58,8 @@ export default function OwnerDashboardPage() {
 
   // Logic to determine where the Analytics link should go
   const analyticsLink = cafes.length === 1 
-    ? `/owner/cafes/${cafes[0].id}/analytics` 
-    : '/owner/cafes';
+    ? `/owner/analytics?cafeId=${cafes[0].id}` 
+    : '/owner/analytics';
 
   return (
     <MainLayout>
@@ -101,17 +103,28 @@ export default function OwnerDashboardPage() {
               Manage Cafes <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
+
+          <Link to="/organization" className="rounded-[40px] border border-brand-border bg-white p-10 hover:border-brand-coffee transition-all group shadow-sm hover:shadow-xl">
+            <GitBranch className="w-10 h-10 text-brand-coffee mb-8 group-hover:scale-110 transition-transform duration-500" />
+            <h2 className="text-2xl font-serif font-bold text-brand-charcoal">Multi-Branch Organizations</h2>
+            <p className="mt-2 text-brand-muted leading-relaxed font-medium">
+              Operate multiple cafe branches under one organization with shared catalog, stock transfers, team roles, and consolidated BI.
+            </p>
+            <div className="mt-8 flex items-center gap-2 text-sm font-bold text-brand-coffee">
+              Open Organization Hub <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
           
           <Link to={analyticsLink} className="rounded-[40px] border border-brand-border bg-white p-10 hover:border-brand-coffee transition-all group shadow-sm hover:shadow-xl">
             <BarChart3 className="w-10 h-10 text-brand-coffee mb-8 group-hover:scale-110 transition-transform duration-500" />
-            <h2 className="text-2xl font-serif font-bold text-brand-charcoal">Analytics</h2>
+            <h2 className="text-2xl font-serif font-bold text-brand-charcoal">Business Intelligence</h2>
             <p className="mt-2 text-brand-muted leading-relaxed font-medium">
               {cafes.length === 1 
-                ? `Monitor performance and trends for ${cafes[0].name}.`
-                : 'Monitor performance, views, and engagement metrics across your cafes.'}
+                ? `Analyze sales, customer cohorts, reviews, ads, and exports for ${cafes[0].name}.`
+                : 'Analyze sales, customer cohorts, traffic, campaigns, and scheduled reports across your cafes.'}
             </p>
             <div className="mt-8 flex items-center gap-2 text-sm font-bold text-brand-coffee">
-              View Insights <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              Open Analytics Workspace <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 
@@ -196,6 +209,17 @@ export default function OwnerDashboardPage() {
             </p>
             <div className="mt-8 flex items-center gap-2 text-sm font-bold text-brand-coffee">
               Manage Campaigns <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          <Link to="/owner/advertising" className="rounded-[40px] border border-brand-border bg-white p-10 hover:border-brand-coffee transition-all group shadow-sm hover:shadow-xl">
+            <Sparkles className="w-10 h-10 text-brand-coffee mb-8 group-hover:scale-110 transition-transform duration-500" />
+            <h2 className="text-2xl font-serif font-bold text-brand-charcoal">Advertising &amp; Sponsored Ads</h2>
+            <p className="mt-2 text-brand-muted leading-relaxed font-medium">
+              Book featured cafe placements, sponsor products, manage ad budgets, and track verified clicks &amp; conversions.
+            </p>
+            <div className="mt-8 flex items-center gap-2 text-sm font-bold text-brand-coffee">
+              Open Ad Console <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 

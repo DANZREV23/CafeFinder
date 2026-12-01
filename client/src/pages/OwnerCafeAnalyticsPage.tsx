@@ -96,7 +96,17 @@ export default function OwnerCafeAnalyticsPage() {
             Back to Cafe Details
           </Link>
           <div className="space-y-1">
-            <h1 className="text-4xl font-serif font-bold text-brand-charcoal">Analytics & Insights</h1>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-4xl font-serif font-bold text-brand-charcoal">Analytics &amp; Insights</h1>
+              {id && (
+                <Link
+                  to={`/owner/analytics?cafeId=${id}`}
+                  className="px-3 py-1.5 rounded-lg bg-brand-charcoal text-white text-xs font-bold hover:bg-brand-charcoal/90"
+                >
+                  Open Full BI Workspace
+                </Link>
+              )}
+            </div>
             {data?.cafe && (
               <p className="text-brand-muted font-medium flex items-center gap-2">
                 Performance overview for <span className="text-brand-coffee font-bold">{data.cafe.name}</span>

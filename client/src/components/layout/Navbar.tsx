@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, Coffee, Search, User, LogOut, LayoutDashboard, Settings, Heart, ShieldCheck, ClipboardList, PlusCircle, BarChart3, BookOpen, Info, Award, Gift, ShoppingBag, Package } from "lucide-react";
+import { Menu, X, Coffee, Search, User, LogOut, LayoutDashboard, Settings, Heart, ShieldCheck, ClipboardList, PlusCircle, BarChart3, BookOpen, Info, Award, Gift, ShoppingBag, Package, GitBranch, CalendarDays } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -184,6 +184,18 @@ export function Navbar() {
                           My Store Orders
                         </Link>
                       </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link to="/organization" className="flex w-full items-center gap-2">
+                          <GitBranch size={16} className="text-brand-muted" aria-hidden="true" />
+                          Multi-Branch Organizations
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link to="/staff" className="flex w-full items-center gap-2">
+                          <CalendarDays size={16} className="text-brand-muted" aria-hidden="true" />
+                          Staff Workspace
+                        </Link>
+                      </DropdownMenuItem>
                       {(user?.role === "OWNER" || user?.role === "ADMIN") && (
                         <DropdownMenuItem asChild>
                           <Link to="/owner/loyalty" className="flex w-full items-center gap-2">
@@ -321,6 +333,14 @@ export function Navbar() {
                     <Link to="/dashboard/orders" className="text-lg font-medium text-brand-charcoal flex items-center gap-2">
                       <Package size={20} className="text-brand-coffee" aria-hidden="true" />
                       My Store Orders
+                    </Link>
+                    <Link to="/organization" className="text-lg font-medium text-brand-charcoal flex items-center gap-2">
+                      <GitBranch size={20} className="text-brand-coffee" aria-hidden="true" />
+                      Multi-Branch Organizations
+                    </Link>
+                    <Link to="/staff" className="text-lg font-medium text-brand-charcoal flex items-center gap-2">
+                      <CalendarDays size={20} className="text-brand-coffee" aria-hidden="true" />
+                      Staff Workspace
                     </Link>
                     {(user?.role === "OWNER" || user?.role === "ADMIN") && (
                       <Link to="/owner/store" className="text-lg font-medium text-brand-charcoal flex items-center gap-2">

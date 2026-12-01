@@ -4,25 +4,29 @@ import path from 'path';
 import crypto from 'crypto';
 import { execSync } from 'child_process';
 
+import { readVersionState } from '../services/versioningService.js';
+
 export interface ReleaseManifest {
   version: string;
+  previousVersion?: string;
   buildTime: string;
   commit: string;
   nodeVersion: string;
   environment: string;
   schemaVersion: string;
+  changeFingerprint?: string;
+  releaseSummary?: string;
   platform: string;
 }
 
-export function generateReleaseManifest(): ReleaseManifest {
-  const rootDir = process.cwd();
+export function generateReleaseManifest(rootDir: string = process.cwd()): ReleaseManifest {
   const pkgPath = path.resolve(rootDir, 'package.json');
-  let version = '1.0.0';
+  let version = '1.0.9';
 
   if (fs.existsSync(pkgPath)) {
     try {
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-      version = pkg.version || '1.0.0';
+      version = pkg.version || '1.0.9';
     } catch (e) {}
   }
 
@@ -43,13 +47,19 @@ export function generateReleaseManifest(): ReleaseManifest {
     schemaVersion = crypto.createHash('sha256').update(schemaContent).digest('hex').substring(0, 12);
   }
 
+  const versionState = readVersionState(rootDir);
+  const latestEntry = versionState?.history?.[0];
+
   const manifest: ReleaseManifest = {
     version,
+    previousVersion: versionState?.previousVersion || latestEntry?.previousVersion,
     buildTime: new Date().toISOString(),
     commit,
     nodeVersion: process.version,
     environment: process.env.NODE_ENV || 'production',
     schemaVersion,
+    changeFingerprint: versionState?.fingerprint?.slice(0, 12),
+    releaseSummary: latestEntry?.summary,
     platform: `${process.platform}-${process.arch}`,
   };
 

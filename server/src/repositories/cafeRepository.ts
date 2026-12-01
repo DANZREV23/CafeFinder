@@ -47,6 +47,14 @@ export class CafeRepository {
 
     const where: Prisma.CafeWhereInput = {
       status: status as any,
+      ...(status === 'PUBLISHED'
+        ? {
+            OR: [
+              { organizationId: null },
+              { organization: { status: { notIn: ['SUSPENDED', 'ARCHIVED'] } } },
+            ],
+          }
+        : {}),
     };
 
     if (normalizedSearch) {

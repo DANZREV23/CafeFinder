@@ -1,13 +1,51 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { AdminSidebar } from './AdminSidebar';
 import { AdminHeader } from './AdminHeader';
 import { useI18n } from '@/i18n';
 import { SkipLink } from '../ui/SkipLink';
+import { adminService } from '@/services/adminService';
+
+const DEFAULT_APP_VERSION =
+  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__.replace(/^v/i, '') : '1.0.9';
 
 export const AdminLayout: React.FC = () => {
   const { t } = useI18n();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [appVersion, setAppVersion] = useState<string>(DEFAULT_APP_VERSION);
+
+  useEffect(() => {
+    let active = true;
+
+    const syncReleaseVersion = async () => {
+      try {
+        const res = await adminService.getReleaseMetadata();
+        const remoteVersion = res?.data?.version;
+        if (active && typeof remoteVersion === 'string' && remoteVersion.trim()) {
+          setAppVersion(remoteVersion.trim().replace(/^v/i, ''));
+        }
+      } catch {
+        // Keep compile-time __APP_VERSION__ fallback if release metadata request fails
+      }
+    };
+
+    syncReleaseVersion();
+
+    const handleVersionUpdated = (event: Event) => {
+      const nextVersion = (event as CustomEvent<string | undefined>).detail;
+      if (typeof nextVersion === 'string' && nextVersion.trim()) {
+        setAppVersion(nextVersion.trim().replace(/^v/i, ''));
+      } else {
+        syncReleaseVersion();
+      }
+    };
+
+    window.addEventListener('cafefinder:version-updated', handleVersionUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('cafefinder:version-updated', handleVersionUpdated);
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-stone-50 flex">
@@ -16,6 +54,7 @@ export const AdminLayout: React.FC = () => {
       <AdminSidebar 
         isOpen={isSidebarOpen} 
         onClose={() => setIsSidebarOpen(false)} 
+        appVersion={appVersion}
       />
 
       {/* Main Content Area */}
@@ -31,10 +70,11 @@ export const AdminLayout: React.FC = () => {
           <p className="text-xs text-stone-500">
             &copy; {new Date().getFullYear()} {t("common.appName")}. All rights reserved. 
             <span className="mx-2 font-medium">|</span> 
-            Moderation Dashboard v2.1
+            Moderation Dashboard v{appVersion}
           </p>
         </footer>
       </div>
     </div>
   );
 };
+

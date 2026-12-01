@@ -79,7 +79,7 @@ const MapHandler: React.FC<{
   // Fit bounds when cafes change
   React.useEffect(() => {
     if (map && validCafes.length > 0) {
-      const bounds = new window.google.maps.LatLngBounds();
+      const bounds = new (window as any).google.maps.LatLngBounds();
       validCafes.forEach(cafe => {
         bounds.extend({ lat: Number(cafe.latitude), lng: Number(cafe.longitude) });
       });

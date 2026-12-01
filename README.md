@@ -1,6 +1,6 @@
 # CafeFinder Davao
 
-CafeFinder Davao is a production-grade full-stack specialty coffee discovery, community review, editorial magazine, digital loyalty rewards, digital gift card, cafe merchandise online store, and cafe operations platform built specifically for Davao City, Philippines. It connects coffee lovers, remote workers, students, and tourists with local coffee shops through high-precision filtering, interactive Google Maps visualization, curated neighborhood guides, online store ordering, and side-by-side cafe comparisons—while providing verified cafe owners and platform administrators with customer loyalty programs, gift card & store order management, accepted payment mode controls, sandbox payment testing, real-time analytics, event scheduling, direct customer inquiries, editorial publishing governance, media management, manual user administration, and automated zero-downtime deployment pipelines.
+CafeFinder Davao is a production-grade full-stack specialty coffee discovery, community review, editorial magazine, digital loyalty rewards, digital gift card, cafe merchandise online store, multi-branch franchise organization, workforce scheduling, and branch operations platform built specifically for Davao City, Philippines. It connects coffee lovers, remote workers, students, and tourists with local coffee shops through high-precision filtering, interactive Google Maps & Mapbox visualization, curated neighborhood guides, online store ordering, and side-by-side cafe comparisons—while providing verified cafe owners, multi-branch operators, branch managers, staff members, and platform administrators with customer loyalty programs, gift card & store order management, accepted payment mode controls, sandbox payment testing, business intelligence reporting, multi-branch catalog/inventory controls, shift scheduling, timeclock attendance, operational checklists/handovers/incidents, manual user administration, and automated zero-downtime deployment pipelines.
 
 ---
 
@@ -294,6 +294,72 @@ The platform implements an authoritative monetary-value gift card and digital vo
 
 ---
 
+### 10. Stage 49 — Cafe Advertising, Sponsored Listings & Promotion Marketplace
+
+- **Database Migration (`20261122000000_stage49_cafe_advertising`)**:
+  - Added models: `AdvertisingPlacement`, `AdvertisingAdvertiserSettings`, `AdvertisingCampaign`, `AdvertisingCreative`, `AdvertisingInvoice`, `AdvertisingPayment`, `AdvertisingBudgetLedger`, `AdvertisingEvent`, and `AdvertisingConversion`.
+- **Controlled Multi-Slot Ad Marketplace & Fair Rotation (`adServingService`)**:
+  - Seeds 7 placements (`HOMEPAGE_FEATURED`, `EXPLORE_SPONSORED`, `SEARCH_SPONSORED`, `CATEGORY_SPONSORED`, `LOCATION_SPONSORED`, `PRODUCT_DISCOVERY`, `CAFE_PROFILE_PROMO`) rendered cleanly alongside (never replacing) organic discovery results with clear **Sponsored** labeling.
+  - Enforces strict serving eligibility (`ACTIVE` + `APPROVED` + `PAID` or audited `adminCompApproved`, schedule window, `PUBLISHED` cafe/product, non-suspended advertiser, positive remaining budget, daily spend caps, and session frequency caps) with fair rotation scoring.
+- **Viewability, Fraud Protection, Financial Integrity & Attribution (`advertisingService`)**:
+  - **Genuine Viewability & Fraud Defense**: Serving endpoints never record impressions; frontend `SponsoredAdSlot` uses `IntersectionObserver` (`>=50%` visible for `>=1000ms`), paired with server-side 15-min impression / 5-min click deduplication, rapid burst fraud flagging, atomic CPC/CPM budget locks (preventing concurrent overspend), and SSRF-safe destination/media URL validation (`adUrlValidator`).
+  - **Billing, Refunds & Conversion Attribution**: Server-calculated `PHP` quotes (`FIXED_DURATION`, `FIXED_PLACEMENT`, `COST_PER_CLICK`, `COST_PER_THOUSAND_IMPRESSIONS`), invoicing, manual payment proofs, admin payment verification & refunds, append-only `AdvertisingBudgetLedger`, conversion tracking (including `COMPLETED_PAID_ORDER` confirmation and order cancel/refund reversal), and zero visitor PII in owner analytics.
+- **Owner & Admin Consoles & Scheduled Maintenance**:
+  - **Owner Ad Console (`/owner/advertising`)**: Placement rate cards, campaign & creative builder with WebP image uploads + Desktop/Mobile preview, billing/proof submission, budget ledger, and Recharts analytics.
+  - **Admin Governance (`/admin/advertising`)**: Moderation queue (with audited fee-waiver overrides), payment verification & refunds, placement rate editing, advertiser suspension, suspicious event audit log, and `advertising-lifecycle-maintenance` scheduled job (see `docs/STAGE49_CAFE_ADVERTISING.md`).
+
+---
+
+### 11. Stage 50 — Cafe Business Intelligence, Advanced Analytics & Executive Reporting
+
+- **Database Migration (`20261123000000_stage50_bi_analytics`)**:
+  - Added models: `AnalyticsReport`, `AnalyticsReportSchedule`, `AnalyticsReportRun`, `AnalyticsAggregationSnapshot`, and `AnalyticsDataQualityIssue`.
+- **Owner BI Workspace (`/owner/analytics`)**:
+  - Multi-tab BI dashboard across **Overview**, **Sales & Refunds**, **Products & Stock**, **Customers & Privacy**, **Discovery & Traffic**, **Reviews**, **Reservations & Events**, **Marketing & Ads**, **Loyalty & Support**, and **Metric Definitions**.
+  - Strictly separates multiple currencies without blending, distinguishes **Gross Placed**, **Paid Revenue**, **Confirmed Refunds**, **Net Merchandise Sales**, **Gift Card Liability**, and **Non-Cash Loyalty Points**, separates **Organic Discovery** from **Verified Paid Ad Traffic**, and protects customer privacy by exposing zero PII.
+  - Supports IANA timezone-aware presets (`today`, `yesterday`, `last_7_days`, `last_30_days`, `last_90_days`, `this_month`, `previous_month`, `this_year`, `previous_year`, `custom` up to 366 days) with `previous_period`, `previous_month`, and `previous_year` deltas.
+- **Admin Executive BI & Data Quality Diagnostics (`/admin/analytics/executive`, `/admin/analytics/data-quality`)**:
+  - Platform-wide KPIs, multi-currency financial breakdowns, verified advertising revenue, top cafes leaderboard, fulfillment & operational breakdowns, daily snapshot generation (`AnalyticsAggregationSnapshot`), and audited anomaly detection/repair workflows (`RECOMPUTE_CAFE_RATINGS`, `GENERATE_MISSING_SNAPSHOTS`, `ARCHIVE_DUPLICATE_ANALYTICS_EVENTS`).
+- **Authorized Exports & Recurring Scheduled Reports (`/api/analytics/reports/*`)**:
+  - Server-side `CSV` (with OWASP formula-injection sanitization), `XLSX` (`exceljs`), and `PDF` (`pdfkit`) report exports with RBAC-checked download streaming, plus recurring `DAILY`/`WEEKLY`/`MONTHLY` schedules (`bi-scheduled-reports-and-snapshots` job) that honor `UserMarketingPreference.unsubscribedAt` and deduplicate via `(scheduleId, periodKey)` (see `docs/STAGE50_BI_ANALYTICS.md`).
+
+---
+
+### 12. Stage 51 — Multi-Branch Organizations, Franchise Operations & Centralized Control
+
+- **Database Migration (`20261124000000_stage51_multi_branch_organizations`)**:
+  - Added models: `BusinessOrganization`, `OrganizationPolicy`, `OrganizationMember`, `OrganizationMemberBranchAccess`, `OrganizationInvitation`, `OrganizationCatalogProduct`, `BranchProductConfiguration`, `InventoryTransfer`, `InventoryTransferItem`, `PromotionalCampaignBranch`, `LoyaltyProgramBranch`, and `OrganizationAuditEvent` (while keeping standalone single-owner cafes 100% compatible).
+- **Organization RBAC & Governance (`/organization/*`, `/admin/organizations`)**:
+  - **7 Organization Roles & Branch Scoping**: Supports `ORGANIZATION_OWNER`, `ORGANIZATION_ADMIN`, `OPERATIONS_MANAGER`, `FINANCE_MANAGER`, `MARKETING_MANAGER`, `BRANCH_MANAGER`, and `STAFF` with `OrganizationMemberBranchAccess` branch scoping and anti-escalation guarantees.
+  - **Tokenized Invitations & Policies**: SHA-256 hashed single-use email invitations, ownership transfers, immutable `OrganizationAuditEvent` logs, and centralized `OrganizationPolicy` controls (`catalogSharingEnabled`, `branchPriceOverrideAllowed`, `consolidatedInventoryVisible`, `crossBranchTransfersEnabled`, `requireTransferApproval`, `allowOrgWidePromotions`, `loyaltyScope`, etc.).
+- **Multi-Branch Catalog, Row-Locked Inventory Transfers & Analytics (`/api/organizations/*`)**:
+  - **Dashboard & Branches (`/organization`, `/organization/branches`)**: Link existing cafes, create new branches with IANA timezone settings, and switch scope via `BranchSelector`.
+  - **Shared Catalog & Overrides (`/organization/products`)**: Sync `OrganizationCatalogProduct` templates to branch `CafeProduct` listings while respecting per-branch price/SKU overrides and sync locks.
+  - **Consolidated Inventory & Inter-Branch Transfers (`/organization/inventory`)**: Track cross-branch stock levels and execute row-locked (`SELECT ... FOR UPDATE`) multi-step stock movements (`REQUESTED -> APPROVED -> IN_TRANSIT -> RECEIVED`) writing `TRANSFER_OUT` / `TRANSFER_IN` inventory ledger records.
+  - **Multi-Branch Orders, Marketing & Analytics (`/organization/orders`, `/organization/marketing`, `/organization/analytics`, `/organization/settings`)**: Currency-separated multi-branch financial reporting, organization-scoped campaigns/loyalty (`PromotionalCampaignBranch`, `LoyaltyProgramBranch`), and Admin moderation console (`/admin/organizations`) (see `docs/STAGE51_MULTI_BRANCH_ORGANIZATIONS.md`).
+
+---
+
+### 13. Stage 52 — Multi-Branch Staff Scheduling, Workforce Management & Branch Operations
+
+- **Database Migration (`20261125000000_stage52_workforce_operations`)**:
+  - Added models: `StaffBranchAssignment`, `StaffAvailability`, `StaffLeaveRequest`, `ShiftTemplate`, `StaffShift`, `StaffShiftBreak`, `ShiftSwapRequest`, `StaffAttendance`, `AttendanceBreak`, `AttendanceCorrection`, `BranchChecklistTemplate`, `BranchChecklistTemplateItem`, `BranchChecklist`, `BranchChecklistItem`, `BranchOperationalTask`, `ShiftHandover`, `ShiftHandoverItem`, `BranchIncidentReport`, `EquipmentMaintenanceTask`, `StaffAnnouncement`, and `StaffAnnouncementRead`, plus workforce settings fields on `OrganizationPolicy`.
+- **Staff Assignments & Scheduling (`/organization/staff`, `/organization/staff/schedule`)**:
+  - **Branch Assignments & Transfers**: Assign existing `OrganizationMember` records to one or more branches with operational `StaffJobTitle` values (`BARISTA`, `CASHIER`, `SUPERVISOR`, `BAKER`, `KITCHEN_STAFF`, `ROASTER`, `BRANCH_MANAGER`, `OTHER`) without escalating organization permissions, and transfer staff while preserving historical assignments (`isActive = false`, `effectiveTo`).
+  - **Timezone/DST-Aware Shift Scheduling**: Manage shift templates, individual/recurring/duplicated schedules, break blocks, overnight shifts crossing midnight, conflict/leave/availability warnings with audited manager override notes, and `DRAFT -> PUBLISHED -> IN_PROGRESS -> COMPLETED | CANCELLED` lifecycle states converted cleanly between branch IANA local timezones and UTC (`computeShiftUtcWindow`).
+- **Availability, Leave & Two-Step Shift Swaps (`/organization/staff/availability`, `/organization/staff/leave-requests`, `/organization/staff/shift-swaps`)**:
+  - Staff submit weekly `HH:mm` availability windows and date-range leave requests (`SICK`, `VACATION`, `PERSONAL`, `EMERGENCY`, `UNPAID`, `OTHER`).
+  - Shift swaps enforce a two-step `PENDING_PEER -> PENDING_MANAGER -> APPROVED | REJECTED | CANCELLED` workflow with branch membership and overlap validation so peer acceptance never bypasses manager approval.
+- **Row-Locked Timeclock, Attendance Corrections & CSV Exports (`/organization/staff/attendance`)**:
+  - Server-timestamped clock-in, break start/end, and clock-out protected by `SELECT ... FOR UPDATE` locks against duplicate active shifts/breaks, automatic calculation of `lateMinutes`, `earlyLeaveMinutes`, `totalBreakMinutes`, `workedMinutes`, and `overtimeMinutes`, missing-checkout flagging, policy-gated unscheduled check-ins, immutable original-timestamp attendance correction requests, and OWASP-neutralized CSV exports gated by `EXPORT_ATTENDANCE`.
+- **Daily Branch Operations, Handovers, Incidents & Announcements (`/organization/operations/*`)**:
+  - Reusable Opening, Closing, Cleaning, Food Safety, and Equipment checklist presets and branch checklists (`OPEN -> IN_PROGRESS -> COMPLETED -> VERIFIED`) with required notes/photo validation and `409` delete protection once completed/verified.
+  - Branch operational task queues, structured shift handovers (`DRAFT -> SUBMITTED -> ACKNOWLEDGED`), scheduled equipment maintenance tasks, sensitive incident privacy isolation (`isSensitive` restricted to reporter, branch manager, or `VIEW_SENSITIVE_INCIDENTS`), scoped announcements with read/acknowledgement tracking, and private evidence storage under `./storage/workforce-evidence` served via authorized endpoints.
+- **Staff Self-Service Portal (`/staff/*`)**:
+  - Dedicated workspace for `/staff`, `/staff/schedule`, `/staff/attendance`, `/staff/availability`, `/staff/leave-requests`, `/staff/shift-swaps`, `/staff/tasks`, `/staff/handovers`, and `/staff/announcements` backed by `/api/staff/me/*` and `/api/organization/*` (see `docs/STAGE52_WORKFORCE_OPERATIONS.md`).
+
+---
+
 ## 👥 Demo & Role Credentials
 
 | Role | Email | Password | Primary Portal Route |
@@ -313,11 +379,11 @@ The platform implements an authoritative monetary-value gift card and digital vo
 Follow these steps if you are setting up CafeFinder for the first time on a new system or environment:
 
 #### 1. System Prerequisites
-- **Node.js**: `v20.x` or `v22.x` (Node.js v22 recommended)
-- **npm**: `v10.x` or higher
+- **Node.js**: `v20.x` or `v22.x` (`Node.js v22` recommended)
+- **Package Manager**: `npm v10+` **or** `Bun v1.2+` (a matching `bun.lock` is included for fast deterministic installs via `bun install --frozen-lockfile`)
 - **PostgreSQL**: External PostgreSQL `15+` / Cloud SQL **or** omit external PostgreSQL to use the built-in embedded `PGlite` PostgreSQL server on port `5445` during local development
 - **Git**: Installed and configured
-- **Memory**: Minimum 2 GB RAM available
+- **Memory**: Minimum 2 GB RAM available (4 GB recommended when running the dev server, embedded PGlite, and full TypeScript/Vite builds simultaneously)
 
 #### 2. Clone the Repository
 ```bash
@@ -325,8 +391,13 @@ git clone https://github.com/your-username/cafefinder.git
 cd cafefinder
 ```
 
-#### 3. Install All Dependencies
+#### 3. Install Dependencies
+Choose either `bun` (recommended when `bun.lock` is used) or `npm`:
 ```bash
+# Option 1: Using Bun (uses committed bun.lock)
+bun install --frozen-lockfile
+
+# Option 2: Using npm
 npm install
 ```
 
@@ -354,6 +425,7 @@ SESSION_SECRET="your-secure-random-session-secret-string-min-32-chars"
 
 # Storage & Operational Settings
 UPLOAD_DIR="./uploads"
+SUPPORT_ATTACHMENT_MAX_MB=5
 DEFAULT_LOCALE=en-PH
 SUPPORTED_LOCALES=en-PH
 DEFAULT_CURRENCY=PHP
@@ -376,6 +448,7 @@ EMAIL_FROM_ADDRESS="noreply@example.com"
 EMAIL_REPLY_TO="support@example.com"
 EMAIL_BASE_URL="http://localhost:3000"
 ```
+*(Private evidence directories `./storage/support-attachments` and `./storage/workforce-evidence`, along with `./uploads/*`, `./backups`, and `./logs`, are created automatically on startup if missing—ensure the runtime user has write permissions to the application root or configured volume mounts.)*
 
 #### 5. Generate Prisma Client & Initialize Database Schema
 Choose the step matching your database setup:
@@ -385,7 +458,7 @@ Choose the step matching your database setup:
   # Generate the type-safe Prisma Client
   npm run db:generate
 
-  # Apply all SQL migrations (recommended for clean & production setups)
+  # Apply all SQL migrations cleanly (Stages 1–52)
   npx prisma migrate deploy
   # Or synchronize schema directly during prototyping:
   # npm run db:push
@@ -395,7 +468,7 @@ Choose the step matching your database setup:
   # Generate the type-safe Prisma Client first
   npm run db:generate
   ```
-  *(When `npm run dev` starts, the server boots the embedded PostgreSQL instance on `127.0.0.1:5445`, pushes/syncs all schema tables automatically, and seeds initial data if the database is empty.)*
+  *(When `npm run dev` starts, the server boots the embedded PostgreSQL instance on `127.0.0.1:5445`, automatically applies additive Stage 1–52 schema migrations if needed, and seeds initial data only when the database is empty.)*
 
 #### 6. Seed Demonstration Data (Fresh Installs Only)
 Populate the database with initial Davao cafes (including 24/7 cafes), categories, amenities, articles, curated lists, retail merchandise, and demo accounts:
@@ -410,15 +483,21 @@ npx tsx server/src/scripts/seed-events-specials.ts
 npx tsx server/src/scripts/seed-store.ts
 ```
 
-#### 7. Start the Application
+#### 7. Build, Verify & Start the Application
 - **Development Mode:**
   ```bash
   npm run dev
   ```
 - **Production Build & Start:**
   ```bash
-  npm run build
+  # Generates Prisma Client, builds Vite PWA client assets, bundles dist/server.cjs, and writes release.json
+  npm run build   # or: bun run build
   npm run start
+  ```
+- **Post-Install Smoke Check:**
+  ```bash
+  curl -fsS http://localhost:3000/api/health
+  npm run test:smoke
   ```
 
 Open your browser at **`http://localhost:3000`**. You can sign in using any of the credentials in the [Demo Credentials](#-demo--role-credentials) table above.
@@ -427,20 +506,20 @@ Open your browser at **`http://localhost:3000`**. You can sign in using any of t
 
 ### Option B: Updating or Upgrading an Existing Running Application (Zero-Data-Loss Guide)
 
-Follow this step-by-step procedure whenever you are upgrading a live or already-running CafeFinder instance (for example, adding Stage 45 Merchandise Store, Accepted Payment Modes, Admin Sandbox Payments, Open 24/7 Discovery & Management, Product Modal Media Editing, or Navigation Improvements) **without losing existing cafes, users, orders, gift cards, loyalty ledgers, or uploaded media**.
+Follow this step-by-step procedure whenever you are upgrading a live or already-running CafeFinder instance (for example, adding **Stage 51 Multi-Branch Organizations** and **Stage 52 Staff Scheduling, Workforce Management & Branch Operations**, or earlier Stage 45–50 features) **without losing existing cafes, users, organizations, shifts, attendance ledgers, orders, gift cards, loyalty points, or uploaded media**.
 
 > **⚠️ Critical Rule for Running Databases:** Never run `npm run db:seed`, `prisma migrate reset`, or `prisma db push --force-reset` against a live/existing database. Those commands wipe or overwrite existing records.
 
 #### Step 1: Put Live Traffic in Maintenance Mode (Optional for Zero-Surprise Upgrades)
-If users are actively submitting orders or edits:
+If users or staff members are actively submitting orders, clock-ins, or edits:
 1. Sign in as an **Admin** (`/admin/system`) and toggle **Maintenance Mode** ON (admin routes remain accessible to you), **or** plan a brief rolling restart window.
 2. Verify current system health before touching files:
    ```bash
    curl -fsS http://localhost:3000/api/health
    ```
 
-#### Step 2: Create a Full Pre-Upgrade Backup (Database + Uploads)
-Always capture a recoverable snapshot of both PostgreSQL and uploaded images before applying code or schema updates:
+#### Step 2: Create a Full Pre-Upgrade Backup (Database, Uploads & Private Storage)
+Always capture a recoverable snapshot of PostgreSQL, public uploads, and private storage (`./storage/support-attachments` and `./storage/workforce-evidence`) before applying code or schema updates:
 ```bash
 # 1. Run built-in full backup (PostgreSQL dump + uploads archive -> ./backups/)
 npm run backup:all
@@ -448,6 +527,9 @@ npm run backup:all
 # Or run separately:
 npm run backup:db
 npm run backup:uploads
+
+# 2. Archive private attachments & workforce evidence directories if present
+tar -czf ./backups/private-storage-$(date +%Y%m%d-%H%M%S).tar.gz storage/ || true
 ```
 *If using embedded local PostgreSQL (`PGlite`), also note your `PGDATA_DIR` location (defaults to `/tmp/cafefinder_pgdata_v10`) and keep it intact.*
 
@@ -464,10 +546,10 @@ Add any newly introduced variables from `.env.example` to your `.env` without ov
 
 #### Step 4: Install Dependencies & Run Migration Safety Checks
 ```bash
-# Install updated runtime and build dependencies cleanly
-npm ci || npm install
+# Refresh dependencies cleanly from the committed lockfile
+bun install --frozen-lockfile   # or: npm install
 
-# Scan SQL migrations for destructive DDL (DROP TABLE, TRUNCATE, etc.)
+# Scan all SQL migrations for destructive DDL (DROP TABLE, TRUNCATE, etc.)
 npm run migration:check
 ```
 
@@ -476,13 +558,18 @@ Choose the path matching your database setup:
 
 - **Path A — Standard / Production PostgreSQL (Managed PostgreSQL / Cloud SQL / Docker Postgres):**
   ```bash
-  # Inspect migration status (look for pending migrations such as:
+  # Inspect migration status (look for pending migrations including:
   # - 20261112000000_cafe_store_merchandise
   # - 20261113000000_cafe_accepted_payments
   # - 20261117000000_cafe_sandbox_payments
   # - 20261118000000_cafe_open_24_7
   # - 20261119000000_stage46_fulfillment_returns
-  # - 20261120000000_stage47_support_disputes)
+  # - 20261120000000_stage47_support_disputes
+  # - 20261121000000_stage48_marketing_promotions
+  # - 20261122000000_stage49_cafe_advertising
+  # - 20261123000000_stage50_bi_analytics
+  # - 20261124000000_stage51_multi_branch_organizations
+  # - 20261125000000_stage52_workforce_operations)
   npx prisma migrate status
 
   # Apply all pending migrations non-destructively
@@ -495,7 +582,7 @@ Choose the path matching your database setup:
 
 - **Path B — Embedded Local PostgreSQL (`PGlite` on port `5445`):**
   1. Run `npm run db:generate` so the Prisma client matches the updated schema.
-  2. When the server restarts in Step 7, `server/src/config/localDbServer.ts` automatically runs idempotent `IF NOT EXISTS` schema updates for Stage 40–47 tables (support cases/disputes/SLA configs, fulfillment, pickup windows, delivery zones, tracking events, returns, refunds, webhooks, notification deduplication), `acceptedPayments` columns, `cafe_sandbox_payment_configs` / `cafe_sandbox_payments`, and the `isOpen247` columns/indexes without modifying existing user or cafe records.
+  2. When the server restarts in Step 7, `server/src/config/localDbServer.ts` automatically runs idempotent `IF NOT EXISTS` schema updates for Stage 40–52 tables (including multi-branch organizations, workforce scheduling, attendance/corrections, checklists/handovers/incidents/announcements, BI reports/snapshots, advertising marketplace, promotions/coupons, support cases, fulfillment/returns/refunds, `acceptedPayments`, `cafe_sandbox_payment_configs`, and `isOpen247`) without modifying existing user or cafe records.
 
 #### Step 6: Type-Check, Preflight Test, and Compile Production Bundles
 Verify code integrity before restarting the live process:
@@ -503,9 +590,10 @@ Verify code integrity before restarting the live process:
 # 1. TypeScript type-check & deployment preflight checks
 npm run test
 
-# 2. Build frontend (dist/client or Vite assets), server bundle (dist/server.cjs), and release manifest
-npm run build
+# 2. Build frontend (dist/ assets + PWA service worker), server bundle (dist/server.cjs), and release.json
+npm run build   # or: bun run build
 ```
+*(Tip for 4 GB or smaller containers running the live server + PGlite simultaneously: run client and server TypeScript checks sequentially with `NODE_OPTIONS="--max-old-space-size=1600"` rather than in parallel with Vite builds.)*
 
 #### Step 7: Gracefully Restart the Running Application
 Stop the old process cleanly so port `3000` is released, then start the updated build:
@@ -542,12 +630,16 @@ curl -fsS http://localhost:3000/api/health
 
 # 2. Run automated live endpoint smoke suite
 npm run test:smoke
+
+# 3. (Optional) Verify Stage 51 & Stage 52 integration suites against a staging/dev database
+npx tsx server/src/scripts/test-stage51-organizations.ts
+npx tsx server/src/scripts/test-stage52-workforce.ts
 ```
 Then verify in the browser:
-1. Homepage hero quick-filter pills (**Parking**, **Open 24/7**, etc.) route properly to filtered `/explore` views, and page transitions consistently scroll to the top of the viewport.
-2. Public discovery (`/explore?isOpen247=true`, `/shop`, `/cafes/:slug`) loads existing cafes with `acceptedPayments` and `Open 24/7` badges/schedules intact.
-3. Owner portal (`/owner/cafes`, `/owner/cafes/:id`, `/owner/store`, `/owner/fulfillment`, `/owner/returns`) supports toggling `Open 24/7`, configuring pickup windows/delivery zones/return policies, verifying `PK-XXXX-XXXX` pickup codes, managing tracking events, inspecting returns with conditional restocking, and issuing refunds.
-4. Admin portal (`/admin/cafes`, `/admin/orders`, `/admin/submissions`, `/admin/change-requests`, `/admin/sandbox-payments`, `/admin/store`) supports filtering/toggling `Open 24/7`, overseeing order fulfillment & return disputes, auto-generating sandbox setups, and simulating sandbox payments for enabled methods.
+1. Public discovery (`/explore?isOpen247=true`, `/shop`, `/promotions`, `/cafes/:slug`) loads existing cafes with `acceptedPayments`, `Open 24/7` badges/schedules, and sponsored slots intact.
+2. Owner portal (`/owner/cafes`, `/owner/store`, `/owner/fulfillment`, `/owner/returns`, `/owner/analytics`) loads existing stores, orders, BI reports, and campaigns without data loss.
+3. Multi-branch Organization portal (`/organization`, `/organization/branches`, `/organization/inventory`, `/organization/staff`, `/organization/staff/schedule`, `/organization/staff/attendance`, `/organization/operations`) and Staff portal (`/staff`, `/staff/schedule`, `/staff/attendance`) enforce branch scoping and load cleanly.
+4. Admin portal (`/admin/cafes`, `/admin/orders`, `/admin/organizations`, `/admin/analytics/executive`, `/admin/sandbox-payments`) operates normally.
 5. Turn **Maintenance Mode** OFF in `/admin/system` if you enabled it in Step 1.
 
 ---
@@ -602,20 +694,31 @@ If a production deployment fails health checks, roll back immediately:
 npm run rollback
 ```
 
+### Automatic Versioning & Changelog (`v1.0.9+`)
+Starting at baseline **`v1.0.9`**, CafeFinder tracks workspace changes automatically via SHA-256 file fingerprints (`server/src/services/versioningService.ts`):
+- **Automatic Increment on Build**: Running `npm run build` / `bun run build` runs `server/src/scripts/auto-version.ts` first. When source files, Prisma schema/migrations, or package dependencies change, it increments the version (`1.0.9 -> 1.0.10`), updates `package.json`, `version-state.json`, and `release.json`, and prepends a categorized change entry to `CHANGELOG.md`. Rebuilding without changes stays idempotent.
+- **CLI Commands**: Use `npm run version:check` to preview pending file changes, `npm run version:auto` to bump when changes exist, or `npm run version:bump -- --bump=minor --type=feature --note="..."` to record an explicit release note.
+- **Admin Release Console (`/admin/system/deployments`)**: Displays unversioned change alerts, structured release history, raw `CHANGELOG.md`, and audited increment controls (`GET /api/admin/system/changelog`, `POST /api/admin/system/version/bump`).
+
 ---
 
 ## 📜 NPM Commands Quick Reference
 
 | Command | Description | Safe for Existing Data? |
 | :--- | :--- | :--- |
+| `bun install --frozen-lockfile` | Deterministic fast dependency install using committed `bun.lock` | ✅ Yes |
 | `npm run dev` | Starts dev server on port 3000 (auto-seeds **only** if database is empty) | ✅ Yes |
-| `npm run build` | Compiles Vite frontend, Prisma client, and backend bundle | ✅ Yes |
+| `npm run build` | Auto-increments version on changes, compiles Vite frontend, Prisma client, and `dist/server.cjs` (`bun run build` also supported) | ✅ Yes |
 | `npm run start` | Launches compiled production server | ✅ Yes |
+| `npm run version:check` | Dry-run workspace fingerprint check showing pending changes and next target version | ✅ Yes |
+| `npm run version:auto` | Auto-increments version (`1.0.9 -> 1.0.10`) and updates `CHANGELOG.md` if files changed | ✅ Yes |
+| `npm run version:bump` | Records an explicit semantic version bump and updates `CHANGELOG.md` / `release.json` | ✅ Yes |
 | `npm run test` | Runs TypeScript linter (`tsc --noEmit`) and deployment preflight checks | ✅ Yes |
 | `npm run test:smoke` | Runs live HTTP smoke test suite against running application endpoints | ✅ Yes |
 | `npm run lint` | Type-checks codebase with zero emit | ✅ Yes |
 | `npm run deploy` | Full automated backup, migration check, build, and deploy pipeline | ✅ Yes |
 | `npm run rollback` | Reverts to last verified backup build | ✅ Yes |
+| `npx tsx server/src/scripts/test-auto-version.ts` | Runs isolated verification suite for change-detection auto-versioning starting at `v1.0.9` | ✅ Yes |
 | `npm run backup:all` | Creates complete snapshot of PostgreSQL data and uploads directory | ✅ Yes |
 | `npm run db:restore-test`| Validates database backup restoration integrity in sandbox | ✅ Yes |
 | `npm run db:push` | Synchronizes additive Prisma schema changes with database (avoid `--accept-data-loss` on prod) | ✅ Yes |
@@ -627,6 +730,11 @@ npm run rollback
 | `npx tsx server/src/scripts/test-stage44-giftcards.ts` | Runs the full 11-step Stage 44 gift cards and monetary ledger lifecycle test suite | ✅ Yes |
 | `npx tsx server/src/scripts/test-stage46-fulfillment-returns.ts` | Runs the Stage 46 fulfillment, pickup verification, delivery zone, webhook, return inspection & refund suite | ✅ Yes |
 | `npx tsx server/src/scripts/test-stage47-support-disputes.ts` | Runs the Stage 47 support cases, privacy isolation, attachments, SLA & dispute resolution suite | ✅ Yes |
+| `npx tsx server/src/scripts/test-stage48-promotions.ts` | Runs the Stage 48 promotional campaign, server-side discount engine, coupon & redemption suite | ✅ Yes |
+| `npx tsx server/src/scripts/test-stage49-advertising.ts` | Runs the Stage 49 sponsored ad placements, viewability/fraud protection, billing & attribution suite | ✅ Yes |
+| `npx tsx server/src/scripts/test-stage50-bi.ts` | Runs the Stage 50 Business Intelligence, multi-currency, privacy, CSV/XLSX/PDF export, schedule & data quality suite | ✅ Yes |
+| `npx tsx server/src/scripts/test-stage51-organizations.ts` | Runs the Stage 51 multi-branch organizations, RBAC, shared catalog & row-locked inventory transfer suite | ✅ Yes |
+| `npx tsx server/src/scripts/test-stage52-workforce.ts` | Runs the Stage 52 workforce scheduling, timeclock/breaks, checklists, handovers, incidents & privacy suite | ✅ Yes |
 | `npx tsx server/src/scripts/test-loyalty.ts` | Runs the loyalty rewards and check-in visit test suite | ✅ Yes |
 | `npm run db:seed` | Wipes and populates fresh demonstration records | ⚠️ **Fresh installs only** |
 
@@ -635,7 +743,8 @@ npm run rollback
 ## 🔒 Security & Privacy Best Practices
 
 - **Dual Authentication**: Client requests automatically pass JWT bearer tokens via the `fetchApi` utility, with HTTP-only cookie failover for resilient cross-context authentication.
-- **Input Sanitization & Validation**: All user-submitted review texts, descriptions, and comments are sanitized using `sanitize-html` and validated against strict `Zod` schemas.
+- **Multi-Branch RBAC & Privacy Isolation**: Organization permissions remain strictly separate from operational staff job titles, `BRANCH_MANAGER` access is scoped to assigned branches, sensitive incident reports (`isSensitive`) are restricted to authorized roles, and support attachments (`./storage/support-attachments`) plus workforce evidence (`./storage/workforce-evidence`) live outside public `/uploads` behind authenticated download endpoints.
+- **CSV Export Hardening & Input Sanitization**: All user-submitted text is sanitized via `sanitize-html` and validated against `Zod` schemas, while attendance and analytics CSV exports neutralize spreadsheet formula-injection prefixes.
 - **Image Optimization & Metadata Scrubbing**: Uploaded images are re-encoded and resized using `Sharp` to strip sensitive EXIF GPS data and reduce bandwidth usage.
 - **Rate Limiting**: Critical endpoints (login, registration, check-ins, voucher redemptions, review submissions, inquiries) are protected by IP and user rate limiters.
 - **Admin Privilege Guardrails**: Self-lockout safeguards prevent administrators from demoting or suspending their own account if they are the sole active administrator.

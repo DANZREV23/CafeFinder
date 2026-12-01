@@ -198,8 +198,23 @@ export class MarketingCampaignService {
       startAt: { lte: now },
       endAt: { gt: now },
       ...(resolvedCafeId
-        ? { OR: [{ cafeId: resolvedCafeId }, { scope: CampaignScope.PLATFORM }] }
-        : {}),
+        ? {
+            OR: [
+              { cafeId: resolvedCafeId },
+              { scope: CampaignScope.PLATFORM },
+              {
+                scope: CampaignScope.ORGANIZATION,
+                organization: { status: 'ACTIVE' },
+                eligibleBranches: { some: { cafeId: resolvedCafeId, isEligible: true } },
+              },
+            ],
+          }
+        : {
+            OR: [
+              { organizationId: null },
+              { organization: { status: 'ACTIVE' } },
+            ],
+          }),
       ...(filters?.scope ? { scope: filters.scope } : {}),
       ...(filters?.campaignType ? { campaignType: filters.campaignType } : {}),
       ...(filters?.featured !== undefined ? { isFeatured: filters.featured } : {}),
@@ -251,8 +266,10 @@ export class MarketingCampaignService {
               description: true,
               minOrderAmount: true,
               maxDiscountAmount: true,
+              discountValueType: true,
+              discountValue: true,
             },
-            take: 3,
+            take: 5,
           },
         },
         orderBy: [{ isFeatured: 'desc' }, { displayPriority: 'desc' }, { startAt: 'desc' }],
@@ -295,6 +312,8 @@ export class MarketingCampaignService {
           description: cp.description,
           minOrderAmount: cp.minOrderAmount ? Number(cp.minOrderAmount) : null,
           maxDiscountAmount: cp.maxDiscountAmount ? Number(cp.maxDiscountAmount) : null,
+          discountValueType: cp.discountValueType,
+          discountValue: cp.discountValue !== null && cp.discountValue !== undefined ? Number(cp.discountValue) : null,
         })),
       })),
       total,
@@ -858,7 +877,12 @@ export class MarketingCampaignService {
     return this.serializeCampaign(updated);
   }
 
-  async updateOwnerCampaignStatus(ownerUserId: string, campaignId: string, nextStatus: CampaignStatus) {
+  async updateOwnerCampaignStatus(
+    ownerUserId: string,
+    campaignId: string,
+    nextStatus: CampaignStatus,
+    options?: { activateImmediately?: boolean }
+  ) {
     const campaign = await prisma.promotionalCampaign.findUnique({
       where: { id: campaignId },
       include: { cafe: { include: { owner: { select: { id: true, name: true, email: true } } } } },
@@ -881,16 +905,25 @@ export class MarketingCampaignService {
 
     const now = new Date();
     let finalStatus = nextStatus;
-    if (nextStatus === CampaignStatus.ACTIVE && campaign.startAt > now) {
-      finalStatus = CampaignStatus.SCHEDULED;
-    }
+    let updatedStartAt: Date | undefined;
     if ((nextStatus === CampaignStatus.ACTIVE || nextStatus === CampaignStatus.SCHEDULED) && campaign.endAt <= now) {
       throw new AppError('Cannot activate a campaign whose end date has already passed', 400);
+    }
+    if (nextStatus === CampaignStatus.ACTIVE && campaign.startAt > now) {
+      if (options?.activateImmediately) {
+        updatedStartAt = now;
+        finalStatus = CampaignStatus.ACTIVE;
+      } else {
+        finalStatus = CampaignStatus.SCHEDULED;
+      }
     }
 
     const updated = await prisma.promotionalCampaign.update({
       where: { id: campaignId },
-      data: { status: finalStatus },
+      data: {
+        status: finalStatus,
+        ...(updatedStartAt ? { startAt: updatedStartAt } : {}),
+      },
       include: { eligibleProducts: true, eligibleCategories: true, coupons: true },
     });
 
@@ -899,7 +932,7 @@ export class MarketingCampaignService {
       action: 'PROMO_CAMPAIGN_STATUS_UPDATED',
       entityType: 'PromotionalCampaign',
       entityId: campaignId,
-      details: { fromStatus: campaign.status, toStatus: finalStatus },
+      details: { fromStatus: campaign.status, toStatus: finalStatus, activateImmediately: Boolean(options?.activateImmediately) },
     });
 
     if (finalStatus === CampaignStatus.ACTIVE && campaign.cafe?.owner) {
@@ -916,8 +949,8 @@ export class MarketingCampaignService {
           ownerName: campaign.cafe.owner.name,
           cafeName: campaign.cafe.name,
           campaignName: campaign.name,
-          startAtText: new Date(campaign.startAt).toLocaleDateString('en-PH'),
-          endAtText: new Date(campaign.endAt).toLocaleDateString('en-PH'),
+          startAtText: new Date(updated.startAt).toLocaleDateString('en-PH'),
+          endAtText: new Date(updated.endAt).toLocaleDateString('en-PH'),
           manageUrl: `${CLIENT_BASE}/owner/marketing`,
         },
       });
@@ -934,7 +967,19 @@ export class MarketingCampaignService {
     const coupons = await prisma.promotionalCoupon.findMany({
       where: { cafeId },
       include: {
-        campaign: { select: { id: true, name: true, status: true, campaignType: true, discountValueType: true, discountValue: true } },
+        campaign: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            campaignType: true,
+            discountValueType: true,
+            discountValue: true,
+            startAt: true,
+            endAt: true,
+            timezone: true,
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -979,6 +1024,18 @@ export class MarketingCampaignService {
     });
     if (!campaign || campaign.cafeId !== cafeId) {
       throw new AppError('Campaign does not belong to this cafe', 403);
+    }
+
+    const parsedStartsAt = input.startsAt ? new Date(input.startsAt) : null;
+    const parsedEndsAt = input.endsAt ? new Date(input.endsAt) : null;
+    if (parsedStartsAt && Number.isNaN(parsedStartsAt.getTime())) {
+      throw new AppError('Invalid coupon start date/time', 400);
+    }
+    if (parsedEndsAt && Number.isNaN(parsedEndsAt.getTime())) {
+      throw new AppError('Invalid coupon expiry date/time', 400);
+    }
+    if (parsedStartsAt && parsedEndsAt && parsedEndsAt <= parsedStartsAt) {
+      throw new AppError('Coupon expiry date/time must be after start date/time', 400);
     }
 
     let rawCode = input.code?.trim();
@@ -1028,8 +1085,8 @@ export class MarketingCampaignService {
             : null,
         usageLimitTotal: input.usageLimitTotal ? Math.max(1, Math.round(input.usageLimitTotal)) : null,
         usageLimitPerCustomer: input.usageLimitPerCustomer ? Math.max(1, Math.round(input.usageLimitPerCustomer)) : null,
-        startsAt: input.startsAt ? new Date(input.startsAt) : null,
-        endsAt: input.endsAt ? new Date(input.endsAt) : null,
+        startsAt: parsedStartsAt,
+        endsAt: parsedEndsAt,
         appliesToAllCampaignProducts:
           input.appliesToAllCampaignProducts !== undefined ? Boolean(input.appliesToAllCampaignProducts) : true,
         eligibleProductIds: input.eligibleProductIds || [],
@@ -1039,7 +1096,11 @@ export class MarketingCampaignService {
         allowStackWithFreeDelivery: input.allowStackWithFreeDelivery ?? null,
         createdById: ownerUserId,
       },
-      include: { campaign: { select: { id: true, name: true, status: true } } },
+      include: {
+        campaign: {
+          select: { id: true, name: true, status: true, startAt: true, endAt: true, timezone: true },
+        },
+      },
     });
 
     await auditService.log({
@@ -1047,33 +1108,220 @@ export class MarketingCampaignService {
       action: 'PROMO_COUPON_CREATED',
       entityType: 'PromotionalCoupon',
       entityId: created.id,
-      details: { cafeId, campaignId: campaign.id, normalizedCode },
+      details: { cafeId, campaignId: campaign.id, normalizedCode, startsAt: parsedStartsAt, endsAt: parsedEndsAt },
     });
 
     return this.serializeCoupon(created);
   }
 
-  async updateOwnerCouponStatus(ownerUserId: string, couponId: string, status: CouponStatus, reason?: string) {
+  async updateOwnerCoupon(
+    ownerUserId: string,
+    couponId: string,
+    input: {
+      description?: string | null;
+      minOrderAmount?: number | null;
+      maxDiscountAmount?: number | null;
+      usageLimitTotal?: number | null;
+      usageLimitPerCustomer?: number | null;
+      startsAt?: string | null;
+      endsAt?: string | null;
+      status?: CouponStatus;
+      activateImmediately?: boolean;
+      allowStackWithGiftCard?: boolean | null;
+      allowStackWithLoyalty?: boolean | null;
+      allowStackWithFreeDelivery?: boolean | null;
+    }
+  ) {
     const coupon = await prisma.promotionalCoupon.findUnique({ where: { id: couponId } });
     if (!coupon) throw new AppError('Coupon not found', 404);
     if (!coupon.cafeId) throw new AppError('Only admins can modify platform coupons', 403);
     await this.verifyCafeOwnerOrAdmin(ownerUserId, coupon.cafeId);
 
+    const now = new Date();
+    let nextStartsAt: Date | null | undefined = undefined;
+    if (input.startsAt !== undefined) {
+      nextStartsAt = input.startsAt ? new Date(input.startsAt) : null;
+      if (nextStartsAt && Number.isNaN(nextStartsAt.getTime())) {
+        throw new AppError('Invalid coupon start date/time', 400);
+      }
+    }
+
+    let nextEndsAt: Date | null | undefined = undefined;
+    if (input.endsAt !== undefined) {
+      nextEndsAt = input.endsAt ? new Date(input.endsAt) : null;
+      if (nextEndsAt && Number.isNaN(nextEndsAt.getTime())) {
+        throw new AppError('Invalid coupon expiry date/time', 400);
+      }
+    }
+
+    const resolvedStartsAt = nextStartsAt !== undefined ? nextStartsAt : coupon.startsAt;
+    const resolvedEndsAt = nextEndsAt !== undefined ? nextEndsAt : coupon.endsAt;
+
+    if (resolvedStartsAt && resolvedEndsAt && resolvedEndsAt <= resolvedStartsAt) {
+      throw new AppError('Coupon expiry date/time must be after start date/time', 400);
+    }
+
+    let nextStatus = input.status;
+    if (input.activateImmediately) {
+      if (resolvedEndsAt && resolvedEndsAt <= now) {
+        throw new AppError('Cannot activate coupon because its expiry date has already passed', 400);
+      }
+      nextStatus = CouponStatus.ACTIVE;
+      if (resolvedStartsAt && resolvedStartsAt > now) {
+        nextStartsAt = null;
+      }
+    } else if (nextStatus === CouponStatus.ACTIVE && resolvedEndsAt && resolvedEndsAt <= now) {
+      throw new AppError('Cannot activate coupon because its expiry date has already passed', 400);
+    }
+
+    const updated = await prisma.promotionalCoupon.update({
+      where: { id: couponId },
+      data: {
+        ...(input.description !== undefined
+          ? { description: input.description ? sanitizePlainText(input.description.trim()) : null }
+          : {}),
+        ...(input.minOrderAmount !== undefined
+          ? {
+              minOrderAmount:
+                input.minOrderAmount !== null ? new Decimal(Number(input.minOrderAmount).toFixed(2)) : null,
+            }
+          : {}),
+        ...(input.maxDiscountAmount !== undefined
+          ? {
+              maxDiscountAmount:
+                input.maxDiscountAmount !== null ? new Decimal(Number(input.maxDiscountAmount).toFixed(2)) : null,
+            }
+          : {}),
+        ...(input.usageLimitTotal !== undefined
+          ? { usageLimitTotal: input.usageLimitTotal ? Math.max(1, Math.round(input.usageLimitTotal)) : null }
+          : {}),
+        ...(input.usageLimitPerCustomer !== undefined
+          ? {
+              usageLimitPerCustomer: input.usageLimitPerCustomer
+                ? Math.max(1, Math.round(input.usageLimitPerCustomer))
+                : null,
+            }
+          : {}),
+        ...(nextStartsAt !== undefined ? { startsAt: nextStartsAt } : {}),
+        ...(nextEndsAt !== undefined ? { endsAt: nextEndsAt } : {}),
+        ...(input.allowStackWithGiftCard !== undefined ? { allowStackWithGiftCard: input.allowStackWithGiftCard } : {}),
+        ...(input.allowStackWithLoyalty !== undefined ? { allowStackWithLoyalty: input.allowStackWithLoyalty } : {}),
+        ...(input.allowStackWithFreeDelivery !== undefined
+          ? { allowStackWithFreeDelivery: input.allowStackWithFreeDelivery }
+          : {}),
+        ...(nextStatus !== undefined
+          ? {
+              status: nextStatus,
+              ...(nextStatus === CouponStatus.ACTIVE
+                ? { disabledReason: null, disabledByUserId: null, disabledAt: null }
+                : {
+                    disabledReason: `Updated to ${nextStatus} by cafe owner`,
+                    disabledByUserId: ownerUserId,
+                    disabledAt: now,
+                  }),
+            }
+          : {}),
+      },
+      include: {
+        campaign: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            campaignType: true,
+            discountValueType: true,
+            discountValue: true,
+            startAt: true,
+            endAt: true,
+            timezone: true,
+          },
+        },
+      },
+    });
+
+    await auditService.log({
+      actorUserId: ownerUserId,
+      action: 'PROMO_COUPON_UPDATED',
+      entityType: 'PromotionalCoupon',
+      entityId: couponId,
+      details: {
+        code: coupon.code,
+        activateImmediately: Boolean(input.activateImmediately),
+        startsAt: updated.startsAt,
+        endsAt: updated.endsAt,
+        status: updated.status,
+      },
+    });
+
+    return {
+      ...this.serializeCoupon(updated),
+      campaign: updated.campaign
+        ? { ...updated.campaign, discountValue: Number(updated.campaign.discountValue) }
+        : null,
+    };
+  }
+
+  async updateOwnerCouponStatus(
+    ownerUserId: string,
+    couponId: string,
+    status: CouponStatus,
+    reason?: string,
+    options?: { activateImmediately?: boolean }
+  ) {
+    const coupon = await prisma.promotionalCoupon.findUnique({ where: { id: couponId } });
+    if (!coupon) throw new AppError('Coupon not found', 404);
+    if (!coupon.cafeId) throw new AppError('Only admins can modify platform coupons', 403);
+    await this.verifyCafeOwnerOrAdmin(ownerUserId, coupon.cafeId);
+
+    const now = new Date();
+    if (status === CouponStatus.ACTIVE && coupon.endsAt && coupon.endsAt <= now) {
+      throw new AppError(
+        'Cannot activate coupon because its expiry date has already passed. Edit the coupon schedule first.',
+        400
+      );
+    }
+
+    const clearFutureStart =
+      status === CouponStatus.ACTIVE &&
+      Boolean(options?.activateImmediately) &&
+      Boolean(coupon.startsAt && coupon.startsAt > now);
+
     const updated = await prisma.promotionalCoupon.update({
       where: { id: couponId },
       data: {
         status,
+        ...(clearFutureStart ? { startsAt: null } : {}),
         ...(status === CouponStatus.PAUSED || status === CouponStatus.CANCELLED || status === CouponStatus.EXPIRED
           ? {
               disabledReason: reason ? sanitizePlainText(reason) : `Updated to ${status} by cafe owner`,
               disabledByUserId: ownerUserId,
-              disabledAt: new Date(),
+              disabledAt: now,
             }
           : { disabledReason: null, disabledByUserId: null, disabledAt: null }),
       },
+      include: {
+        campaign: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            campaignType: true,
+            discountValueType: true,
+            discountValue: true,
+            startAt: true,
+            endAt: true,
+            timezone: true,
+          },
+        },
+      },
     });
 
-    return this.serializeCoupon(updated);
+    return {
+      ...this.serializeCoupon(updated),
+      campaign: updated.campaign
+        ? { ...updated.campaign, discountValue: Number(updated.campaign.discountValue) }
+        : null,
+    };
   }
 
   // --- Owner Marketing Analytics (Verified Paid Revenue vs Unpaid, ZERO PII) ---
@@ -1400,7 +1648,7 @@ export class MarketingCampaignService {
   async moderateCampaign(
     adminUserId: string,
     campaignId: string,
-    input: { status: CampaignStatus; reason?: string }
+    input: { status: CampaignStatus; reason?: string; activateImmediately?: boolean }
   ) {
     await this.verifyAdmin(adminUserId);
     const existing = await prisma.promotionalCampaign.findUnique({
@@ -1409,14 +1657,24 @@ export class MarketingCampaignService {
     });
     if (!existing) throw new AppError('Campaign not found', 404);
 
+    const now = new Date();
+    if (input.status === CampaignStatus.ACTIVE && existing.endAt <= now) {
+      throw new AppError('Cannot activate campaign whose end date has already passed', 400);
+    }
+    const updateStartAt =
+      input.status === CampaignStatus.ACTIVE && input.activateImmediately && existing.startAt > now
+        ? now
+        : undefined;
+
     const cleanReason = input.reason ? sanitizePlainText(input.reason.trim()) : undefined;
     const updated = await prisma.promotionalCampaign.update({
       where: { id: campaignId },
       data: {
         status: input.status,
+        ...(updateStartAt ? { startAt: updateStartAt } : {}),
         moderationNotes: cleanReason || existing.moderationNotes,
         moderatedById: adminUserId,
-        moderatedAt: new Date(),
+        moderatedAt: now,
       },
     });
 
@@ -1429,6 +1687,7 @@ export class MarketingCampaignService {
         fromStatus: existing.status,
         toStatus: input.status,
         reason: cleanReason,
+        activateImmediately: Boolean(input.activateImmediately),
       },
     });
 
@@ -1459,20 +1718,52 @@ export class MarketingCampaignService {
   async adminUpdateCouponStatus(
     adminUserId: string,
     couponId: string,
-    input: { status: CouponStatus; reason?: string }
+    input: {
+      status: CouponStatus;
+      reason?: string;
+      activateImmediately?: boolean;
+      startsAt?: string | null;
+      endsAt?: string | null;
+    }
   ) {
     await this.verifyAdmin(adminUserId);
     const coupon = await prisma.promotionalCoupon.findUnique({ where: { id: couponId } });
     if (!coupon) throw new AppError('Coupon not found', 404);
+
+    const now = new Date();
+    let nextStartsAt: Date | null | undefined = undefined;
+    if (input.startsAt !== undefined) {
+      nextStartsAt = input.startsAt ? new Date(input.startsAt) : null;
+      if (nextStartsAt && Number.isNaN(nextStartsAt.getTime())) {
+        throw new AppError('Invalid coupon start date/time', 400);
+      }
+    }
+    let nextEndsAt: Date | null | undefined = undefined;
+    if (input.endsAt !== undefined) {
+      nextEndsAt = input.endsAt ? new Date(input.endsAt) : null;
+      if (nextEndsAt && Number.isNaN(nextEndsAt.getTime())) {
+        throw new AppError('Invalid coupon expiry date/time', 400);
+      }
+    }
+
+    const resolvedEndsAt = nextEndsAt !== undefined ? nextEndsAt : coupon.endsAt;
+    if (input.status === CouponStatus.ACTIVE && resolvedEndsAt && resolvedEndsAt <= now) {
+      throw new AppError('Cannot activate coupon whose expiry date has already passed', 400);
+    }
+    if (input.status === CouponStatus.ACTIVE && input.activateImmediately && coupon.startsAt && coupon.startsAt > now) {
+      nextStartsAt = null;
+    }
 
     const cleanReason = input.reason ? sanitizePlainText(input.reason) : undefined;
     const updated = await prisma.promotionalCoupon.update({
       where: { id: couponId },
       data: {
         status: input.status,
+        ...(nextStartsAt !== undefined ? { startsAt: nextStartsAt } : {}),
+        ...(nextEndsAt !== undefined ? { endsAt: nextEndsAt } : {}),
         disabledReason: input.status !== CouponStatus.ACTIVE ? cleanReason || 'Disabled by administrator' : null,
         disabledByUserId: input.status !== CouponStatus.ACTIVE ? adminUserId : null,
-        disabledAt: input.status !== CouponStatus.ACTIVE ? new Date() : null,
+        disabledAt: input.status !== CouponStatus.ACTIVE ? now : null,
       },
     });
 
@@ -1481,7 +1772,12 @@ export class MarketingCampaignService {
       action: 'ADMIN_COUPON_MODERATED',
       entityType: 'PromotionalCoupon',
       entityId: couponId,
-      details: { code: coupon.code, status: input.status, reason: cleanReason },
+      details: {
+        code: coupon.code,
+        status: input.status,
+        reason: cleanReason,
+        activateImmediately: Boolean(input.activateImmediately),
+      },
     });
 
     return this.serializeCoupon(updated);
@@ -1503,7 +1799,9 @@ export class MarketingCampaignService {
       },
       include: {
         cafe: { select: { id: true, name: true, slug: true } },
-        campaign: { select: { id: true, name: true, scope: true, status: true } },
+        campaign: {
+          select: { id: true, name: true, scope: true, status: true, startAt: true, endAt: true, timezone: true },
+        },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,

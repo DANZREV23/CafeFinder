@@ -5,6 +5,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { loyaltyService } from '@/services/loyaltyService';
 import { ownerService } from '@/services/ownerService';
 import { 
+  ArrowLeft,
   Gift, 
   Award, 
   Plus, 
@@ -376,8 +377,14 @@ export default function OwnerLoyaltyPage() {
       <PageContainer className="py-10 md:py-14 space-y-8">
         {/* Header & Cafe Switcher */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-amber-700 uppercase tracking-wider mb-1">
+          <div className="space-y-1.5">
+            <Link
+              to="/owner"
+              className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-coffee hover:underline"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to Owner Dashboard
+            </Link>
+            <div className="flex items-center gap-2 text-xs font-semibold text-amber-700 uppercase tracking-wider">
               <Award className="w-4 h-4" /> Owner Loyalty Portal
             </div>
             <h1 className="text-3xl md:text-4xl font-serif font-bold text-stone-900">

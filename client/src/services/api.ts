@@ -79,6 +79,20 @@ export async function fetchApi<T>(endpoint: string, options: RequestInit = {}): 
     }
   }
 
+  // Attach anonymous advertising session key for frequency capping & attribution (no PII)
+  try {
+    if (typeof window !== 'undefined' && !headers['x-ad-session']) {
+      let adSid = sessionStorage.getItem('cafefinder_ad_session');
+      if (!adSid) {
+        adSid = typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `ads_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        sessionStorage.setItem('cafefinder_ad_session', adSid);
+      }
+      headers['x-ad-session'] = adSid;
+    }
+  } catch {}
+
   const normalizedEndpoint = endpoint.startsWith('/api') ? endpoint.slice(4) : endpoint;
   const targetUrl = `${API_URL}${normalizedEndpoint.startsWith('/') ? normalizedEndpoint : `/${normalizedEndpoint}`}`;
 

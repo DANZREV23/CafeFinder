@@ -14,7 +14,9 @@ import {
   FulfillmentMethod,
   OrderPaymentMethod,
   InventoryTransactionType,
+  AdConversionType,
 } from '@prisma/client';
+import { advertisingService } from '../services/advertisingService.js';
 
 const mediaService = new MediaService();
 
@@ -117,6 +119,25 @@ export class StoreController {
         quantity: quantity ? parseInt(quantity, 10) : 1,
       });
 
+      void (async () => {
+        try {
+          const matchedGroup = cart.cafeGroups.find((g: any) =>
+            g.items?.some((it: any) => it.productId === productId)
+          );
+          if (matchedGroup) {
+            await advertisingService.attributeConversion({
+              cafeId: matchedGroup.cafeId,
+              productId,
+              conversionType: AdConversionType.ADD_TO_CART,
+              sessionKey: (req.headers['x-ad-session'] as string) || (req.body?.adSessionKey as string),
+              visitorIp: (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip,
+              visitorUa: req.headers['user-agent'] as string | undefined,
+              userId,
+            });
+          }
+        } catch (_) {}
+      })();
+
       res.status(200).json({ success: true, data: cart });
     } catch (error) {
       next(error);
@@ -197,6 +218,24 @@ export class StoreController {
         customerNotes,
         idempotencyKey,
       });
+
+      if (!result.isDuplicate && result.order) {
+        void (async () => {
+          try {
+            await advertisingService.attributeConversion({
+              cafeId,
+              orderId: result.order.id,
+              conversionType: AdConversionType.COMPLETED_PAID_ORDER,
+              conversionValue: Number(result.order.totalAmount),
+              isPaidOrder: result.order.paymentStatus === OrderPaymentStatus.PAID,
+              sessionKey: (req.headers['x-ad-session'] as string) || (req.body?.adSessionKey as string),
+              visitorIp: (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip,
+              visitorUa: req.headers['user-agent'] as string | undefined,
+              userId,
+            });
+          } catch (_) {}
+        })();
+      }
 
       res.status(201).json({ success: true, data: result });
     } catch (error) {

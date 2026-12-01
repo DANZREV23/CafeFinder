@@ -2353,6 +2353,14 @@ export class StoreService {
       });
 
       return updated;
+    }).then(async (updated) => {
+      if (targetStatus === CafeOrderStatus.CANCELLED) {
+        try {
+          const { advertisingService } = await import('./advertisingService.js');
+          await advertisingService.reverseOrderConversions(orderId, input.cancelReason || 'Order cancelled');
+        } catch (_) {}
+      }
+      return updated;
     });
   }
 
@@ -2443,6 +2451,12 @@ export class StoreService {
     }).then(async ({ updatedOrd, confirmedRedemptions }) => {
       for (const r of confirmedRedemptions) {
         await discountEngineService.notifyOwnerOnRedemption(r);
+      }
+      if (input.approved) {
+        try {
+          const { advertisingService } = await import('./advertisingService.js');
+          await advertisingService.confirmPaidOrderConversion(orderId);
+        } catch (_) {}
       }
       return updatedOrd;
     });

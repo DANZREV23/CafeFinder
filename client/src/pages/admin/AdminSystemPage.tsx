@@ -156,11 +156,11 @@ export const AdminSystemPage: React.FC = () => {
             </div>
             <div className="flex justify-between py-1 border-b border-stone-100">
               <span className="text-stone-500">Version</span>
-              <span className="font-mono font-medium text-stone-800">{app.version || '1.0.0'}</span>
+              <span className="font-mono font-medium text-stone-800">{app.version || '1.0.9'}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-stone-100">
               <span className="text-stone-500">Node Runtime</span>
-              <span className="font-mono font-medium text-stone-800">{app.nodeVersion || process.version || 'Node.js'}</span>
+              <span className="font-mono font-medium text-stone-800">{app.nodeVersion || 'Node.js'}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-stone-100">
               <span className="text-stone-500">Uptime</span>

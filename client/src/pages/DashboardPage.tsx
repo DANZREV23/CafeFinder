@@ -8,7 +8,7 @@ import { CafeListSection } from '@/components/dashboard/CafeListSection';
 import { getDashboardData, DashboardData } from '@/services/dashboardService';
 import { useAuth } from '@/contexts/AuthContext';
 import { Navigate, Link } from 'react-router-dom';
-import { Loader2, Settings, User, FolderHeart, ChevronRight, Package, LifeBuoy, Tag } from 'lucide-react';
+import { Loader2, Settings, User, FolderHeart, ChevronRight, Package, LifeBuoy, Tag, CalendarDays } from 'lucide-react';
 import { PromotionalBanner } from '@/components/promotions/PromotionalBanner';
 
 const DashboardPage: React.FC = () => {
@@ -65,6 +65,13 @@ const DashboardPage: React.FC = () => {
               >
                 <Package className="w-4 h-4 text-brand-coffee" />
                 <span>My Store Orders</span>
+              </Link>
+              <Link 
+                to="/staff" 
+                className="flex items-center gap-2 px-4 py-2 bg-stone-100 text-stone-700 rounded-lg hover:bg-stone-200 transition-colors text-sm font-medium"
+              >
+                <CalendarDays className="w-4 h-4 text-brand-coffee" />
+                <span>Staff Workspace</span>
               </Link>
               <Link 
                 to="/promotions" 

@@ -66,6 +66,17 @@ export default defineConfig(async ({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const port = Number(env.PORT) || 3000;
 
+  let appVersion = '1.0.9';
+  try {
+    const pkgRaw = fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf-8');
+    const pkg = JSON.parse(pkgRaw);
+    if (pkg?.version && typeof pkg.version === 'string') {
+      appVersion = pkg.version;
+    }
+  } catch {
+    // Fallback to baseline 1.0.9 if package.json cannot be read
+  }
+
   const plugins: any[] = [
     react(), 
     tailwindcss(), 
@@ -177,6 +188,9 @@ export default defineConfig(async ({ mode, command }) => {
 
   return {
     root: 'client',
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+    },
     plugins,
     resolve: {
       dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],

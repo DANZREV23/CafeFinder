@@ -686,6 +686,140 @@ async function runStage48Tests() {
   });
   assert(adminAuditCount >= 3, 'Audit logs recorded for promotion & policy mutations');
 
+  // -------------------------------------------------------------------------
+  // Test 7: Schedule Diagnostics, Coupon Edit & Immediate Activation
+  // -------------------------------------------------------------------------
+  console.log('\n--- Test 7: Coupon Schedule Diagnostics, Editing & Immediate Activation ---');
+  const futureStart2h = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  const futCoupon = await marketingCampaignService.createOwnerCoupon(ownerA.id, cafeA.id, {
+    campaignId: fixedCamp.id,
+    code: `PARA_FUT_${ts}`,
+    startsAt: futureStart2h.toISOString(),
+    endsAt: futureEnd.toISOString(),
+    description: 'Scheduled 2h in future',
+  });
+
+  const futQuote = await marketingCampaignService.validatePromotionForCart(customerA.id, {
+    cafeId: cafeA.id,
+    couponCode: futCoupon.code,
+    fulfillmentMethod: FulfillmentMethod.CAFE_PICKUP,
+  });
+  assert(
+    !futQuote.valid &&
+      Boolean(futQuote.reason?.includes('is not active yet')) &&
+      Boolean(futQuote.reason?.includes('Asia/Manila')),
+    `Future coupon returns clear diagnostic reason with timezone (got: ${futQuote.reason})`
+  );
+
+  await expectError(
+    () =>
+      marketingCampaignService.updateOwnerCoupon(ownerA.id, futCoupon.id, {
+        startsAt: futureEnd.toISOString(),
+        endsAt: pastStart.toISOString(),
+      }),
+    'updateOwnerCoupon rejects endsAt <= startsAt',
+    400
+  );
+
+  const immCoupon = await marketingCampaignService.updateOwnerCouponStatus(
+    ownerA.id,
+    futCoupon.id,
+    CouponStatus.ACTIVE,
+    undefined,
+    { activateImmediately: true }
+  );
+  assert(immCoupon.startsAt === null && immCoupon.status === CouponStatus.ACTIVE, 'Activate Now clears future startsAt');
+
+  const immQuote = await marketingCampaignService.validatePromotionForCart(customerA.id, {
+    cafeId: cafeA.id,
+    couponCode: futCoupon.code,
+    fulfillmentMethod: FulfillmentMethod.CAFE_PICKUP,
+  });
+  assert(
+    immQuote.valid && immQuote.productDiscountAmount === 220,
+    `Coupon valid immediately after Activate Now (got valid=${immQuote.valid}, reason=${immQuote.reason})`
+  );
+
+  const editCoupon = await marketingCampaignService.createOwnerCoupon(ownerA.id, cafeA.id, {
+    campaignId: fixedCamp.id,
+    code: `PARA_EDIT_${ts}`,
+    startsAt: futureStart2h.toISOString(),
+    endsAt: futureEnd.toISOString(),
+  });
+  await marketingCampaignService.updateOwnerCoupon(ownerA.id, editCoupon.id, {
+    startsAt: null,
+    description: 'Cleared future start schedule via edit',
+  });
+  const editQuote = await marketingCampaignService.validatePromotionForCart(customerA.id, {
+    cafeId: cafeA.id,
+    couponCode: editCoupon.code,
+    fulfillmentMethod: FulfillmentMethod.CAFE_PICKUP,
+  });
+  assert(editQuote.valid && editQuote.productDiscountAmount === 220, 'Editing coupon startsAt to null enables checkout immediately');
+
+  await expectError(
+    () =>
+      marketingCampaignService.updateOwnerCouponStatus(
+        ownerA.id,
+        expCoupon.id,
+        CouponStatus.ACTIVE,
+        undefined,
+        { activateImmediately: true }
+      ),
+    'Expired coupon cannot be activated without updating expiry',
+    400
+  );
+
+  const futureCamp = await marketingCampaignService.createOwnerCampaign(ownerA.id, cafeA.id, {
+    name: `Future Start Camp ${ts}`,
+    description: 'Starts in 2h',
+    campaignType: CampaignType.FIXED_AMOUNT_DISCOUNT,
+    status: CampaignStatus.ACTIVE,
+    startAt: futureStart2h.toISOString(),
+    endAt: futureEnd.toISOString(),
+    timezone: 'Asia/Manila',
+    discountValueType: DiscountValueType.FIXED_AMOUNT,
+    discountValue: 100,
+  });
+  assert(futureCamp.status === CampaignStatus.SCHEDULED, 'Future-dated campaign auto-saved as SCHEDULED');
+
+  const futureCampCoupon = await marketingCampaignService.createOwnerCoupon(ownerA.id, cafeA.id, {
+    campaignId: futureCamp.id,
+    code: `CAMP_FUT_${ts}`,
+  });
+  const campFutQuote = await marketingCampaignService.validatePromotionForCart(customerA.id, {
+    cafeId: cafeA.id,
+    couponCode: futureCampCoupon.code,
+    fulfillmentMethod: FulfillmentMethod.CAFE_PICKUP,
+  });
+  assert(
+    !campFutQuote.valid &&
+      Boolean(campFutQuote.reason?.includes('has not started yet')) &&
+      Boolean(campFutQuote.reason?.includes('Asia/Manila')),
+    `Coupon under SCHEDULED campaign rejected with schedule info (got: ${campFutQuote.reason})`
+  );
+
+  const campNow = await marketingCampaignService.updateOwnerCampaignStatus(
+    ownerA.id,
+    futureCamp.id,
+    CampaignStatus.ACTIVE,
+    { activateImmediately: true }
+  );
+  assert(
+    campNow.status === CampaignStatus.ACTIVE && new Date(campNow.startAt).getTime() <= Date.now(),
+    'Campaign Activate Now sets startAt <= now and status ACTIVE'
+  );
+  const campNowQuote = await marketingCampaignService.validatePromotionForCart(customerA.id, {
+    cafeId: cafeA.id,
+    couponCode: futureCampCoupon.code,
+    fulfillmentMethod: FulfillmentMethod.CAFE_PICKUP,
+  });
+  assert(
+    campNowQuote.valid && campNowQuote.productDiscountAmount === 100,
+    'Coupon under immediately-activated campaign now applies cleanly at checkout'
+  );
+  console.log('[PASS] Schedule diagnostics, coupon editing, and immediate activation verified');
+
   console.log('\n===================================================================');
   console.log('   ALL STAGE 48 MARKETING, CAMPAIGNS & COUPONS TESTS PASSED!       ');
   console.log('===================================================================');

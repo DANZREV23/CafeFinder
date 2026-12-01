@@ -1078,7 +1078,7 @@ export async function seedDatabase(skipConnect = false) {
 const isDirectRun = Boolean(
   process.argv[1] &&
   (
-    path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url)) ||
+    (typeof import.meta !== 'undefined' && import.meta.url && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) ||
     process.argv[1].replace(/\\/g, '/').endsWith('server/prisma/seed.ts') ||
     process.argv[1].replace(/\\/g, '/').endsWith('seed.ts')
   )

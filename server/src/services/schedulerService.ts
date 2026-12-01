@@ -30,6 +30,18 @@ export class SchedulerService {
             const { marketingCampaignService } = await import('./marketingCampaignService.js');
             await marketingCampaignService.runPromotionMaintenanceJobs();
           } catch (_) {}
+          try {
+            const { advertisingService } = await import('./advertisingService.js');
+            await advertisingService.runAdvertisingMaintenanceJobs();
+          } catch (_) {}
+          try {
+            const { biAnalyticsService } = await import('./biAnalyticsService.js');
+            await biAnalyticsService.generateDailyAggregationSnapshots();
+          } catch (_) {}
+          try {
+            const { biScheduleService } = await import('./biScheduleService.js');
+            await biScheduleService.runDueScheduledReports();
+          } catch (_) {}
           return { processedCount: 1, successCount: 1, failureCount: 0 };
         });
       } catch (err) {

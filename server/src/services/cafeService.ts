@@ -113,6 +113,14 @@ export class CafeService {
         take: 5,
       },
       loyaltyProgram: true,
+      organization: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          status: true,
+        },
+      },
     };
 
     if (currentUserId) {
@@ -130,6 +138,13 @@ export class CafeService {
     });
 
     if (!cafe || cafe.status !== 'PUBLISHED') {
+      return null;
+    }
+
+    if (
+      cafe.organization &&
+      (cafe.organization.status === 'SUSPENDED' || cafe.organization.status === 'ARCHIVED')
+    ) {
       return null;
     }
 

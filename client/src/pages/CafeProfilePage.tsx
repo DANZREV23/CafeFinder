@@ -68,6 +68,8 @@ import { OwnerResponseModal } from "@/components/reviews/OwnerResponseModal";
 import { CafeLoyaltySection } from "@/components/cafe/CafeLoyaltySection";
 import { CafeStoreSection } from "@/components/cafe/CafeStoreSection";
 import { PromotionalBanner } from "@/components/promotions/PromotionalBanner";
+import { SponsoredAdSlot } from "@/components/advertising/SponsoredAdSlot";
+import { advertisingApiService } from "@/services/advertisingService";
 
 export default function CafeProfilePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -121,6 +123,14 @@ export default function CafeProfilePage() {
     eventContext?: { id: string; title: string } | null;
     specialContext?: { id: string; title: string } | null;
   }) => {
+    if (cafe?.id && options?.category === 'RESERVATION') {
+      void advertisingApiService
+        .recordConversion({
+          cafeId: cafe.id,
+          conversionType: 'RESERVATION_REQUEST',
+        })
+        .catch(() => {});
+    }
     setContactModal({
       isOpen: true,
       category: options?.category || 'GENERAL',
@@ -317,6 +327,12 @@ export default function CafeProfilePage() {
       fetchReviews();
       fetchReviewStats();
       fetchMyReview();
+      void advertisingApiService
+        .recordConversion({
+          cafeId: cafe.id,
+          conversionType: 'CAFE_PROFILE_VISIT',
+        })
+        .catch(() => {});
     }
   }, [cafe?.id, isAuthenticated]);
 
@@ -936,6 +952,13 @@ export default function CafeProfilePage() {
                 }}
               />
 
+              <SponsoredAdSlot
+                placementKey="CAFE_PROFILE_PROMO"
+                cafeId={cafe.id}
+                title={`Featured Offer from ${cafe.name}`}
+                compact
+              />
+
               {/* Related Cafes */}
               {cafe.relatedCafes && cafe.relatedCafes.length > 0 && (
                 <section className="pt-16 border-t border-brand-border">
@@ -1124,7 +1147,10 @@ export default function CafeProfilePage() {
                       <a 
                         href={`tel:${cafe.phone}`} 
                         className="flex items-center gap-4 group"
-                        onClick={() => cafeService.trackInteraction(cafe.id, 'PHONE_CLICK')}
+                        onClick={() => {
+                          cafeService.trackInteraction(cafe.id, 'PHONE_CLICK');
+                          void advertisingApiService.recordConversion({ cafeId: cafe.id, conversionType: 'PHONE_CLICK' }).catch(() => {});
+                        }}
                         aria-label={`${t("common.call")} ${cafe.phone}`}
                       >
                         <Phone className="w-5 h-5 text-brand-accent-warm shrink-0" aria-hidden="true" />
@@ -1189,7 +1215,10 @@ export default function CafeProfilePage() {
                       <Button 
                         asChild
                         className="w-full h-14 bg-white text-brand-coffee-dark hover:bg-brand-accent-warm hover:text-white rounded-2xl gap-2 transition-all font-bold"
-                        onClick={() => cafeService.trackInteraction(cafe.id, 'WEBSITE_CLICK')}
+                        onClick={() => {
+                          cafeService.trackInteraction(cafe.id, 'WEBSITE_CLICK');
+                          void advertisingApiService.recordConversion({ cafeId: cafe.id, conversionType: 'WEBSITE_CLICK' }).catch(() => {});
+                        }}
                       >
                         <a 
                           href={cafe.website} 
@@ -1206,6 +1235,7 @@ export default function CafeProfilePage() {
                       className="w-full h-14 border-white/20 text-white hover:bg-white/10 rounded-2xl gap-2"
                       onClick={() => {
                         cafeService.trackInteraction(cafe.id, 'DIRECTIONS_CLICK');
+                        void advertisingApiService.recordConversion({ cafeId: cafe.id, conversionType: 'DIRECTIONS_CLICK' }).catch(() => {});
                         const fullAddress = `${cafe.address}, ${cafe.city}, ${cafe.state} ${cafe.postalCode || ''}`.trim();
                         window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fullAddress)}`, '_blank');
                       }}

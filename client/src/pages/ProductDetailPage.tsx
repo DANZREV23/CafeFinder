@@ -23,6 +23,7 @@ import { CafeProduct, CafeProductVariant } from '@/types/store';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { PromotionalBanner } from '@/components/promotions/PromotionalBanner';
+import { advertisingApiService } from '@/services/advertisingService';
 import toast from 'react-hot-toast';
 
 export default function ProductDetailPage() {
@@ -49,6 +50,15 @@ export default function ProductDetailPage() {
       .then((res) => {
         if (res.success && res.data) {
           setProduct(res.data);
+          if (res.data.cafeId) {
+            void advertisingApiService
+              .recordConversion({
+                cafeId: res.data.cafeId,
+                productId: res.data.id,
+                conversionType: 'PRODUCT_VIEW',
+              })
+              .catch(() => {});
+          }
           if (res.data.variants && res.data.variants.length > 0) {
             const firstAvailable = res.data.variants.find((v) => v.stockQuantity > 0) || res.data.variants[0];
             setSelectedVariant(firstAvailable);

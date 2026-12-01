@@ -1127,6 +1127,70 @@ export async function startLocalPostgresServer(): Promise<string> {
       console.warn('[LocalPostgres]: Notice during Stage 48 schema sync:', st48Err.message || st48Err);
     }
 
+    // Ensure Stage 49 Cafe Advertising & Sponsored Listings tables exist in local PGlite instance
+    try {
+      const st49Check = await pgliteDbInstance.query(`SELECT to_regclass('public.advertising_placements') AS reg;`);
+      if (!st49Check?.rows?.[0]?.reg) {
+        const st49MigrationPath = path.resolve(process.cwd(), 'prisma/migrations/20261122000000_stage49_cafe_advertising/migration.sql');
+        if (fs.existsSync(st49MigrationPath)) {
+          console.log('[LocalPostgres]: Applying Stage 49 Cafe Advertising migration SQL...');
+          const st49Sql = fs.readFileSync(st49MigrationPath, 'utf8');
+          await pgliteDbInstance.exec(st49Sql);
+          console.log('[LocalPostgres]: Stage 49 migration applied successfully.');
+        }
+      }
+    } catch (st49Err: any) {
+      console.warn('[LocalPostgres]: Notice during Stage 49 schema sync:', st49Err.message || st49Err);
+    }
+
+    // Ensure Stage 50 BI Analytics & Reporting tables exist in local PGlite instance
+    try {
+      const st50Check = await pgliteDbInstance.query(`SELECT to_regclass('public.analytics_reports') AS reg;`);
+      if (!st50Check?.rows?.[0]?.reg) {
+        const st50MigrationPath = path.resolve(process.cwd(), 'prisma/migrations/20261123000000_stage50_bi_analytics/migration.sql');
+        if (fs.existsSync(st50MigrationPath)) {
+          console.log('[LocalPostgres]: Applying Stage 50 BI Analytics migration SQL...');
+          const st50Sql = fs.readFileSync(st50MigrationPath, 'utf8');
+          await pgliteDbInstance.exec(st50Sql);
+          console.log('[LocalPostgres]: Stage 50 migration applied successfully.');
+        }
+      }
+    } catch (st50Err: any) {
+      console.warn('[LocalPostgres]: Notice during Stage 50 schema sync:', st50Err.message || st50Err);
+    }
+
+    // Ensure Stage 51 Multi-Branch Organizations tables exist in local PGlite instance
+    try {
+      const st51Check = await pgliteDbInstance.query(`SELECT to_regclass('public.business_organizations') AS reg;`);
+      if (!st51Check?.rows?.[0]?.reg) {
+        const st51MigrationPath = path.resolve(process.cwd(), 'prisma/migrations/20261124000000_stage51_multi_branch_organizations/migration.sql');
+        if (fs.existsSync(st51MigrationPath)) {
+          console.log('[LocalPostgres]: Applying Stage 51 Multi-Branch Organizations migration SQL...');
+          const st51Sql = fs.readFileSync(st51MigrationPath, 'utf8');
+          await pgliteDbInstance.exec(st51Sql);
+          console.log('[LocalPostgres]: Stage 51 migration applied successfully.');
+        }
+      }
+    } catch (st51Err: any) {
+      console.warn('[LocalPostgres]: Notice during Stage 51 schema sync:', st51Err.message || st51Err);
+    }
+
+    // Ensure Stage 52 Workforce Management & Branch Operations tables exist in local PGlite instance
+    try {
+      const st52Check = await pgliteDbInstance.query(`SELECT to_regclass('public.staff_branch_assignments') AS reg;`);
+      if (!st52Check?.rows?.[0]?.reg) {
+        const st52MigrationPath = path.resolve(process.cwd(), 'prisma/migrations/20261125000000_stage52_workforce_operations/migration.sql');
+        if (fs.existsSync(st52MigrationPath)) {
+          console.log('[LocalPostgres]: Applying Stage 52 Workforce & Branch Operations migration SQL...');
+          const st52Sql = fs.readFileSync(st52MigrationPath, 'utf8');
+          await pgliteDbInstance.exec(st52Sql);
+          console.log('[LocalPostgres]: Stage 52 migration applied successfully.');
+        }
+      }
+    } catch (st52Err: any) {
+      console.warn('[LocalPostgres]: Notice during Stage 52 schema sync:', st52Err.message || st52Err);
+    }
+
     console.log('[LocalPostgres]: Creating serialized wire-protocol server...');
     localServerInstance = createSerializedPgliteServer(pgliteDbInstance);
 

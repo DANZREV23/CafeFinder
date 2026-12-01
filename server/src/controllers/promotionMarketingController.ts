@@ -155,12 +155,13 @@ export class PromotionMarketingController {
 
   async updateOwnerCampaignStatus(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { status } = req.body;
+      const { status, activateImmediately } = req.body;
       if (!status) throw new AppError('Target status is required', 400);
       const campaign = await marketingCampaignService.updateOwnerCampaignStatus(
         req.user!.id,
         req.params.campaignId,
-        status as CampaignStatus
+        status as CampaignStatus,
+        { activateImmediately: Boolean(activateImmediately) }
       );
       res.status(200).json({ success: true, data: campaign });
     } catch (error) {
@@ -258,15 +259,29 @@ export class PromotionMarketingController {
     }
   }
 
+  async updateOwnerCoupon(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const coupon = await marketingCampaignService.updateOwnerCoupon(
+        req.user!.id,
+        req.params.couponId,
+        req.body || {}
+      );
+      res.status(200).json({ success: true, data: coupon });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async updateOwnerCouponStatus(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { status, reason } = req.body;
+      const { status, reason, activateImmediately } = req.body;
       if (!status) throw new AppError('Target coupon status is required', 400);
       const coupon = await marketingCampaignService.updateOwnerCouponStatus(
         req.user!.id,
         req.params.couponId,
         status as CouponStatus,
-        reason
+        reason,
+        { activateImmediately: Boolean(activateImmediately) }
       );
       res.status(200).json({ success: true, data: coupon });
     } catch (error) {
@@ -316,12 +331,12 @@ export class PromotionMarketingController {
 
   async moderateCampaign(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { status, reason } = req.body;
+      const { status, reason, activateImmediately } = req.body;
       if (!status) throw new AppError('Moderation status is required', 400);
       const updated = await marketingCampaignService.moderateCampaign(
         req.user!.id,
         req.params.campaignId,
-        { status: status as CampaignStatus, reason }
+        { status: status as CampaignStatus, reason, activateImmediately: Boolean(activateImmediately) }
       );
       res.status(200).json({ success: true, data: updated });
     } catch (error) {
@@ -343,12 +358,18 @@ export class PromotionMarketingController {
 
   async adminUpdateCouponStatus(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { status, reason } = req.body;
+      const { status, reason, activateImmediately, startsAt, endsAt } = req.body;
       if (!status) throw new AppError('Target status is required', 400);
       const updated = await marketingCampaignService.adminUpdateCouponStatus(
         req.user!.id,
         req.params.couponId,
-        { status: status as CouponStatus, reason }
+        {
+          status: status as CouponStatus,
+          reason,
+          activateImmediately: Boolean(activateImmediately),
+          startsAt,
+          endsAt,
+        }
       );
       res.status(200).json({ success: true, data: updated });
     } catch (error) {

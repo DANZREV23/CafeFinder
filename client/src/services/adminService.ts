@@ -312,6 +312,22 @@ export const adminService = {
     return fetchApi<ApiResponse<any>>('/admin/system/release');
   },
 
+  async getChangelog(limit: number = 25): Promise<ApiResponse<any>> {
+    return fetchApi<ApiResponse<any>>(`/admin/system/changelog?limit=${limit}`);
+  },
+
+  async bumpVersion(data: {
+    bump?: 'auto' | 'patch' | 'minor' | 'major';
+    changeType?: 'feature' | 'fix' | 'update';
+    note?: string;
+    force?: boolean;
+  }): Promise<ApiResponse<any>> {
+    return fetchApi<ApiResponse<any>>('/admin/system/version/bump', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
   // Jobs
   async getMaintenanceJobs(): Promise<ApiResponse<any[]>> {
     return fetchApi<ApiResponse<any[]>>('/admin/system/jobs');

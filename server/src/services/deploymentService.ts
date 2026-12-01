@@ -1,8 +1,19 @@
 // server/src/services/deploymentService.ts
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { prisma } from '../config/database.js';
 import { metricsService } from './metricsService.js';
+import {
+  applyAutoVersion,
+  detectPendingChanges,
+  getChangelogData,
+  readPackageJsonVersion,
+  readVersionState,
+  VersionBumpLevel,
+  VersionChangeType,
+} from './versioningService.js';
+
 export enum DeploymentStatus {
   PENDING = 'PENDING',
   BUILDING = 'BUILDING',
@@ -17,31 +28,47 @@ export enum DeploymentStatus {
 export interface ReleaseMetadata {
   application: string;
   version: string;
+  previousVersion?: string;
   environment: string;
   buildId: string;
   buildTime: string;
   nodeVersion: string;
   schemaVersion?: string;
+  changeFingerprint?: string;
+  releaseSummary?: string;
+  pendingChanges?: {
+    initialized: boolean;
+    hasChanges: boolean;
+    totalChangedFiles: number;
+    nextPatchVersion: string;
+    nextMinorVersion: string;
+    nextMajorVersion: string;
+    added: string[];
+    modified: string[];
+    removed: string[];
+    categories: {
+      frontend: number;
+      backend: number;
+      database: number;
+      config: number;
+      other: number;
+    };
+  };
   uptime: number;
   platform: string;
 }
 
 export class DeploymentService {
-  private packageJson: any = null;
-
-  constructor() {
-    this.loadPackageJson();
-  }
-
-  private loadPackageJson() {
+  private readPackageJson(): any {
     try {
       const pkgPath = path.resolve(process.cwd(), 'package.json');
       if (fs.existsSync(pkgPath)) {
-        this.packageJson = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+        return JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
       }
     } catch (err) {
       console.error('[DeploymentService]: Error reading package.json:', err);
     }
+    return null;
   }
 
   /**
@@ -50,7 +77,7 @@ export class DeploymentService {
   getReleaseMetadata(): ReleaseMetadata {
     const manifestPath = path.resolve(process.cwd(), 'release.json');
     const distManifestPath = path.resolve(process.cwd(), 'dist', 'release.json');
-    
+
     let manifest: any = {};
     if (fs.existsSync(manifestPath)) {
       try {
@@ -62,21 +89,126 @@ export class DeploymentService {
       } catch (e) {}
     }
 
-    const version = manifest.version || process.env.APP_VERSION || this.packageJson?.version || '1.0.0';
+    const pkg = this.readPackageJson();
+    const versionState = readVersionState(process.cwd());
+    const pendingChanges = detectPendingChanges(process.cwd());
+    const latestEntry = versionState?.history?.[0];
+    const pkgVersion = pkg?.version || readPackageJsonVersion(process.cwd());
+
+    const version = pkgVersion || manifest.version || process.env.APP_VERSION || '1.0.9';
     const buildId = manifest.commit || manifest.buildId || 'build-current';
-    const buildTime = manifest.buildTime || new Date().toISOString();
+    const buildTime = manifest.buildTime || versionState?.lastUpdated || new Date().toISOString();
 
     return {
       application: 'CafeFinder',
       version,
+      previousVersion: manifest.previousVersion || versionState?.previousVersion || latestEntry?.previousVersion,
       environment: process.env.NODE_ENV || 'development',
       buildId,
       buildTime,
       nodeVersion: process.version,
       schemaVersion: manifest.schemaVersion || 'prisma-v6.4.1',
+      changeFingerprint: manifest.changeFingerprint || versionState?.fingerprint?.slice(0, 12),
+      releaseSummary: manifest.releaseSummary || latestEntry?.summary,
+      pendingChanges: {
+        initialized: pendingChanges.initialized,
+        hasChanges: pendingChanges.hasChanges,
+        totalChangedFiles: pendingChanges.totalChangedFiles,
+        nextPatchVersion: pendingChanges.nextPatchVersion,
+        nextMinorVersion: pendingChanges.nextMinorVersion,
+        nextMajorVersion: pendingChanges.nextMajorVersion,
+        added: pendingChanges.added,
+        modified: pendingChanges.modified,
+        removed: pendingChanges.removed,
+        categories: pendingChanges.categories,
+      },
       uptime: process.uptime(),
       platform: `${process.platform}-${process.arch}`,
     };
+  }
+
+  getChangelog(limit: number = 25) {
+    return getChangelogData(process.cwd(), limit);
+  }
+
+  async bumpAndDocumentVersion(params: {
+    bump?: VersionBumpLevel | 'auto';
+    changeType?: VersionChangeType;
+    note?: string;
+    force?: boolean;
+    actorEmail?: string;
+  }) {
+    const result = applyAutoVersion({
+      rootDir: process.cwd(),
+      bump: params.bump || 'patch',
+      changeType: params.changeType || 'update',
+      note: params.note,
+      force: params.force ?? false,
+      actor: params.actorEmail || 'admin-console',
+    });
+
+    if (result.bumped || result.initialized) {
+      const rootDir = process.cwd();
+      const manifestPath = path.resolve(rootDir, 'release.json');
+      let existingManifest: any = {};
+      if (fs.existsSync(manifestPath)) {
+        try {
+          existingManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+        } catch {}
+      }
+
+      const updatedManifest = {
+        ...existingManifest,
+        version: result.version,
+        previousVersion: result.previousVersion,
+        buildTime: new Date().toISOString(),
+        commit: existingManifest.commit || `rel-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+        nodeVersion: process.version,
+        environment: process.env.NODE_ENV || 'development',
+        changeFingerprint: result.fingerprint.slice(0, 12),
+        releaseSummary: result.entry?.summary || existingManifest.releaseSummary,
+        platform: `${process.platform}-${process.arch}`,
+      };
+
+      fs.writeFileSync(manifestPath, JSON.stringify(updatedManifest, null, 2), 'utf-8');
+      const distDir = path.resolve(rootDir, 'dist');
+      if (fs.existsSync(distDir)) {
+        fs.writeFileSync(path.resolve(distDir, 'release.json'), JSON.stringify(updatedManifest, null, 2), 'utf-8');
+      }
+    }
+
+    if (result.bumped) {
+      try {
+        await prisma.deploymentRecord.create({
+          data: {
+            deploymentId: `ver_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+            version: result.version,
+            environment: process.env.NODE_ENV || 'development',
+            status: DeploymentStatus.SUCCEEDED,
+            migrationStatus: 'SYNCED',
+            healthStatus: 'HEALTHY',
+            completedAt: new Date(),
+            details: {
+              type: 'VERSION_INCREMENT',
+              previousVersion: result.previousVersion,
+              bumpType: result.bumpType,
+              summary: result.entry?.summary,
+              changedFiles: result.changedFiles,
+            },
+          },
+        });
+      } catch (err) {
+        console.warn('[DeploymentService]: Failed to persist deployment record for version bump:', err);
+      }
+
+      metricsService.recordEvent(
+        'INFO',
+        'version.incremented',
+        `Application version incremented from v${result.previousVersion} to v${result.version}`
+      );
+    }
+
+    return result;
   }
 
   /**

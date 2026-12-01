@@ -10,6 +10,8 @@ import { storeController } from '../controllers/storeController.js';
 import { fulfillmentController } from '../controllers/fulfillmentController.js';
 import { supportController } from '../controllers/supportController.js';
 import { promotionMarketingController } from '../controllers/promotionMarketingController.js';
+import { advertisingController } from '../controllers/advertisingController.js';
+import { biAnalyticsController } from '../controllers/biAnalyticsController.js';
 import { uploadOwnerPhoto, uploadMedia } from '../middleware/uploadMiddleware.js';
 import { submissionRateLimit, ownerActionRateLimit } from '../config/security.js';
 
@@ -163,8 +165,39 @@ router.patch('/marketing/campaigns/:campaignId/status', ownerActionRateLimit, pr
 router.get('/marketing/cafes/:cafeId/coupons', promotionMarketingController.getOwnerCoupons);
 router.post('/marketing/cafes/:cafeId/coupons', ownerActionRateLimit, promotionMarketingController.createOwnerCoupon);
 router.get('/marketing/coupons/generate-code', promotionMarketingController.previewGeneratedCouponCode);
+router.patch('/marketing/coupons/:couponId', ownerActionRateLimit, promotionMarketingController.updateOwnerCoupon);
 router.patch('/marketing/coupons/:couponId/status', ownerActionRateLimit, promotionMarketingController.updateOwnerCouponStatus);
 router.get('/marketing/cafes/:cafeId/analytics', promotionMarketingController.getOwnerMarketingAnalytics);
+
+// Stage 49 Cafe Advertising, Sponsored Listings & Promotion Marketplace
+router.get('/advertising/overview', advertisingController.getOwnerOverview);
+router.post('/advertising/quote', ownerActionRateLimit, advertisingController.calculateQuote);
+router.post('/advertising/creatives/upload', ownerActionRateLimit, uploadMedia.single('image'), advertisingController.uploadCreativeImage);
+router.post('/advertising/campaigns', ownerActionRateLimit, advertisingController.createOwnerCampaign);
+router.patch('/advertising/campaigns/:campaignId', ownerActionRateLimit, advertisingController.updateOwnerCampaign);
+router.post('/advertising/campaigns/:campaignId/state', ownerActionRateLimit, advertisingController.changeOwnerCampaignState);
+router.post('/advertising/payments/:paymentId/proof', ownerActionRateLimit, advertisingController.submitPaymentProof);
+// Stage 50 Cafe Business Intelligence & Advanced Analytics (Owner Scope)
+router.get('/analytics/cafes', biAnalyticsController.getOwnerCafes);
+router.get('/analytics/overview', biAnalyticsController.getOwnerOverview);
+router.get('/analytics/sales', biAnalyticsController.getOwnerSales);
+router.get('/analytics/products', biAnalyticsController.getOwnerProducts);
+router.get('/analytics/customers', biAnalyticsController.getOwnerCustomers);
+router.get('/analytics/discovery', biAnalyticsController.getOwnerDiscovery);
+router.get('/analytics/reviews', biAnalyticsController.getOwnerReviews);
+router.get('/analytics/reservations', biAnalyticsController.getOwnerReservations);
+router.get('/analytics/marketing', biAnalyticsController.getOwnerMarketing);
+router.get('/analytics/loyalty', biAnalyticsController.getOwnerLoyaltyAndSupport);
+
+router.get('/analytics/cafes/:cafeId/overview', biAnalyticsController.getOwnerOverview);
+router.get('/analytics/cafes/:cafeId/sales', biAnalyticsController.getOwnerSales);
+router.get('/analytics/cafes/:cafeId/products', biAnalyticsController.getOwnerProducts);
+router.get('/analytics/cafes/:cafeId/customers', biAnalyticsController.getOwnerCustomers);
+router.get('/analytics/cafes/:cafeId/discovery', biAnalyticsController.getOwnerDiscovery);
+router.get('/analytics/cafes/:cafeId/reviews', biAnalyticsController.getOwnerReviews);
+router.get('/analytics/cafes/:cafeId/reservations', biAnalyticsController.getOwnerReservations);
+router.get('/analytics/cafes/:cafeId/marketing', biAnalyticsController.getOwnerMarketing);
+router.get('/analytics/cafes/:cafeId/loyalty', biAnalyticsController.getOwnerLoyaltyAndSupport);
 
 export default router;
 

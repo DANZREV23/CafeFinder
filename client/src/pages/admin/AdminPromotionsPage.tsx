@@ -29,8 +29,23 @@ import {
   RedemptionStatus,
 } from '@/types/promotions';
 import { cn } from '@/lib/utils';
+import {
+  formatInstantForZonedInput,
+  zonedInputToIso,
+  formatZonedDateTime,
+} from '@/utils/zonedDateTime';
 
 type AdminPromoTab = 'campaigns' | 'builder' | 'coupons' | 'policies' | 'redemptions';
+
+const TIMEZONE_OPTIONS = [
+  'Asia/Manila',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'UTC',
+  'America/Los_Angeles',
+  'America/New_York',
+  'Europe/London',
+];
 
 function tagClass(status: string): string {
   switch (status) {
@@ -81,9 +96,12 @@ export default function AdminPromotionsPage() {
   const [platDiscountVal, setPlatDiscountVal] = useState('10');
   const [platMaxCap, setPlatMaxCap] = useState('250');
   const [platMinOrder, setPlatMinOrder] = useState('500');
-  const [platStart, setPlatStart] = useState(() => new Date().toISOString().slice(0, 16));
-  const [platEnd, setPlatEnd] = useState(
-    () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16)
+  const [platTimezone, setPlatTimezone] = useState('Asia/Manila');
+  const [platStart, setPlatStart] = useState(() =>
+    formatInstantForZonedInput(new Date(Date.now() - 60 * 1000), 'Asia/Manila')
+  );
+  const [platEnd, setPlatEnd] = useState(() =>
+    formatInstantForZonedInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), 'Asia/Manila')
   );
   const [platEligibility, setPlatEligibility] = useState<CustomerEligibilityType>('ALL');
   const [platCouponCode, setPlatCouponCode] = useState('');
@@ -127,13 +145,24 @@ export default function AdminPromotionsPage() {
     loadTabData();
   }, [tab, statusFilter, scopeFilter, couponStatusFilter, redemptionStatus]);
 
-  const handleModerateCampaign = async (campaignId: string, status: CampaignStatus) => {
+  const handleModerateCampaign = async (
+    campaignId: string,
+    status: CampaignStatus,
+    activateImmediately = false
+  ) => {
     try {
       await promotionMarketingService.moderateCampaign(campaignId, {
         status,
-        reason: moderationReason.trim() || `Administrator updated status to ${status}`,
+        reason:
+          moderationReason.trim() ||
+          (activateImmediately
+            ? 'Administrator activated campaign immediately'
+            : `Administrator updated status to ${status}`),
+        activateImmediately,
       });
-      toast.success(`Campaign moderated to ${status}`);
+      toast.success(
+        activateImmediately ? 'Campaign activated immediately' : `Campaign moderated to ${status}`
+      );
       setModerationReason('');
       await loadTabData();
     } catch (err: any) {
@@ -143,6 +172,12 @@ export default function AdminPromotionsPage() {
 
   const handleCreatePlatformCampaign = async (e: React.FormEvent) => {
     e.preventDefault();
+    const startIso = zonedInputToIso(platStart, platTimezone);
+    const endIso = zonedInputToIso(platEnd, platTimezone);
+    if (!startIso || !endIso) {
+      toast.error('Please enter valid start and end date/times');
+      return;
+    }
     setCreatingPlatform(true);
     try {
       await promotionMarketingService.createPlatformCampaign({
@@ -150,9 +185,9 @@ export default function AdminPromotionsPage() {
         description: platDesc.trim(),
         campaignType: platType,
         status: 'ACTIVE',
-        startAt: new Date(platStart).toISOString(),
-        endAt: new Date(platEnd).toISOString(),
-        timezone: 'Asia/Manila',
+        startAt: startIso,
+        endAt: endIso,
+        timezone: platTimezone,
         discountValueType: platDiscountType,
         discountValue: platDiscountType === 'FREE_DELIVERY' ? 0 : Number(platDiscountVal || 0),
         maxDiscountAmount: platMaxCap ? Number(platMaxCap) : null,
@@ -177,13 +212,22 @@ export default function AdminPromotionsPage() {
     }
   };
 
-  const handleCouponModeration = async (couponId: string, status: CouponStatus) => {
+  const handleCouponModeration = async (
+    couponId: string,
+    status: CouponStatus,
+    activateImmediately = false
+  ) => {
     try {
       await promotionMarketingService.adminUpdateCouponStatus(couponId, {
         status,
-        reason: `Admin status change to ${status}`,
+        reason: activateImmediately
+          ? 'Administrator activated coupon immediately'
+          : `Admin status change to ${status}`,
+        activateImmediately,
       });
-      toast.success(`Coupon updated to ${status}`);
+      toast.success(
+        activateImmediately ? 'Coupon activated immediately' : `Coupon updated to ${status}`
+      );
       await loadTabData();
     } catch (err: any) {
       toast.error(err?.message || 'Failed to update coupon');
@@ -316,6 +360,9 @@ export default function AdminPromotionsPage() {
                       <td className="px-5 py-3.5">
                         <p className="font-bold text-stone-900">{c.name}</p>
                         <p className="text-xs text-stone-500 font-mono">{c.slug}</p>
+                        <p className="text-[11px] text-stone-500 tabular-nums mt-0.5">
+                          {formatZonedDateTime(c.startAt, c.timezone)} – {formatZonedDateTime(c.endAt, c.timezone)} ({c.timezone})
+                        </p>
                       </td>
                       <td className="px-5 py-3.5 text-xs">
                         <span className="px-2 py-0.5 rounded-md bg-stone-100 font-bold text-stone-700 mr-1.5">
@@ -344,14 +391,15 @@ export default function AdminPromotionsPage() {
                       <td className="px-5 py-3.5 text-right tabular-nums font-bold text-stone-900">
                         {c.currentRedeemedCount}
                       </td>
-                      <td className="px-5 py-3.5 text-right space-x-2">
+                      <td className="px-5 py-3.5 text-right space-x-2 whitespace-nowrap">
                         {c.status !== 'ACTIVE' && (
                           <button
                             type="button"
-                            onClick={() => handleModerateCampaign(c.id, 'ACTIVE')}
+                            onClick={() => handleModerateCampaign(c.id, 'ACTIVE', c.status === 'SCHEDULED')}
                             className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
                           >
-                            <PlayCircle className="w-3.5 h-3.5" /> Activate
+                            <PlayCircle className="w-3.5 h-3.5" />{' '}
+                            {c.status === 'SCHEDULED' ? 'Activate Now' : 'Activate'}
                           </button>
                         )}
                         {c.status === 'ACTIVE' && (
@@ -510,7 +558,22 @@ export default function AdminPromotionsPage() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-stone-700">Start At</label>
+              <label className="text-xs font-bold text-stone-700">Timezone</label>
+              <select
+                value={platTimezone}
+                onChange={(e) => setPlatTimezone(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm bg-white"
+              >
+                {TIMEZONE_OPTIONS.map((tz) => (
+                  <option key={tz} value={tz}>
+                    {tz}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-stone-700">Start At ({platTimezone})</label>
               <input
                 type="datetime-local"
                 required
@@ -521,7 +584,7 @@ export default function AdminPromotionsPage() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-stone-700">End At</label>
+              <label className="text-xs font-bold text-stone-700">End At ({platTimezone})</label>
               <input
                 type="datetime-local"
                 required
@@ -609,55 +672,86 @@ export default function AdminPromotionsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {coupons.map((cp) => (
-                    <tr key={cp.id}>
-                      <td className="px-5 py-3 font-mono font-bold text-stone-900">{cp.code}</td>
-                      <td className="px-5 py-3 text-xs text-stone-700">{cp.campaign?.name || '—'}</td>
-                      <td className="px-5 py-3 text-xs text-stone-600">{cp.cafe?.name || 'Platform'}</td>
-                      <td className="px-5 py-3">
-                        <span
-                          className={cn(
-                            'px-2 py-0.5 rounded-md border text-[11px] font-bold uppercase',
-                            tagClass(cp.status)
+                  {coupons.map((cp) => {
+                    const nowMs = Date.now();
+                    const tz = cp.campaign?.timezone || 'Asia/Manila';
+                    const isFutureStart =
+                      cp.status === 'ACTIVE' &&
+                      Boolean(cp.startsAt && new Date(cp.startsAt).getTime() > nowMs);
+                    const isPastEnd =
+                      cp.status === 'ACTIVE' &&
+                      Boolean(cp.endsAt && new Date(cp.endsAt).getTime() <= nowMs);
+                    const effectiveLabel = isFutureStart
+                      ? 'SCHEDULED'
+                      : isPastEnd
+                      ? 'EXPIRED'
+                      : cp.status;
+
+                    return (
+                      <tr key={cp.id}>
+                        <td className="px-5 py-3">
+                          <div className="font-mono font-bold text-stone-900">{cp.code}</div>
+                          <div className="text-[11px] text-stone-500 tabular-nums mt-0.5">
+                            {cp.startsAt
+                              ? `Starts ${formatZonedDateTime(cp.startsAt, tz)}`
+                              : 'Immediate start'}
+                            {cp.endsAt ? ` · Ends ${formatZonedDateTime(cp.endsAt, tz)}` : ''}
+                          </div>
+                        </td>
+                        <td className="px-5 py-3 text-xs text-stone-700">
+                          <div>{cp.campaign?.name || '—'}</div>
+                          {cp.campaign && cp.campaign.status !== 'ACTIVE' && (
+                            <div className="text-[11px] font-semibold text-amber-700">
+                              Campaign {cp.campaign.status}
+                            </div>
                           )}
-                        >
-                          {cp.status}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3 text-right tabular-nums text-xs">
-                        {cp.currentReservedCount} / <strong>{cp.currentRedeemedCount}</strong>
-                      </td>
-                      <td className="px-5 py-3 text-right space-x-2">
-                        {cp.status !== 'ACTIVE' && (
-                          <button
-                            type="button"
-                            onClick={() => handleCouponModeration(cp.id, 'ACTIVE')}
-                            className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+                        </td>
+                        <td className="px-5 py-3 text-xs text-stone-600">{cp.cafe?.name || 'Platform'}</td>
+                        <td className="px-5 py-3">
+                          <span
+                            className={cn(
+                              'px-2 py-0.5 rounded-md border text-[11px] font-bold uppercase',
+                              tagClass(effectiveLabel)
+                            )}
                           >
-                            Activate
-                          </button>
-                        )}
-                        {cp.status === 'ACTIVE' && (
-                          <button
-                            type="button"
-                            onClick={() => handleCouponModeration(cp.id, 'PAUSED')}
-                            className="text-xs font-bold text-amber-700 hover:underline cursor-pointer"
-                          >
-                            Pause
-                          </button>
-                        )}
-                        {cp.status !== 'CANCELLED' && (
-                          <button
-                            type="button"
-                            onClick={() => handleCouponModeration(cp.id, 'CANCELLED')}
-                            className="text-xs font-bold text-red-600 hover:underline cursor-pointer"
-                          >
-                            Disable
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                            {effectiveLabel}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3 text-right tabular-nums text-xs">
+                          {cp.currentReservedCount} / <strong>{cp.currentRedeemedCount}</strong>
+                        </td>
+                        <td className="px-5 py-3 text-right space-x-2 whitespace-nowrap">
+                          {(cp.status !== 'ACTIVE' || isFutureStart) && (
+                            <button
+                              type="button"
+                              onClick={() => handleCouponModeration(cp.id, 'ACTIVE', true)}
+                              className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+                            >
+                              Activate Now
+                            </button>
+                          )}
+                          {cp.status === 'ACTIVE' && !isFutureStart && (
+                            <button
+                              type="button"
+                              onClick={() => handleCouponModeration(cp.id, 'PAUSED')}
+                              className="text-xs font-bold text-amber-700 hover:underline cursor-pointer"
+                            >
+                              Pause
+                            </button>
+                          )}
+                          {cp.status !== 'CANCELLED' && (
+                            <button
+                              type="button"
+                              onClick={() => handleCouponModeration(cp.id, 'CANCELLED')}
+                              className="text-xs font-bold text-red-600 hover:underline cursor-pointer"
+                            >
+                              Disable
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {coupons.length === 0 && (
                     <tr>
                       <td colSpan={6} className="px-5 py-10 text-center text-stone-400">
