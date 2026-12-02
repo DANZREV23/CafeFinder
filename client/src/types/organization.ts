@@ -55,7 +55,17 @@ export type OrganizationPermission =
   | 'APPROVE_ATTENDANCE_CORRECTIONS'
   | 'EXPORT_ATTENDANCE'
   | 'MANAGE_BRANCH_OPERATIONS'
-  | 'VIEW_SENSITIVE_INCIDENTS';
+  | 'VIEW_SENSITIVE_INCIDENTS'
+  | 'VIEW_PROCUREMENT'
+  | 'MANAGE_SUPPLIERS'
+  | 'MANAGE_SUPPLIER_CATALOG'
+  | 'CREATE_PURCHASE_REQUESTS'
+  | 'APPROVE_PURCHASE_REQUESTS'
+  | 'MANAGE_PURCHASE_ORDERS'
+  | 'APPROVE_PURCHASE_ORDERS'
+  | 'RECEIVE_GOODS'
+  | 'MANAGE_REORDER_PLANNING'
+  | 'EXPORT_PROCUREMENT';
 
 export interface OrganizationPolicy {
   id: string;
@@ -77,6 +87,15 @@ export interface OrganizationPolicy {
   dailyOvertimeThresholdHours?: number | null;
   weeklyOvertimeThresholdHours?: number | null;
   geofencingEnabled?: boolean;
+  requirePurchaseRequestApproval?: boolean;
+  requirePurchaseOrderApproval?: boolean;
+  preventSelfApproveProcurement?: boolean;
+  allowBranchManagersApprovePo?: boolean;
+  branchManagerPoApprovalLimit?: number | null;
+  financeManagerPoApprovalLimit?: number | null;
+  operationsManagerPoApprovalLimit?: number | null;
+  procurementDefaultCurrency?: string;
+  autoFlagOverDelivery?: boolean;
   updatedAt: string;
 }
 

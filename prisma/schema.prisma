@@ -437,6 +437,25 @@ model User {
   completedMaintenanceTasks      EquipmentMaintenanceTask[] @relation("MaintenanceTaskCompleter")
   createdStaffAnnouncements      StaffAnnouncement[]       @relation("StaffAnnouncementCreator")
   staffAnnouncementReads         StaffAnnouncementRead[]   @relation("StaffAnnouncementReads")
+  createdSuppliers               Supplier[]                @relation("SupplierCreator")
+  supplierPriceChanges           SupplierProductPriceHistory[] @relation("SupplierPriceChanger")
+  requestedPurchaseRequests      PurchaseRequest[]         @relation("PurchaseRequestRequester")
+  approvedPurchaseRequests       PurchaseRequest[]         @relation("PurchaseRequestApprover")
+  rejectedPurchaseRequests       PurchaseRequest[]         @relation("PurchaseRequestRejecter")
+  createdPurchaseOrders          PurchaseOrder[]           @relation("PurchaseOrderCreator")
+  submittedPurchaseOrders        PurchaseOrder[]           @relation("PurchaseOrderSubmitter")
+  approvedPurchaseOrders         PurchaseOrder[]           @relation("PurchaseOrderApprover")
+  rejectedPurchaseOrders         PurchaseOrder[]           @relation("PurchaseOrderRejecter")
+  sentPurchaseOrders             PurchaseOrder[]           @relation("PurchaseOrderSender")
+  closedPurchaseOrders           PurchaseOrder[]           @relation("PurchaseOrderCloser")
+  cancelledPurchaseOrders        PurchaseOrder[]           @relation("PurchaseOrderCanceller")
+  purchaseOrderApprovals         PurchaseOrderApproval[]   @relation("PurchaseOrderApprovalActor")
+  poStatusHistoryChanges         PurchaseOrderStatusHistory[] @relation("POStatusHistoryActor")
+  supplierCommunicationsSent     SupplierCommunicationEvent[] @relation("SupplierCommunicationSender")
+  receivedGoodsReceipts          GoodsReceipt[]            @relation("GoodsReceiptReceiver")
+  confirmedGoodsReceipts         GoodsReceipt[]            @relation("GoodsReceiptConfirmer")
+  goodsReceiptHistoryChanges     GoodsReceiptStatusHistory[] @relation("GRStatusHistoryActor")
+  updatedReorderConfigs          BranchInventoryReorderConfig[] @relation("ReorderConfigUpdater")
 
   @@map("users")
 }
@@ -570,6 +589,11 @@ model Cafe {
   incidentReports             BranchIncidentReport[]     @relation("CafeIncidentReports")
   maintenanceTasks            EquipmentMaintenanceTask[] @relation("CafeMaintenanceTasks")
   staffAnnouncements          StaffAnnouncement[]        @relation("CafeStaffAnnouncements")
+  purchaseRequests            PurchaseRequest[]          @relation("CafePurchaseRequests")
+  destinationPurchaseOrders   PurchaseOrder[]            @relation("CafeDestinationPurchaseOrders")
+  poBranchAllocations         PurchaseOrderBranchAllocation[] @relation("CafePOBranchAllocations")
+  goodsReceipts               GoodsReceipt[]             @relation("CafeGoodsReceipts")
+  reorderConfigs              BranchInventoryReorderConfig[] @relation("CafeReorderConfigs")
 
   @@index([status])
   @@index([city])
@@ -2039,6 +2063,12 @@ model CafeProduct {
   advertisingConversions AdvertisingConversion[]
   sourceTransferItems InventoryTransferItem[] @relation("SourceTransferProduct")
   destinationTransferItems InventoryTransferItem[] @relation("DestinationTransferProduct")
+  supplierProducts         SupplierProduct[]       @relation("CafeProductSupplierProducts")
+  purchaseRequestItems     PurchaseRequestItem[]   @relation("CafeProductPurchaseRequestItems")
+  purchaseOrderItems       PurchaseOrderItem[]     @relation("CafeProductPurchaseOrderItems")
+  poBranchAllocations      PurchaseOrderBranchAllocation[] @relation("CafeProductPOBranchAllocations")
+  goodsReceiptItems        GoodsReceiptItem[]      @relation("CafeProductGoodsReceiptItems")
+  reorderConfig            BranchInventoryReorderConfig?
 
   @@unique([cafeId, slug])
   @@index([cafeId])
@@ -4150,6 +4180,12 @@ model BusinessOrganization {
   incidentReports      BranchIncidentReport[]
   maintenanceTasks     EquipmentMaintenanceTask[]
   staffAnnouncements   StaffAnnouncement[]
+  suppliers            Supplier[]
+  supplierProducts     SupplierProduct[]
+  purchaseRequests     PurchaseRequest[]
+  purchaseOrders       PurchaseOrder[]
+  goodsReceipts        GoodsReceipt[]
+  reorderConfigs       BranchInventoryReorderConfig[]
 
   @@index([ownerId])
   @@index([status])
@@ -4178,6 +4214,15 @@ model OrganizationPolicy {
   dailyOvertimeThresholdHours      Decimal                  @default(8.0) @db.Decimal(4, 2)
   weeklyOvertimeThresholdHours     Decimal                  @default(40.0) @db.Decimal(5, 2)
   geofencingEnabled                Boolean                  @default(false)
+  requirePurchaseRequestApproval   Boolean                  @default(true)
+  requirePurchaseOrderApproval     Boolean                  @default(true)
+  preventSelfApproveProcurement    Boolean                  @default(true)
+  allowBranchManagersApprovePo     Boolean                  @default(false)
+  branchManagerPoApprovalLimit     Decimal                  @default(25000.00) @db.Decimal(14, 2)
+  financeManagerPoApprovalLimit    Decimal?                 @db.Decimal(14, 2)
+  operationsManagerPoApprovalLimit Decimal?                 @db.Decimal(14, 2)
+  procurementDefaultCurrency       String                   @default("PHP") @db.VarChar(3)
+  autoFlagOverDelivery             Boolean                  @default(true)
   updatedById                      String?
   createdAt                        DateTime                 @default(now())
   updatedAt                        DateTime                 @updatedAt
@@ -4298,10 +4343,12 @@ model OrganizationCatalogProduct {
   createdAt                  DateTime @default(now())
   updatedAt                  DateTime @updatedAt
 
-  organization  BusinessOrganization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdBy     User?                        @relation("CreatedOrgCatalogProducts", fields: [createdById], references: [id], onDelete: SetNull)
-  cafeProducts  CafeProduct[]
-  branchConfigs BranchProductConfiguration[]
+  organization     BusinessOrganization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy        User?                        @relation("CreatedOrgCatalogProducts", fields: [createdById], references: [id], onDelete: SetNull)
+  cafeProducts     CafeProduct[]
+  branchConfigs    BranchProductConfiguration[]
+  supplierProducts SupplierProduct[]            @relation("OrgCatalogSupplierProducts")
+  purchaseOrderItems PurchaseOrderItem[]        @relation("OrgCatalogPOItems")
 
   @@unique([organizationId, slug])
   @@index([organizationId, isActive])
@@ -5141,10 +5188,498 @@ model StaffAnnouncementRead {
   @@map("staff_announcement_reads")
 }
 
+// ============================================================================
+// STAGE 53: MULTI-BRANCH PROCUREMENT, SUPPLIER MANAGEMENT & PURCHASE ORDERS
+// ============================================================================
 
+enum SupplierStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  ARCHIVED
+}
 
+enum PurchaseRequestStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  CANCELLED
+  CONVERTED_TO_PURCHASE_ORDER
+}
 
+enum PurchaseOrderStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SENT_TO_SUPPLIER
+  PARTIALLY_RECEIVED
+  FULLY_RECEIVED
+  CANCELLED
+  CLOSED
+}
 
+enum PurchaseOrderAllocationMode {
+  SINGLE_BRANCH
+  MULTI_BRANCH
+}
 
+enum PurchaseOrderApprovalDecision {
+  APPROVED
+  REJECTED
+}
 
+enum GoodsReceiptStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
 
+enum SupplierCommunicationChannel {
+  MANUAL_LOG
+  EMAIL
+}
+
+model Supplier {
+  id                      String         @id @default(cuid())
+  organizationId          String
+  supplierCode            String         @db.VarChar(48)
+  companyName             String         @db.VarChar(180)
+  normalizedCompanyName   String         @db.VarChar(180)
+  contactPerson           String?        @db.VarChar(120)
+  email                   String?        @db.VarChar(160)
+  normalizedEmail         String?        @db.VarChar(160)
+  phone                   String?        @db.VarChar(48)
+  normalizedPhone         String?        @db.VarChar(48)
+  website                 String?        @db.Text
+  address                 String?        @db.VarChar(250)
+  city                    String?        @db.VarChar(100)
+  region                  String?        @db.VarChar(100)
+  country                 String         @default("Philippines") @db.VarChar(80)
+  taxIdentificationNumber String?        @db.VarChar(80)
+  paymentTerms            String         @default("NET_30") @db.VarChar(80)
+  currency                String         @default("PHP") @db.VarChar(3)
+  notes                   String?        @db.Text
+  status                  SupplierStatus @default(ACTIVE)
+  createdByUserId         String?
+  archivedAt              DateTime?
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+
+  organization             BusinessOrganization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy                User?                        @relation("SupplierCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  supplierProducts         SupplierProduct[]
+  suggestedRequestItems    PurchaseRequestItem[]        @relation("SuggestedSupplierItems")
+  purchaseOrders           PurchaseOrder[]
+  communications           SupplierCommunicationEvent[]
+  preferredReorderConfigs  BranchInventoryReorderConfig[] @relation("PreferredReorderSupplier")
+
+  @@unique([organizationId, supplierCode])
+  @@index([organizationId, status])
+  @@index([organizationId, normalizedCompanyName])
+  @@index([organizationId, normalizedEmail])
+  @@index([organizationId, normalizedPhone])
+  @@map("suppliers")
+}
+
+model SupplierProduct {
+  id                   String   @id @default(cuid())
+  organizationId       String
+  supplierId           String
+  cafeProductId        String?
+  orgCatalogProductId  String?
+  supplierProductCode  String   @db.VarChar(64)
+  supplierProductName  String   @db.VarChar(180)
+  description          String?  @db.Text
+  unitOfMeasure        String   @default("UNIT") @db.VarChar(40)
+  purchaseUnitPrice    Decimal  @db.Decimal(12, 2)
+  currency             String   @default("PHP") @db.VarChar(3)
+  minimumOrderQuantity Int      @default(1)
+  leadTimeDays         Int      @default(3)
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  organization             BusinessOrganization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplier                 Supplier                      @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  cafeProduct              CafeProduct?                  @relation("CafeProductSupplierProducts", fields: [cafeProductId], references: [id], onDelete: SetNull)
+  orgCatalogProduct        OrganizationCatalogProduct?   @relation("OrgCatalogSupplierProducts", fields: [orgCatalogProductId], references: [id], onDelete: SetNull)
+  priceHistory             SupplierProductPriceHistory[]
+  purchaseRequestItems     PurchaseRequestItem[]
+  purchaseOrderItems       PurchaseOrderItem[]
+  preferredReorderConfigs  BranchInventoryReorderConfig[] @relation("PreferredReorderSupplierProduct")
+
+  @@unique([supplierId, supplierProductCode])
+  @@index([organizationId, supplierId])
+  @@index([cafeProductId])
+  @@index([orgCatalogProductId])
+  @@index([isActive])
+  @@map("supplier_products")
+}
+
+model SupplierProductPriceHistory {
+  id                String   @id @default(cuid())
+  organizationId    String
+  supplierProductId String
+  previousPrice     Decimal? @db.Decimal(12, 2)
+  newPrice          Decimal  @db.Decimal(12, 2)
+  currency          String   @db.VarChar(3)
+  reason            String?  @db.VarChar(255)
+  changedByUserId   String?
+  createdAt         DateTime @default(now())
+
+  supplierProduct SupplierProduct @relation(fields: [supplierProductId], references: [id], onDelete: Cascade)
+  changedBy       User?           @relation("SupplierPriceChanger", fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([supplierProductId, createdAt])
+  @@index([organizationId])
+  @@map("supplier_product_price_history")
+}
+
+model PurchaseRequest {
+  id                       String                @id @default(cuid())
+  organizationId           String
+  cafeId                   String
+  requestedByUserId        String
+  requestNumber            String                @db.VarChar(48)
+  requestedDate            DateTime              @default(now())
+  requiredDate             DateTime?
+  reason                   String                @db.Text
+  status                   PurchaseRequestStatus @default(DRAFT)
+  notes                    String?               @db.Text
+  rejectionReason          String?               @db.Text
+  approvedByUserId         String?
+  approvedAt               DateTime?
+  rejectedByUserId         String?
+  rejectedAt               DateTime?
+  cancelledAt              DateTime?
+  convertedAt              DateTime?
+  convertedPurchaseOrderId String?               @unique
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+
+  organization           BusinessOrganization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  cafe                   Cafe                  @relation("CafePurchaseRequests", fields: [cafeId], references: [id], onDelete: Restrict)
+  requestedBy            User                  @relation("PurchaseRequestRequester", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  approvedBy             User?                 @relation("PurchaseRequestApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  rejectedBy             User?                 @relation("PurchaseRequestRejecter", fields: [rejectedByUserId], references: [id], onDelete: SetNull)
+  convertedPurchaseOrder PurchaseOrder?        @relation("ConvertedPurchaseRequest", fields: [convertedPurchaseOrderId], references: [id], onDelete: SetNull)
+  items                  PurchaseRequestItem[]
+
+  @@unique([organizationId, requestNumber])
+  @@index([organizationId, status])
+  @@index([cafeId, status])
+  @@index([requestedByUserId])
+  @@map("purchase_requests")
+}
+
+model PurchaseRequestItem {
+  id                  String   @id @default(cuid())
+  purchaseRequestId   String
+  cafeProductId       String?
+  supplierProductId   String?
+  suggestedSupplierId String?
+  productNameSnapshot String   @db.VarChar(180)
+  requestedQuantity   Int
+  unitOfMeasure       String   @default("UNIT") @db.VarChar(40)
+  estimatedUnitPrice  Decimal  @default(0) @db.Decimal(12, 2)
+  notes               String?  @db.Text
+
+  purchaseRequest   PurchaseRequest  @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+  cafeProduct       CafeProduct?     @relation("CafeProductPurchaseRequestItems", fields: [cafeProductId], references: [id], onDelete: SetNull)
+  supplierProduct   SupplierProduct? @relation(fields: [supplierProductId], references: [id], onDelete: SetNull)
+  suggestedSupplier Supplier?        @relation("SuggestedSupplierItems", fields: [suggestedSupplierId], references: [id], onDelete: SetNull)
+
+  @@index([purchaseRequestId])
+  @@index([cafeProductId])
+  @@index([supplierProductId])
+  @@map("purchase_request_items")
+}
+
+model PurchaseOrder {
+  id                   String                      @id @default(cuid())
+  organizationId       String
+  supplierId           String
+  destinationCafeId    String?
+  allocationMode       PurchaseOrderAllocationMode @default(SINGLE_BRANCH)
+  poNumber             String                      @db.VarChar(48)
+  purchaseRequestId    String?
+  orderDate            DateTime                    @default(now())
+  expectedDeliveryDate DateTime?
+  currency             String                      @default("PHP") @db.VarChar(3)
+  paymentTerms         String                      @default("NET_30") @db.VarChar(80)
+  subtotal             Decimal                     @default(0) @db.Decimal(14, 2)
+  discountAmount       Decimal                     @default(0) @db.Decimal(14, 2)
+  taxRatePercent       Decimal                     @default(0) @db.Decimal(5, 2)
+  taxAmount            Decimal                     @default(0) @db.Decimal(14, 2)
+  shippingCost         Decimal                     @default(0) @db.Decimal(14, 2)
+  grandTotal           Decimal                     @default(0) @db.Decimal(14, 2)
+  notes                String?                     @db.Text
+  supplierMessage      String?                     @db.Text
+  rejectionReason      String?                     @db.Text
+  cancellationReason   String?                     @db.Text
+  status               PurchaseOrderStatus         @default(DRAFT)
+  createdByUserId      String
+  submittedByUserId    String?
+  submittedAt          DateTime?
+  approvedByUserId     String?
+  approvedAt           DateTime?
+  rejectedByUserId     String?
+  rejectedAt           DateTime?
+  sentByUserId         String?
+  sentAt               DateTime?
+  emailSentAt          DateTime?
+  closedByUserId       String?
+  closedAt             DateTime?
+  cancelledByUserId    String?
+  cancelledAt          DateTime?
+  createdAt            DateTime                    @default(now())
+  updatedAt            DateTime                    @updatedAt
+
+  organization         BusinessOrganization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplier             Supplier                        @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  destinationCafe      Cafe?                           @relation("CafeDestinationPurchaseOrders", fields: [destinationCafeId], references: [id], onDelete: Restrict)
+  createdBy            User                            @relation("PurchaseOrderCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  submittedBy          User?                           @relation("PurchaseOrderSubmitter", fields: [submittedByUserId], references: [id], onDelete: SetNull)
+  approvedBy           User?                           @relation("PurchaseOrderApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  rejectedBy           User?                           @relation("PurchaseOrderRejecter", fields: [rejectedByUserId], references: [id], onDelete: SetNull)
+  sentBy               User?                           @relation("PurchaseOrderSender", fields: [sentByUserId], references: [id], onDelete: SetNull)
+  closedBy             User?                           @relation("PurchaseOrderCloser", fields: [closedByUserId], references: [id], onDelete: SetNull)
+  cancelledBy          User?                           @relation("PurchaseOrderCanceller", fields: [cancelledByUserId], references: [id], onDelete: SetNull)
+  convertedFromRequest PurchaseRequest?                @relation("ConvertedPurchaseRequest")
+  items                PurchaseOrderItem[]
+  branchAllocations    PurchaseOrderBranchAllocation[]
+  approvals            PurchaseOrderApproval[]
+  statusHistory        PurchaseOrderStatusHistory[]
+  communications       SupplierCommunicationEvent[]
+  goodsReceipts        GoodsReceipt[]
+
+  @@unique([organizationId, poNumber])
+  @@index([organizationId, status])
+  @@index([supplierId, status])
+  @@index([destinationCafeId])
+  @@index([orderDate])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id                          String  @id @default(cuid())
+  purchaseOrderId             String
+  supplierProductId           String?
+  cafeProductId               String?
+  orgCatalogProductId         String?
+  supplierProductCodeSnapshot String  @db.VarChar(64)
+  supplierProductNameSnapshot String  @db.VarChar(180)
+  descriptionSnapshot         String? @db.Text
+  unitOfMeasure               String  @default("UNIT") @db.VarChar(40)
+  unitPrice                   Decimal @db.Decimal(12, 2)
+  orderedQuantity             Int
+  receivedQuantity            Int     @default(0)
+  damagedQuantity             Int     @default(0)
+  rejectedQuantity            Int     @default(0)
+  missingQuantity             Int     @default(0)
+  lineTotal                   Decimal @db.Decimal(14, 2)
+  notes                       String? @db.Text
+
+  purchaseOrder     PurchaseOrder                   @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  supplierProduct   SupplierProduct?                @relation(fields: [supplierProductId], references: [id], onDelete: SetNull)
+  cafeProduct       CafeProduct?                    @relation("CafeProductPurchaseOrderItems", fields: [cafeProductId], references: [id], onDelete: SetNull)
+  orgCatalogProduct OrganizationCatalogProduct?     @relation("OrgCatalogPOItems", fields: [orgCatalogProductId], references: [id], onDelete: SetNull)
+  branchAllocations PurchaseOrderBranchAllocation[]
+  goodsReceiptItems GoodsReceiptItem[]
+
+  @@index([purchaseOrderId])
+  @@index([supplierProductId])
+  @@index([cafeProductId])
+  @@map("purchase_order_items")
+}
+
+model PurchaseOrderBranchAllocation {
+  id                  String @id @default(cuid())
+  purchaseOrderId     String
+  purchaseOrderItemId String
+  cafeId              String
+  cafeProductId       String
+  allocatedQuantity   Int
+  receivedQuantity    Int    @default(0)
+  damagedQuantity     Int    @default(0)
+  rejectedQuantity    Int    @default(0)
+  missingQuantity     Int    @default(0)
+
+  purchaseOrder     PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  purchaseOrderItem PurchaseOrderItem  @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Cascade)
+  cafe              Cafe               @relation("CafePOBranchAllocations", fields: [cafeId], references: [id], onDelete: Restrict)
+  cafeProduct       CafeProduct        @relation("CafeProductPOBranchAllocations", fields: [cafeProductId], references: [id], onDelete: Restrict)
+  goodsReceiptItems GoodsReceiptItem[]
+
+  @@unique([purchaseOrderItemId, cafeId])
+  @@index([purchaseOrderId, cafeId])
+  @@index([cafeProductId])
+  @@map("purchase_order_branch_allocations")
+}
+
+model PurchaseOrderApproval {
+  id                    String                        @id @default(cuid())
+  organizationId        String
+  purchaseOrderId       String
+  approverUserId        String
+  approverRoleSnapshot  String                        @db.VarChar(48)
+  approvalLimitSnapshot Decimal?                      @db.Decimal(14, 2)
+  poTotalSnapshot       Decimal                       @db.Decimal(14, 2)
+  decision              PurchaseOrderApprovalDecision
+  reason                String?                       @db.Text
+  createdAt             DateTime                      @default(now())
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  approver      User          @relation("PurchaseOrderApprovalActor", fields: [approverUserId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseOrderId])
+  @@index([organizationId, createdAt])
+  @@map("purchase_order_approvals")
+}
+
+model PurchaseOrderStatusHistory {
+  id              String               @id @default(cuid())
+  purchaseOrderId String
+  fromStatus      PurchaseOrderStatus?
+  toStatus        PurchaseOrderStatus
+  changedByUserId String?
+  reason          String?              @db.Text
+  notes           String?              @db.Text
+  createdAt       DateTime             @default(now())
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  changedBy     User?         @relation("POStatusHistoryActor", fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([purchaseOrderId, createdAt])
+  @@map("purchase_order_status_history")
+}
+
+model SupplierCommunicationEvent {
+  id              String                       @id @default(cuid())
+  organizationId  String
+  supplierId      String
+  purchaseOrderId String?
+  channel         SupplierCommunicationChannel @default(MANUAL_LOG)
+  recipientEmail  String?                      @db.VarChar(160)
+  subject         String                       @db.VarChar(200)
+  notes           String?                      @db.Text
+  sentByUserId    String?
+  sentAt          DateTime                     @default(now())
+
+  supplier      Supplier       @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  sentBy        User?          @relation("SupplierCommunicationSender", fields: [sentByUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, supplierId])
+  @@index([purchaseOrderId])
+  @@map("supplier_communication_events")
+}
+
+model GoodsReceipt {
+  id                     String             @id @default(cuid())
+  organizationId         String
+  purchaseOrderId        String
+  cafeId                 String
+  receiptNumber          String             @db.VarChar(48)
+  supplierDeliveryRef    String?            @db.VarChar(120)
+  deliveryDate           DateTime           @default(now())
+  receivedByUserId       String
+  status                 GoodsReceiptStatus @default(DRAFT)
+  notes                  String?            @db.Text
+  documentUrls           String[]           @default([])
+  hasOverDeliveryWarning Boolean            @default(false)
+  hasDiscrepancy         Boolean            @default(false)
+  idempotencyKey         String?            @unique @db.VarChar(128)
+  confirmedByUserId      String?
+  confirmedAt            DateTime?
+  cancelledAt            DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  organization  BusinessOrganization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  purchaseOrder PurchaseOrder             @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  cafe          Cafe                      @relation("CafeGoodsReceipts", fields: [cafeId], references: [id], onDelete: Restrict)
+  receivedBy    User                      @relation("GoodsReceiptReceiver", fields: [receivedByUserId], references: [id], onDelete: Restrict)
+  confirmedBy   User?                     @relation("GoodsReceiptConfirmer", fields: [confirmedByUserId], references: [id], onDelete: SetNull)
+  items         GoodsReceiptItem[]
+  statusHistory GoodsReceiptStatusHistory[]
+
+  @@unique([organizationId, receiptNumber])
+  @@index([organizationId, status])
+  @@index([purchaseOrderId])
+  @@index([cafeId])
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptItem {
+  id                        String    @id @default(cuid())
+  goodsReceiptId            String
+  purchaseOrderItemId       String
+  branchAllocationId        String?
+  cafeProductId             String?
+  productNameSnapshot       String    @db.VarChar(180)
+  expectedRemainingQuantity Int       @default(0)
+  receivedQuantity          Int       @default(0)
+  damagedQuantity           Int       @default(0)
+  rejectedQuantity          Int       @default(0)
+  missingQuantity           Int       @default(0)
+  overDeliveryQuantity      Int       @default(0)
+  batchNumber               String?   @db.VarChar(80)
+  expirationDate            DateTime?
+  notes                     String?   @db.Text
+
+  goodsReceipt      GoodsReceipt                   @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  purchaseOrderItem PurchaseOrderItem              @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Restrict)
+  branchAllocation  PurchaseOrderBranchAllocation? @relation(fields: [branchAllocationId], references: [id], onDelete: SetNull)
+  cafeProduct       CafeProduct?                   @relation("CafeProductGoodsReceiptItems", fields: [cafeProductId], references: [id], onDelete: SetNull)
+
+  @@index([goodsReceiptId])
+  @@index([purchaseOrderItemId])
+  @@index([branchAllocationId])
+  @@map("goods_receipt_items")
+}
+
+model GoodsReceiptStatusHistory {
+  id              String              @id @default(cuid())
+  goodsReceiptId  String
+  fromStatus      GoodsReceiptStatus?
+  toStatus        GoodsReceiptStatus
+  changedByUserId String?
+  reason          String?             @db.Text
+  notes           String?             @db.Text
+  createdAt       DateTime            @default(now())
+
+  goodsReceipt GoodsReceipt @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  changedBy    User?        @relation("GRStatusHistoryActor", fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([goodsReceiptId, createdAt])
+  @@map("goods_receipt_status_history")
+}
+
+model BranchInventoryReorderConfig {
+  id                         String   @id @default(cuid())
+  organizationId             String
+  cafeId                     String
+  cafeProductId              String   @unique
+  minimumStockLevel          Int      @default(5)
+  reorderPoint               Int      @default(10)
+  targetStockLevel           Int      @default(25)
+  preferredSupplierId        String?
+  preferredSupplierProductId String?
+  isActive                   Boolean  @default(true)
+  updatedByUserId            String?
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  organization             BusinessOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  cafe                     Cafe                 @relation("CafeReorderConfigs", fields: [cafeId], references: [id], onDelete: Cascade)
+  cafeProduct              CafeProduct          @relation(fields: [cafeProductId], references: [id], onDelete: Cascade)
+  preferredSupplier        Supplier?            @relation("PreferredReorderSupplier", fields: [preferredSupplierId], references: [id], onDelete: SetNull)
+  preferredSupplierProduct SupplierProduct?     @relation("PreferredReorderSupplierProduct", fields: [preferredSupplierProductId], references: [id], onDelete: SetNull)
+  updatedBy                User?                @relation("ReorderConfigUpdater", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, cafeId])
+  @@map("branch_inventory_reorder_configs")
+}

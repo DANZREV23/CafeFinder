@@ -4,6 +4,8 @@
   "version": "1.0.10",
   "type": "module",
   "scripts": {
+    "postinstall": "prisma generate",
+    "predev": "node -e \"const fs=require('fs'),cp=require('child_process');if(!fs.existsSync('node_modules/.prisma/client'))cp.execSync('npx prisma generate',{stdio:'inherit'})\"",
     "dev": "cross-env NODE_ENV=development PORT=3000 tsx server/src/index.ts",
     "build": "tsx server/src/scripts/auto-version.ts && prisma generate && vite build && esbuild server/src/index.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs && tsx server/src/scripts/generate-release-manifest.ts",
     "start": "cross-env NODE_ENV=production node dist/server.cjs",
@@ -27,6 +29,7 @@
     "backup:all": "tsx server/src/scripts/run-backup.ts all",
     "system:cleanup": "tsx server/src/scripts/cleanup.ts",
     "db:restore-test": "tsx server/src/scripts/restore-test.ts",
+    "test:stage53": "tsx server/src/scripts/test-stage53-procurement.ts",
     "test:smoke": "tsx server/src/scripts/smoke-test.ts",
     "test": "npm run lint && tsx server/src/scripts/deploy-preflight.ts"
   },

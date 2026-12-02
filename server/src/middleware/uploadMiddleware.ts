@@ -10,9 +10,11 @@ import {
   RETURN_UPLOAD_DIR,
   SUPPORT_UPLOAD_DIR,
   WORKFORCE_EVIDENCE_DIR,
+  PROCUREMENT_DOCS_DIR,
   MAX_FILE_SIZE,
   SUPPORT_ATTACHMENT_MAX_SIZE,
   ALLOWED_MIME_TYPES,
+  PROCUREMENT_DOCUMENT_MIME_TYPES,
 } from '../config/upload.js';
 
 function createStorage(destination: string, prefix = '') {
@@ -82,4 +84,18 @@ export const uploadWorkforceEvidence = multer({
   storage: createStorage(WORKFORCE_EVIDENCE_DIR, 'wf-'),
   limits: { fileSize: SUPPORT_ATTACHMENT_MAX_SIZE },
   fileFilter,
+});
+
+function procurementFileFilter(_req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) {
+  if (PROCUREMENT_DOCUMENT_MIME_TYPES.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    cb(new Error(`Invalid document type. Allowed types: ${PROCUREMENT_DOCUMENT_MIME_TYPES.join(', ')}`));
+  }
+}
+
+export const uploadProcurementDocument = multer({
+  storage: createStorage(PROCUREMENT_DOCS_DIR, 'po-doc-'),
+  limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter: procurementFileFilter,
 });

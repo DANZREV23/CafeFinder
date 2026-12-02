@@ -50,6 +50,7 @@ import advertisingRoutes from './routes/advertising.routes.js';
 import biAnalyticsRoutes from './routes/biAnalytics.routes.js';
 import organizationRoutes from './routes/organization.routes.js';
 import workforceOrgRoutes from './routes/workforceOrg.routes.js';
+import procurementRoutes from './routes/procurement.routes.js';
 import staffMeRoutes from './routes/staffMe.routes.js';
 
 const getCurrentDir = () => {
@@ -213,6 +214,7 @@ export async function createApp(httpServer?: http.Server) {
   app.use('/api/advertising', advertisingRoutes);
   app.use('/api/analytics', biAnalyticsRoutes);
   app.use('/api/organizations', organizationRoutes);
+  app.use('/api/organization/procurement', procurementRoutes);
   app.use('/api/organization', workforceOrgRoutes);
   app.use('/api/staff/me', staffMeRoutes);
 

@@ -75,6 +75,15 @@ const updatePolicySchema = z.object({
   dailyOvertimeThresholdHours: z.number().min(1).max(24).optional(),
   weeklyOvertimeThresholdHours: z.number().min(1).max(168).optional(),
   geofencingEnabled: z.boolean().optional(),
+  requirePurchaseRequestApproval: z.boolean().optional(),
+  requirePurchaseOrderApproval: z.boolean().optional(),
+  preventSelfApproveProcurement: z.boolean().optional(),
+  allowBranchManagersApprovePo: z.boolean().optional(),
+  branchManagerPoApprovalLimit: z.number().min(0).nullable().optional(),
+  financeManagerPoApprovalLimit: z.number().min(0).nullable().optional(),
+  operationsManagerPoApprovalLimit: z.number().min(0).nullable().optional(),
+  procurementDefaultCurrency: z.string().length(3).optional(),
+  autoFlagOverDelivery: z.boolean().optional(),
 });
 
 const inviteMemberSchema = z.object({

@@ -13,6 +13,7 @@ import {
   Package,
   Settings,
   ShoppingBag,
+  Truck,
   Users,
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
@@ -44,6 +45,7 @@ const ORG_TABS: NavTab[] = [
   { to: '/organization/members', label: 'Team & Roles', icon: Users },
   { to: '/organization/products', label: 'Catalog & Overrides', icon: Layers },
   { to: '/organization/inventory', label: 'Inventory & Transfers', icon: Package, permission: 'VIEW_INVENTORY' },
+  { to: '/organization/procurement', label: 'Procurement', icon: Truck, permission: 'VIEW_PROCUREMENT' },
   { to: '/organization/orders', label: 'Orders & Bookings', icon: ShoppingBag, permission: 'VIEW_ORDERS' },
   { to: '/organization/marketing', label: 'Marketing & Loyalty', icon: Megaphone, permission: 'VIEW_MARKETING' },
   { to: '/organization/analytics', label: 'Analytics & BI', icon: BarChart3, permission: 'VIEW_ANALYTICS' },

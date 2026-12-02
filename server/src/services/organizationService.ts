@@ -563,6 +563,15 @@ class OrganizationService {
       dailyOvertimeThresholdHours?: number;
       weeklyOvertimeThresholdHours?: number;
       geofencingEnabled?: boolean;
+      requirePurchaseRequestApproval?: boolean;
+      requirePurchaseOrderApproval?: boolean;
+      preventSelfApproveProcurement?: boolean;
+      allowBranchManagersApprovePo?: boolean;
+      branchManagerPoApprovalLimit?: number | null;
+      financeManagerPoApprovalLimit?: number | null;
+      operationsManagerPoApprovalLimit?: number | null;
+      procurementDefaultCurrency?: string;
+      autoFlagOverDelivery?: boolean;
     },
     reqMeta: RequestMeta = {}
   ) {
@@ -601,6 +610,19 @@ class OrganizationService {
     ) {
       throw new AppError('weeklyOvertimeThresholdHours must be between 1 and 168', 400);
     }
+    for (const [label, limitVal] of [
+      ['branchManagerPoApprovalLimit', input.branchManagerPoApprovalLimit],
+      ['financeManagerPoApprovalLimit', input.financeManagerPoApprovalLimit],
+      ['operationsManagerPoApprovalLimit', input.operationsManagerPoApprovalLimit],
+    ] as Array<[string, number | null | undefined]>) {
+      if (limitVal !== undefined && limitVal !== null && (Number.isNaN(limitVal) || limitVal < 0)) {
+        throw new AppError(`${label} must be a non-negative monetary amount`, 400);
+      }
+    }
+    const cleanProcurementCurrency =
+      input.procurementDefaultCurrency !== undefined
+        ? validateCurrencyCode(input.procurementDefaultCurrency)
+        : undefined;
 
     const updated = await prisma.organizationPolicy.upsert({
       where: { organizationId },
@@ -638,6 +660,33 @@ class OrganizationService {
         ...(input.geofencingEnabled !== undefined
           ? { geofencingEnabled: input.geofencingEnabled }
           : {}),
+        ...(input.requirePurchaseRequestApproval !== undefined
+          ? { requirePurchaseRequestApproval: input.requirePurchaseRequestApproval }
+          : {}),
+        ...(input.requirePurchaseOrderApproval !== undefined
+          ? { requirePurchaseOrderApproval: input.requirePurchaseOrderApproval }
+          : {}),
+        ...(input.preventSelfApproveProcurement !== undefined
+          ? { preventSelfApproveProcurement: input.preventSelfApproveProcurement }
+          : {}),
+        ...(input.allowBranchManagersApprovePo !== undefined
+          ? { allowBranchManagersApprovePo: input.allowBranchManagersApprovePo }
+          : {}),
+        ...(input.branchManagerPoApprovalLimit !== undefined
+          ? { branchManagerPoApprovalLimit: input.branchManagerPoApprovalLimit }
+          : {}),
+        ...(input.financeManagerPoApprovalLimit !== undefined
+          ? { financeManagerPoApprovalLimit: input.financeManagerPoApprovalLimit }
+          : {}),
+        ...(input.operationsManagerPoApprovalLimit !== undefined
+          ? { operationsManagerPoApprovalLimit: input.operationsManagerPoApprovalLimit }
+          : {}),
+        ...(cleanProcurementCurrency !== undefined
+          ? { procurementDefaultCurrency: cleanProcurementCurrency }
+          : {}),
+        ...(input.autoFlagOverDelivery !== undefined
+          ? { autoFlagOverDelivery: input.autoFlagOverDelivery }
+          : {}),
         updatedById: actorUserId,
       },
       create: {
@@ -659,6 +708,15 @@ class OrganizationService {
         dailyOvertimeThresholdHours: input.dailyOvertimeThresholdHours ?? 8.0,
         weeklyOvertimeThresholdHours: input.weeklyOvertimeThresholdHours ?? 40.0,
         geofencingEnabled: input.geofencingEnabled ?? false,
+        requirePurchaseRequestApproval: input.requirePurchaseRequestApproval ?? true,
+        requirePurchaseOrderApproval: input.requirePurchaseOrderApproval ?? true,
+        preventSelfApproveProcurement: input.preventSelfApproveProcurement ?? true,
+        allowBranchManagersApprovePo: input.allowBranchManagersApprovePo ?? false,
+        branchManagerPoApprovalLimit: input.branchManagerPoApprovalLimit ?? 15000,
+        financeManagerPoApprovalLimit: input.financeManagerPoApprovalLimit ?? 100000,
+        operationsManagerPoApprovalLimit: input.operationsManagerPoApprovalLimit ?? 100000,
+        procurementDefaultCurrency: cleanProcurementCurrency ?? 'PHP',
+        autoFlagOverDelivery: input.autoFlagOverDelivery ?? true,
         updatedById: actorUserId,
       },
     });

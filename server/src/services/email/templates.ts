@@ -433,6 +433,41 @@ export function renderTemplate<T extends EmailTemplate>(
         text: `Announcement (${p.scopeLabel}) in ${p.organizationName}: ${p.title}. ${p.requiresAck ? 'Acknowledgement required. ' : ''}Open: ${p.announcementsUrl || ''}`,
       };
 
+    case EmailTemplate.PROCUREMENT_PO_APPROVAL_NEEDED:
+      return {
+        subject: `PO Approval Needed: ${p.poNumber} (${p.supplierName})`,
+        html: `<h2>Purchase Order Pending Approval</h2><p>Hi ${p.recipientName || 'there'},</p><p><strong>${p.submittedByName}</strong> submitted purchase order <strong>${p.poNumber}</strong> for supplier <strong>${p.supplierName}</strong> in <strong>${p.organizationName}</strong> totaling <strong>${p.grandTotalText}</strong>.</p><p><a href="${p.poUrl || '#'}">Review &amp; Decide PO</a></p>`,
+        text: `PO ${p.poNumber} (${p.supplierName}, ${p.grandTotalText}) submitted by ${p.submittedByName} in ${p.organizationName} is awaiting approval: ${p.poUrl || ''}`,
+      };
+
+    case EmailTemplate.PROCUREMENT_PO_APPROVED:
+      return {
+        subject: `PO Approved: ${p.poNumber} (${p.supplierName})`,
+        html: `<h2>Purchase Order Approved</h2><p>Hi ${p.recipientName || 'there'},</p><p>Purchase order <strong>${p.poNumber}</strong> (${p.supplierName}, <strong>${p.grandTotalText}</strong>) for <strong>${p.organizationName}</strong> was approved by ${p.approverName}.</p><p><a href="${p.poUrl || '#'}">Open Purchase Order</a></p>`,
+        text: `PO ${p.poNumber} (${p.supplierName}, ${p.grandTotalText}) was approved by ${p.approverName}. Open: ${p.poUrl || ''}`,
+      };
+
+    case EmailTemplate.PROCUREMENT_PO_REJECTED:
+      return {
+        subject: `PO Rejected: ${p.poNumber} (${p.supplierName})`,
+        html: `<h2>Purchase Order Rejected</h2><p>Hi ${p.recipientName || 'there'},</p><p>Purchase order <strong>${p.poNumber}</strong> (${p.supplierName}) was rejected by ${p.reviewerName}.</p><p><strong>Reason:</strong> ${p.reason || 'No reason provided'}</p><p><a href="${p.poUrl || '#'}">Inspect Purchase Order</a></p>`,
+        text: `PO ${p.poNumber} (${p.supplierName}) was rejected by ${p.reviewerName}. Reason: ${p.reason || ''}. Open: ${p.poUrl || ''}`,
+      };
+
+    case EmailTemplate.PROCUREMENT_PO_SENT_TO_SUPPLIER:
+      return {
+        subject: `Purchase Order ${p.poNumber} from ${p.organizationName}`,
+        html: `<h2>Purchase Order ${p.poNumber}</h2><p>Hello ${p.recipientName || 'Partner'},</p><p>Please find purchase order <strong>${p.poNumber}</strong> issued by <strong>${p.organizationName}</strong>.</p><p><strong>Order Total:</strong> ${p.grandTotalText}<br/><strong>Expected Delivery:</strong> ${p.expectedDeliveryText}<br/><strong>Destination:</strong> ${p.destinationSummary}</p>${p.notes ? `<p><strong>Notes:</strong> ${p.notes}</p>` : ''}`,
+        text: `Purchase Order ${p.poNumber} from ${p.organizationName}. Total: ${p.grandTotalText}. Expected delivery: ${p.expectedDeliveryText}. Destination: ${p.destinationSummary}. ${p.notes || ''}`,
+      };
+
+    case EmailTemplate.PROCUREMENT_GOODS_RECEIVED:
+      return {
+        subject: `Goods Receipt ${p.receiptNumber} Confirmed (${p.poNumber})`,
+        html: `<h2>Goods Receipt Confirmed</h2><p>Hi ${p.recipientName || 'there'},</p><p>Receipt <strong>${p.receiptNumber}</strong> for PO <strong>${p.poNumber}</strong> at <strong>${p.branchName}</strong> (${p.organizationName}) confirmed <strong>${p.receivedUnits}</strong> unit(s) into inventory.</p>${p.hasDiscrepancy ? '<p><strong>Notice:</strong> Damaged, rejected, missing, or over-delivered quantities were flagged on this receipt.</p>' : ''}<p><a href="${p.receivingUrl || '#'}">View Goods Receipt</a></p>`,
+        text: `Receipt ${p.receiptNumber} for PO ${p.poNumber} at ${p.branchName} confirmed ${p.receivedUnits} unit(s). ${p.hasDiscrepancy ? 'Discrepancies flagged. ' : ''}View: ${p.receivingUrl || ''}`,
+      };
+
     default:
       return {
         subject: 'Notification from CafeFinder',

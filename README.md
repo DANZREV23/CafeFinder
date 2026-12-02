@@ -360,6 +360,22 @@ The platform implements an authoritative monetary-value gift card and digital vo
 
 ---
 
+### 14. Stage 53 — Multi-Branch Procurement, Supplier Management & Purchase Orders
+
+- **Database Migration (`20261126000000_stage53_multi_branch_procurement`)**:
+  - Added models: `Supplier`, `SupplierProduct`, `SupplierProductPriceHistory`, `PurchaseRequest`, `PurchaseRequestItem`, `PurchaseOrder`, `PurchaseOrderItem`, `PurchaseOrderBranchAllocation`, `PurchaseOrderApproval`, `PurchaseOrderStatusHistory`, `GoodsReceipt`, `GoodsReceiptItem`, `GoodsReceiptStatusHistory`, `BranchInventoryReorderConfig`, and `SupplierCommunicationEvent`, plus procurement governance settings on `OrganizationPolicy`.
+- **Supplier Directory & Isolated Cost Catalog (`/organization/procurement/suppliers`, `/organization/procurement/catalog`)**:
+  - Manage organization-wide suppliers (`ACTIVE`, `INACTIVE`, `SUSPENDED`, `ARCHIVED`) with normalized company name, email, and phone duplicate detection, supplier performance metrics, communication logs, multi-supplier SKU price comparison, and immutable `SupplierProductPriceHistory` without ever overwriting customer retail prices (`CafeProduct.price`).
+- **Purchase Requests, POs & Approval Governance (`/organization/procurement/requests`, `/organization/procurement/orders`, `/organization/settings`)**:
+  - Full internal Purchase Request workflow (`DRAFT -> SUBMITTED -> UNDER_REVIEW -> APPROVED | REJECTED | CANCELLED -> CONVERTED_TO_PURCHASE_ORDER`) with mandatory rejection reasons and `409` duplicate conversion protection.
+  - Supports both `SINGLE_BRANCH` and `MULTI_BRANCH` branch-allocated Purchase Orders (`DRAFT -> PENDING_APPROVAL -> APPROVED -> SENT_TO_SUPPLIER -> PARTIALLY_RECEIVED | FULLY_RECEIVED -> CLOSED`), decimal-safe server-side totals, historical line price snapshots, configurable role monetary approval limits, self-approval prohibitions, dispatch emails, and PDF PO generation (`GET /api/organization/procurement/orders/:poId/pdf`).
+- **Row-Locked Goods Receiving & Inventory Ledger Integration (`/organization/procurement/receiving`)**:
+  - Supports partial/multiple deliveries, damaged/rejected/missing counts, batch/expiry tracking, automatic over-delivery warnings, private delivery document storage (`./storage/procurement-documents`), and `SELECT ... FOR UPDATE` + `idempotencyKey` confirmation guarantees so **only accepted `receivedQuantity > 0`** increments `CafeProduct.stockQuantity` via `STOCK_RECEIVED` inventory ledger entries.
+- **Inventory Reorder Planning & Currency-Separated Reports (`/organization/procurement/reorder-planning`, `/organization/procurement/reports`)**:
+  - Computes real-time reorder suggestions from available branch stock, pending open POs, and pending inter-branch `InventoryTransfer` arrivals with explicit conversion to Draft PRs/POs, alongside currency-separated branch/supplier spend reports, discrepancy logs, and OWASP-neutralized CSV exports (see `docs/STAGE53_PROCUREMENT.md`).
+
+---
+
 ## 👥 Demo & Role Credentials
 
 | Role | Email | Password | Primary Portal Route |
@@ -458,7 +474,7 @@ Choose the step matching your database setup:
   # Generate the type-safe Prisma Client
   npm run db:generate
 
-  # Apply all SQL migrations cleanly (Stages 1–52)
+  # Apply all SQL migrations cleanly (Stages 1–53)
   npx prisma migrate deploy
   # Or synchronize schema directly during prototyping:
   # npm run db:push
@@ -468,7 +484,7 @@ Choose the step matching your database setup:
   # Generate the type-safe Prisma Client first
   npm run db:generate
   ```
-  *(When `npm run dev` starts, the server boots the embedded PostgreSQL instance on `127.0.0.1:5445`, automatically applies additive Stage 1–52 schema migrations if needed, and seeds initial data only when the database is empty.)*
+  *(When `npm run dev` starts, the server boots the embedded PostgreSQL instance on `127.0.0.1:5445`, automatically applies additive Stage 1–53 schema migrations if needed, and seeds initial data only when the database is empty.)*
 
 #### 6. Seed Demonstration Data (Fresh Installs Only)
 Populate the database with initial Davao cafes (including 24/7 cafes), categories, amenities, articles, curated lists, retail merchandise, and demo accounts:
@@ -506,7 +522,7 @@ Open your browser at **`http://localhost:3000`**. You can sign in using any of t
 
 ### Option B: Updating or Upgrading an Existing Running Application (Zero-Data-Loss Guide)
 
-Follow this step-by-step procedure whenever you are upgrading a live or already-running CafeFinder instance (for example, adding **Stage 51 Multi-Branch Organizations** and **Stage 52 Staff Scheduling, Workforce Management & Branch Operations**, or earlier Stage 45–50 features) **without losing existing cafes, users, organizations, shifts, attendance ledgers, orders, gift cards, loyalty points, or uploaded media**.
+Follow this step-by-step procedure whenever you are upgrading a live or already-running CafeFinder instance (for example, adding **Stage 51 Multi-Branch Organizations**, **Stage 52 Staff Scheduling, Workforce Management & Branch Operations**, and **Stage 53 Multi-Branch Procurement, Suppliers & Purchase Orders**, or earlier Stage 45–50 features) **without losing existing cafes, users, organizations, suppliers, purchase orders, shifts, attendance ledgers, orders, gift cards, loyalty points, or uploaded media**.
 
 > **⚠️ Critical Rule for Running Databases:** Never run `npm run db:seed`, `prisma migrate reset`, or `prisma db push --force-reset` against a live/existing database. Those commands wipe or overwrite existing records.
 
@@ -569,7 +585,8 @@ Choose the path matching your database setup:
   # - 20261122000000_stage49_cafe_advertising
   # - 20261123000000_stage50_bi_analytics
   # - 20261124000000_stage51_multi_branch_organizations
-  # - 20261125000000_stage52_workforce_operations)
+  # - 20261125000000_stage52_workforce_operations
+  # - 20261126000000_stage53_multi_branch_procurement)
   npx prisma migrate status
 
   # Apply all pending migrations non-destructively
@@ -582,7 +599,7 @@ Choose the path matching your database setup:
 
 - **Path B — Embedded Local PostgreSQL (`PGlite` on port `5445`):**
   1. Run `npm run db:generate` so the Prisma client matches the updated schema.
-  2. When the server restarts in Step 7, `server/src/config/localDbServer.ts` automatically runs idempotent `IF NOT EXISTS` schema updates for Stage 40–52 tables (including multi-branch organizations, workforce scheduling, attendance/corrections, checklists/handovers/incidents/announcements, BI reports/snapshots, advertising marketplace, promotions/coupons, support cases, fulfillment/returns/refunds, `acceptedPayments`, `cafe_sandbox_payment_configs`, and `isOpen247`) without modifying existing user or cafe records.
+  2. When the server restarts in Step 7, `server/src/config/localDbServer.ts` automatically runs idempotent `IF NOT EXISTS` schema updates for Stage 40–53 tables (including multi-branch organizations, workforce scheduling/attendance/operations, multi-branch procurement/suppliers/purchase orders/goods receipts/reorder planning, BI reports/snapshots, advertising marketplace, promotions/coupons, support cases, fulfillment/returns/refunds, `acceptedPayments`, `cafe_sandbox_payment_configs`, and `isOpen247`) without modifying existing user or cafe records.
 
 #### Step 6: Type-Check, Preflight Test, and Compile Production Bundles
 Verify code integrity before restarting the live process:
@@ -631,14 +648,15 @@ curl -fsS http://localhost:3000/api/health
 # 2. Run automated live endpoint smoke suite
 npm run test:smoke
 
-# 3. (Optional) Verify Stage 51 & Stage 52 integration suites against a staging/dev database
+# 3. (Optional) Verify Stage 51, 52 & 53 integration suites against a staging/dev database
 npx tsx server/src/scripts/test-stage51-organizations.ts
 npx tsx server/src/scripts/test-stage52-workforce.ts
+npm run test:stage53
 ```
 Then verify in the browser:
 1. Public discovery (`/explore?isOpen247=true`, `/shop`, `/promotions`, `/cafes/:slug`) loads existing cafes with `acceptedPayments`, `Open 24/7` badges/schedules, and sponsored slots intact.
 2. Owner portal (`/owner/cafes`, `/owner/store`, `/owner/fulfillment`, `/owner/returns`, `/owner/analytics`) loads existing stores, orders, BI reports, and campaigns without data loss.
-3. Multi-branch Organization portal (`/organization`, `/organization/branches`, `/organization/inventory`, `/organization/staff`, `/organization/staff/schedule`, `/organization/staff/attendance`, `/organization/operations`) and Staff portal (`/staff`, `/staff/schedule`, `/staff/attendance`) enforce branch scoping and load cleanly.
+3. Multi-branch Organization portal (`/organization`, `/organization/branches`, `/organization/inventory`, `/organization/staff`, `/organization/operations`, `/organization/procurement`, `/organization/procurement/orders`, `/organization/procurement/receiving`) and Staff portal (`/staff`, `/staff/schedule`, `/staff/attendance`) enforce branch scoping and load cleanly.
 4. Admin portal (`/admin/cafes`, `/admin/orders`, `/admin/organizations`, `/admin/analytics/executive`, `/admin/sandbox-payments`) operates normally.
 5. Turn **Maintenance Mode** OFF in `/admin/system` if you enabled it in Step 1.
 
@@ -735,6 +753,7 @@ Starting at baseline **`v1.0.9`**, CafeFinder tracks workspace changes automatic
 | `npx tsx server/src/scripts/test-stage50-bi.ts` | Runs the Stage 50 Business Intelligence, multi-currency, privacy, CSV/XLSX/PDF export, schedule & data quality suite | ✅ Yes |
 | `npx tsx server/src/scripts/test-stage51-organizations.ts` | Runs the Stage 51 multi-branch organizations, RBAC, shared catalog & row-locked inventory transfer suite | ✅ Yes |
 | `npx tsx server/src/scripts/test-stage52-workforce.ts` | Runs the Stage 52 workforce scheduling, timeclock/breaks, checklists, handovers, incidents & privacy suite | ✅ Yes |
+| `npm run test:stage53` | Runs the Stage 53 multi-branch procurement, supplier catalog, purchase order approval, goods receiving & reorder planning suite | ✅ Yes |
 | `npx tsx server/src/scripts/test-loyalty.ts` | Runs the loyalty rewards and check-in visit test suite | ✅ Yes |
 | `npm run db:seed` | Wipes and populates fresh demonstration records | ⚠️ **Fresh installs only** |
 

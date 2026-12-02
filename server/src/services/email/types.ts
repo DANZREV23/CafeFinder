@@ -59,6 +59,11 @@ export enum EmailTemplate {
   WORKFORCE_SWAP_UPDATED = 'WORKFORCE_SWAP_UPDATED',
   WORKFORCE_ATTENDANCE_CORRECTION_UPDATED = 'WORKFORCE_ATTENDANCE_CORRECTION_UPDATED',
   WORKFORCE_ANNOUNCEMENT = 'WORKFORCE_ANNOUNCEMENT',
+  PROCUREMENT_PO_APPROVAL_NEEDED = 'PROCUREMENT_PO_APPROVAL_NEEDED',
+  PROCUREMENT_PO_APPROVED = 'PROCUREMENT_PO_APPROVED',
+  PROCUREMENT_PO_REJECTED = 'PROCUREMENT_PO_REJECTED',
+  PROCUREMENT_PO_SENT_TO_SUPPLIER = 'PROCUREMENT_PO_SENT_TO_SUPPLIER',
+  PROCUREMENT_GOODS_RECEIVED = 'PROCUREMENT_GOODS_RECEIVED',
 }
 
 export interface EmailOptions {
@@ -532,5 +537,51 @@ export interface EmailPayloads {
     title: string;
     requiresAck: boolean;
     announcementsUrl: string;
+  };
+  [EmailTemplate.PROCUREMENT_PO_APPROVAL_NEEDED]: {
+    recipientName: string;
+    organizationName: string;
+    poNumber: string;
+    supplierName: string;
+    grandTotalText: string;
+    submittedByName: string;
+    poUrl: string;
+  };
+  [EmailTemplate.PROCUREMENT_PO_APPROVED]: {
+    recipientName: string;
+    organizationName: string;
+    poNumber: string;
+    supplierName: string;
+    grandTotalText: string;
+    approverName: string;
+    poUrl: string;
+  };
+  [EmailTemplate.PROCUREMENT_PO_REJECTED]: {
+    recipientName: string;
+    organizationName: string;
+    poNumber: string;
+    supplierName: string;
+    reason: string;
+    reviewerName: string;
+    poUrl: string;
+  };
+  [EmailTemplate.PROCUREMENT_PO_SENT_TO_SUPPLIER]: {
+    recipientName: string;
+    organizationName: string;
+    poNumber: string;
+    expectedDeliveryText: string;
+    grandTotalText: string;
+    destinationSummary: string;
+    notes?: string;
+  };
+  [EmailTemplate.PROCUREMENT_GOODS_RECEIVED]: {
+    recipientName: string;
+    organizationName: string;
+    receiptNumber: string;
+    poNumber: string;
+    branchName: string;
+    receivedUnits: number;
+    hasDiscrepancy: boolean;
+    receivingUrl: string;
   };
 }

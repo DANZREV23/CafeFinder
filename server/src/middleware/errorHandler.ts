@@ -79,7 +79,7 @@ export function errorHandler(
     });
   }
 
-  if (err.code && err.code.startsWith('P')) {
+  if (err.code && /^P\d{4}$/.test(String(err.code))) {
     return res.status(400).json({
       success: false,
       error: { 

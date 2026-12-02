@@ -178,6 +178,19 @@ const OrganizationChecklistsPage = lazy(() => import('./pages/organization/Organ
 const OrganizationHandoversPage = lazy(() => import('./pages/organization/OrganizationHandoversPage'));
 const OrganizationIncidentsPage = lazy(() => import('./pages/organization/OrganizationIncidentsPage'));
 
+// Multi-Branch Procurement & Supplier Management (Stage 53)
+const ProcurementDashboardPage = lazy(() => import('./pages/organization/procurement/ProcurementDashboardPage'));
+const ProcurementSuppliersPage = lazy(() => import('./pages/organization/procurement/ProcurementSuppliersPage'));
+const ProcurementSupplierDetailPage = lazy(() => import('./pages/organization/procurement/ProcurementSupplierDetailPage'));
+const ProcurementCatalogPage = lazy(() => import('./pages/organization/procurement/ProcurementCatalogPage'));
+const ProcurementRequestsPage = lazy(() => import('./pages/organization/procurement/ProcurementRequestsPage'));
+const ProcurementRequestDetailPage = lazy(() => import('./pages/organization/procurement/ProcurementRequestDetailPage'));
+const ProcurementOrdersPage = lazy(() => import('./pages/organization/procurement/ProcurementOrdersPage'));
+const ProcurementOrderDetailPage = lazy(() => import('./pages/organization/procurement/ProcurementOrderDetailPage'));
+const ProcurementReceivingPage = lazy(() => import('./pages/organization/procurement/ProcurementReceivingPage'));
+const ProcurementReorderPlanningPage = lazy(() => import('./pages/organization/procurement/ProcurementReorderPlanningPage'));
+const ProcurementReportsPage = lazy(() => import('./pages/organization/procurement/ProcurementReportsPage'));
+
 export default function App() {
   return (
     <HelmetProvider>
@@ -383,6 +396,19 @@ export default function App() {
                 <Route path="/organization/operations/checklists" element={<ProtectedRoute><OrganizationChecklistsPage /></ProtectedRoute>} />
                 <Route path="/organization/operations/handovers" element={<ProtectedRoute><OrganizationHandoversPage /></ProtectedRoute>} />
                 <Route path="/organization/operations/incidents" element={<ProtectedRoute><OrganizationIncidentsPage /></ProtectedRoute>} />
+
+                {/* Multi-Branch Procurement & Supplier Management (Stage 53) */}
+                <Route path="/organization/procurement" element={<ProtectedRoute><ProcurementDashboardPage /></ProtectedRoute>} />
+                <Route path="/organization/procurement/suppliers" element={<ProtectedRoute><ProcurementSuppliersPage /></ProtectedRoute>} />
+                <Route path="/organization/procurement/suppliers/:id" element={<ProtectedRoute><ProcurementSupplierDetailPage /></ProtectedRoute>} />
+                <Route path="/organization/procurement/catalog" element={<ProtectedRoute><ProcurementCatalogPage /></ProtectedRoute>} />
+                <Route path="/organization/procurement/requests" element={<ProtectedRoute><ProcurementRequestsPage /></ProtectedRoute>} />
+                <Route path="/organization/procurement/requests/:id" element={<ProtectedRoute><ProcurementRequestDetailPage /></ProtectedRoute>} />
+                <Route path="/organization/procurement/orders" element={<ProtectedRoute><ProcurementOrdersPage /></ProtectedRoute>} />
+                <Route path="/organization/procurement/orders/:id" element={<ProtectedRoute><ProcurementOrderDetailPage /></ProtectedRoute>} />
+                <Route path="/organization/procurement/receiving" element={<ProtectedRoute><ProcurementReceivingPage /></ProtectedRoute>} />
+                <Route path="/organization/procurement/reorder-planning" element={<ProtectedRoute><ProcurementReorderPlanningPage /></ProtectedRoute>} />
+                <Route path="/organization/procurement/reports" element={<ProtectedRoute><ProcurementReportsPage /></ProtectedRoute>} />
 
                 {/* Staff Self-Service Workspace Routes (Stage 52) */}
                 <Route path="/staff" element={<ProtectedRoute><StaffDashboardPage /></ProtectedRoute>} />

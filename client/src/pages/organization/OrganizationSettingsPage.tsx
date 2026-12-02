@@ -50,6 +50,15 @@ export default function OrganizationSettingsPage() {
     dailyOvertimeThresholdHours: 8,
     weeklyOvertimeThresholdHours: 40,
     geofencingEnabled: false,
+    requirePurchaseRequestApproval: true,
+    requirePurchaseOrderApproval: true,
+    preventSelfApproveProcurement: true,
+    allowBranchManagersApprovePo: false,
+    branchManagerPoApprovalLimit: null,
+    financeManagerPoApprovalLimit: null,
+    operationsManagerPoApprovalLimit: null,
+    procurementDefaultCurrency: 'PHP',
+    autoFlagOverDelivery: true,
   });
   const [savingPolicy, setSavingPolicy] = useState(false);
 
@@ -164,6 +173,30 @@ export default function OrganizationSettingsPage() {
             ? Number(policy.weeklyOvertimeThresholdHours)
             : undefined,
         geofencingEnabled: Boolean(policy.geofencingEnabled),
+        requirePurchaseRequestApproval: policy.requirePurchaseRequestApproval,
+        requirePurchaseOrderApproval: policy.requirePurchaseOrderApproval,
+        preventSelfApproveProcurement: policy.preventSelfApproveProcurement,
+        allowBranchManagersApprovePo: policy.allowBranchManagersApprovePo,
+        branchManagerPoApprovalLimit:
+          policy.branchManagerPoApprovalLimit !== null &&
+          policy.branchManagerPoApprovalLimit !== undefined &&
+          String(policy.branchManagerPoApprovalLimit) !== ''
+            ? Number(policy.branchManagerPoApprovalLimit)
+            : null,
+        financeManagerPoApprovalLimit:
+          policy.financeManagerPoApprovalLimit !== null &&
+          policy.financeManagerPoApprovalLimit !== undefined &&
+          String(policy.financeManagerPoApprovalLimit) !== ''
+            ? Number(policy.financeManagerPoApprovalLimit)
+            : null,
+        operationsManagerPoApprovalLimit:
+          policy.operationsManagerPoApprovalLimit !== null &&
+          policy.operationsManagerPoApprovalLimit !== undefined &&
+          String(policy.operationsManagerPoApprovalLimit) !== ''
+            ? Number(policy.operationsManagerPoApprovalLimit)
+            : null,
+        procurementDefaultCurrency: (policy.procurementDefaultCurrency || 'PHP').trim().toUpperCase(),
+        autoFlagOverDelivery: policy.autoFlagOverDelivery,
       });
       toast.success('Organization governance policies updated.');
       await refreshOrganizations();
@@ -587,6 +620,148 @@ export default function OrganizationSettingsPage() {
                   }
                   className="w-full px-3 py-2 text-xs font-mono border border-stone-300 rounded-lg disabled:bg-stone-50"
                 />
+              </div>
+            </div>
+
+            {/* Stage 53: Procurement & Approval Governance */}
+            <div className="pt-5 border-t border-stone-200 space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-brand-charcoal">
+                  Procurement &amp; Purchase Order Approval Governance
+                </h3>
+                <p className="text-xs text-stone-500">
+                  Server-enforced approval requirements, self-approval restrictions, branch manager delegation, and monetary limits.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {(
+                  [
+                    {
+                      key: 'requirePurchaseRequestApproval',
+                      label: 'Require Manager Approval for Purchase Requests',
+                      help: 'Branch purchase requests require approval before they can convert to purchase orders.',
+                    },
+                    {
+                      key: 'requirePurchaseOrderApproval',
+                      label: 'Require Manager Approval for Purchase Orders',
+                      help: 'Submitted purchase orders enter PENDING APPROVAL instead of auto-approving.',
+                    },
+                    {
+                      key: 'preventSelfApproveProcurement',
+                      label: 'Prevent Self-Approval of Requests & Orders',
+                      help: 'Requester or creator cannot approve their own purchase request or purchase order.',
+                    },
+                    {
+                      key: 'allowBranchManagersApprovePo',
+                      label: 'Allow Branch Managers to Approve Branch POs',
+                      help: 'Delegate PO approval authority to Branch Managers for their assigned branches.',
+                    },
+                    {
+                      key: 'autoFlagOverDelivery',
+                      label: 'Auto-Flag Over-Delivery Discrepancies on Receiving',
+                      help: 'Automatically mark goods receipts when received + damaged units exceed ordered balance.',
+                    },
+                  ] as Array<{ key: keyof OrganizationPolicy; label: string; help: string }>
+                ).map((item) => (
+                  <label
+                    key={item.key}
+                    className="flex items-start gap-3 p-3.5 border border-stone-200 rounded-lg hover:bg-stone-50/50 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(policy[item.key])}
+                      disabled={!canManagePolicies}
+                      onChange={() => togglePolicyField(item.key)}
+                      className="mt-0.5 rounded border-stone-300 text-brand-coffee focus:ring-brand-coffee"
+                    />
+                    <div>
+                      <div className="text-xs font-semibold text-brand-charcoal">{item.label}</div>
+                      <div className="text-[11px] text-stone-500 mt-0.5">{item.help}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                    Default Procurement Currency
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={3}
+                    value={policy.procurementDefaultCurrency || 'PHP'}
+                    disabled={!canManagePolicies}
+                    onChange={(e) =>
+                      setPolicy((prev) => ({
+                        ...prev,
+                        procurementDefaultCurrency: e.target.value.toUpperCase(),
+                      }))
+                    }
+                    className="w-full px-3 py-2 text-xs font-mono border border-stone-300 rounded-lg disabled:bg-stone-50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                    Branch Manager PO Limit
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="No limit"
+                    value={policy.branchManagerPoApprovalLimit ?? ''}
+                    disabled={!canManagePolicies}
+                    onChange={(e) =>
+                      setPolicy((prev) => ({
+                        ...prev,
+                        branchManagerPoApprovalLimit: e.target.value === '' ? null : Number(e.target.value),
+                      }))
+                    }
+                    className="w-full px-3 py-2 text-xs font-mono border border-stone-300 rounded-lg disabled:bg-stone-50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                    Finance Manager PO Limit
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="No limit"
+                    value={policy.financeManagerPoApprovalLimit ?? ''}
+                    disabled={!canManagePolicies}
+                    onChange={(e) =>
+                      setPolicy((prev) => ({
+                        ...prev,
+                        financeManagerPoApprovalLimit: e.target.value === '' ? null : Number(e.target.value),
+                      }))
+                    }
+                    className="w-full px-3 py-2 text-xs font-mono border border-stone-300 rounded-lg disabled:bg-stone-50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                    Operations Manager PO Limit
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="No limit"
+                    value={policy.operationsManagerPoApprovalLimit ?? ''}
+                    disabled={!canManagePolicies}
+                    onChange={(e) =>
+                      setPolicy((prev) => ({
+                        ...prev,
+                        operationsManagerPoApprovalLimit: e.target.value === '' ? null : Number(e.target.value),
+                      }))
+                    }
+                    className="w-full px-3 py-2 text-xs font-mono border border-stone-300 rounded-lg disabled:bg-stone-50"
+                  />
+                </div>
               </div>
             </div>
           </form>

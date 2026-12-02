@@ -1191,6 +1191,22 @@ export async function startLocalPostgresServer(): Promise<string> {
       console.warn('[LocalPostgres]: Notice during Stage 52 schema sync:', st52Err.message || st52Err);
     }
 
+    // Ensure Stage 53 Multi-Branch Procurement tables exist in local PGlite instance
+    try {
+      const st53Check = await pgliteDbInstance.query(`SELECT to_regclass('public.suppliers') AS reg;`);
+      if (!st53Check?.rows?.[0]?.reg) {
+        const st53MigrationPath = path.resolve(process.cwd(), 'prisma/migrations/20261126000000_stage53_multi_branch_procurement/migration.sql');
+        if (fs.existsSync(st53MigrationPath)) {
+          console.log('[LocalPostgres]: Applying Stage 53 Multi-Branch Procurement migration SQL...');
+          const st53Sql = fs.readFileSync(st53MigrationPath, 'utf8');
+          await pgliteDbInstance.exec(st53Sql);
+          console.log('[LocalPostgres]: Stage 53 migration applied successfully.');
+        }
+      }
+    } catch (st53Err: any) {
+      console.warn('[LocalPostgres]: Notice during Stage 53 schema sync:', st53Err.message || st53Err);
+    }
+
     console.log('[LocalPostgres]: Creating serialized wire-protocol server...');
     localServerInstance = createSerializedPgliteServer(pgliteDbInstance);
 
